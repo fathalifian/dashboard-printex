@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { Settings } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
 import Header from '@/components/layout/header'
 import OnlineStatus from '@/components/layout/online-status'
@@ -18,8 +18,8 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
   const { profile } = useOnlineConnection()
   const visible = ADMIN_SECTIONS.filter(section => canOpenSection(section, profile?.role))
   const groups = [...new Set(visible.map(section => section.group))]
-  return <aside className="workspace-sidebar" data-collapsed={collapsed}>
-    <Link href="/admin" className="workspace-brand" aria-label="Pusat Admin - ringkasan">
+  return <aside className="workspace-sidebar workspace-sidebar-compact" data-collapsed={collapsed}>
+    <Link href="/admin/mesin" className="workspace-brand" aria-label="Pusat Admin">
       <Image src="/printex-brand.jpeg" alt="Logo Printex" width={44} height={44} sizes="44px" loading="eager" className="workspace-brand-logo" />
       <span className="workspace-brand-copy">
         <span className="workspace-brand-name">PRINTEX</span>
@@ -31,7 +31,7 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
         <p className="workspace-nav-group">{group}</p>
         {visible.filter(section => section.group === group).map(section => {
           const Icon = section.icon
-          const active = section.href === '/admin' ? pathname === '/admin' : pathname === section.href || pathname.startsWith(section.href + '/')
+          const active = pathname === section.href || pathname.startsWith(section.href + '/')
           return <Link key={section.id} href={section.href} title={section.label} aria-label={section.label} aria-current={active ? 'page' : undefined} className="workspace-nav-link">
             <Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label">{section.label}</span>
           </Link>
@@ -49,7 +49,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <a href="#main-content" className={styles.skipLink}>Langsung ke konten</a>
       <AdminSidebar collapsed={sidebarCollapsed} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} actions={<Link href="/dashboard" title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><Settings aria-hidden="true" className="h-[18px] w-[18px]" /></Link>} />
+        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} actions={<Link href="/dashboard" title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><ArrowLeft aria-hidden="true" className="h-[18px] w-[18px]" /></Link>} />
         <main id="main-content" tabIndex={-1} className={`${styles.main} flex-1 overflow-y-auto p-4 sm:p-6`}>
           <div className="w-full"><OnlineStatus>{children}</OnlineStatus></div>
         </main>
