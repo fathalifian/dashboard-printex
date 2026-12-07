@@ -42,7 +42,8 @@ export async function updateSession(request: NextRequest) {
   // API handlers return their own JSON authentication/authorization responses.
   // Page ACLs must not redirect Operator summary requests to dashboard HTML.
   if (pathname.startsWith('/api/')) return supabaseResponse
-  const publicPage = pathname === '/login' || pathname === '/auth' || pathname.startsWith('/auth/')
+  // /lacak adalah halaman publik untuk customer; datanya dibatasi oleh printex_track_orders.
+  const publicPage = pathname === '/login' || pathname === '/auth' || pathname.startsWith('/auth/') || pathname === '/lacak'
   function redirectTo(path: string, error?: string) {
     const url = request.nextUrl.clone()
     url.pathname = path

@@ -7,14 +7,15 @@ import { Save } from 'lucide-react'
 import { errorMessage, updateOrder, useBoardOrders, useOnlineConnection, type OrderEditInput } from '@/lib/production-board'
 import { canManageOrders } from '@/lib/access-control'
 import OrderPhoto from '@/components/orders/order-photo'
-
-const PRODUCTION_TYPES = ['Sublim', 'DTF', 'Umbul-umbul', 'Batik', 'Jersey']
+import { useProductSettings } from '@/lib/product-settings-store'
+import { paperLabel } from '@/lib/product-settings'
 
 export default function EditOrderPage() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const order = useBoardOrders().find((item) => item.id === id)
   const connection = useOnlineConnection()
+  const products = useProductSettings()
   const [draft, setDraft] = useState<OrderEditInput | null>(null)
   const submitting = useRef(false)
   const [saving, setSaving] = useState(false)
@@ -28,11 +29,23 @@ export default function EditOrderPage() {
     productionType: order.production_type,
     meter: order.meter,
     paperWidth: order.paper_width ?? null,
+    fabricType: order.fabric_type ?? null,
     customerType: order.customer_type,
     orderDate: order.order_date,
     dueDate: order.due_at,
     notes: order.notes,
   }
+
+  // Order lama tetap menampilkan jenis dan lebar yang tersimpan, meski sudah dinonaktifkan.
+  const typeNames = products.types.map(t => t.name)
+  const typeOptions = form.productionType && !typeNames.includes(form.productionType) ? [...typeNames, form.productionType] : typeNames
+  const savedWidth = form.paperWidth && form.paperWidth !== '0.6' ? String(form.paperWidth) : null
+  const widthNames = products.widths.map(w => w.meters)
+  // Kain yang sudah dinonaktifkan tetap tampil untuk order lama.
+  const savedFabric = form.fabricType || null
+  const fabricNames = products.fabrics.map(f => f.name)
+  const fabricOptions = savedFabric && !fabricNames.includes(savedFabric) ? [...fabricNames, savedFabric] : fabricNames
+  const widthOptions = savedWidth && !widthNames.includes(savedWidth) ? [...widthNames, savedWidth] : widthNames
 
   function setField<K extends keyof OrderEditInput>(field: K, value: OrderEditInput[K]) {
     setDraft({ ...form, [field]: value })
@@ -63,11 +76,11 @@ export default function EditOrderPage() {
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 xl:grid-cols-3">
           <label className="text-sm font-medium text-slate-700">Kode SPK<input required value={form.spkCode} onChange={(e) => setField('spkCode', e.target.value)} className={inputClass} /></label>
           <label className="text-sm font-medium text-slate-700">Nama Customer<input required value={form.customerName} onChange={(e) => setField('customerName', e.target.value)} className={inputClass} /></label>
-          <label className="text-sm font-medium text-slate-700">Jenis Produksi<select required value={form.productionType} onChange={(e) => setField('productionType', e.target.value)} className={inputClass}>{PRODUCTION_TYPES.map((type) => <option key={type}>{type}</option>)}</select></label>
+          <label className="text-sm font-medium text-slate-700">Jenis Produksi<select required value={form.productionType} onChange={(e) => setField('productionType', e.target.value)} className={inputClass}>{typeOptions.map((type) => <option key={type}>{type}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Jumlah Meter<input required min="0" step="0.01" type="number" value={form.meter} onChange={(e) => setField('meter', Number(e.target.value))} className={inputClass} /></label>
+          <label className="text-sm font-medium text-slate-700">Jenis Kain<select required value={form.fabricType ?? ''} onChange={(e) => setField('fabricType', e.target.value)} className={inputClass}><option value="">Pilih jenis kain...</option>{fabricOptions.map((fabric) => <option key={fabric} value={fabric}>{fabric}</option>)}</select></label>
           {form.productionType === 'DTF' && <label className="text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className={inputClass} /></label>}
-          {(!!form.productionType && form.productionType !== 'DTF') && <label className="text-sm font-medium text-slate-700">Lebar Kertas<select required value={form.paperWidth === '0.6' ? '' : form.paperWidth ?? ''} onChange={e=>setField('paperWidth',e.target.value)} className={inputClass}><option value="">Pilih lebar kertas...</option><option value="1.2">1,2 meter</option><option value="1.6">1,6 meter</option><option value="1.8">1,8 meter</option></select></label>}
-          <label className="text-sm font-medium text-slate-700">Tipe Customer<select value={form.customerType} onChange={(e) => setField('customerType', e.target.value)} className={inputClass}><option value="regular">Customer Biasa</option><option value="priority">Customer Prioritas</option></select></label>
+          {(!!form.productionType && form.productionType !== 'DTF') && <label className="text-sm font-medium text-slate-700">Lebar Kertas<select required value={form.paperWidth === '0.6' ? '' : form.paperWidth ?? ''} onChange={e=>setField('paperWidth',e.target.value)} className={inputClass}><option value="">Pilih lebar kertas...</option>{widthOptions.map((width) => <option key={width} value={width}>{paperLabel(width)}</option>)}</select></label>}
           <label className="text-sm font-medium text-slate-700">Tanggal Order<input required type="date" value={form.orderDate} onChange={(e) => setField('orderDate', e.target.value)} className={inputClass} /></label>
           <label className="text-sm font-medium text-slate-700">Due Date<input required type="date" value={form.dueDate} onChange={(e) => setField('dueDate', e.target.value)} className={inputClass} /></label>
           <label className="col-span-full text-sm font-medium text-slate-700">Catatan<textarea rows={4} value={form.notes} onChange={(e) => setField('notes', e.target.value)} className={inputClass} /></label>

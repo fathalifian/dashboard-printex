@@ -7,7 +7,7 @@ CREATE FUNCTION public.printex_online_status() RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
   IF NOT public.printex_staff() THEN RAISE EXCEPTION 'Akun belum aktif. Hubungi admin.' USING ERRCODE='42501'; END IF;
-  RETURN jsonb_build_object('schema_version',9,'daily_summaries_enabled',true,'production_capacity_enabled',true,
+  RETURN jsonb_build_object('schema_version',10,'daily_summaries_enabled',true,'production_capacity_enabled',true,
     'realtime_tables',(SELECT jsonb_agg(tablename) FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public'));
 END $$;
 
@@ -32,7 +32,7 @@ GRANT UPDATE (whatsapp_number) ON public.customer_service_settings TO authentica
 GRANT EXECUTE ON FUNCTION
   public.printex_staff(), public.printex_admin(), public.printex_online_status(),
   public.printex_list_users(), public.printex_manage_user(uuid,text,text,boolean,boolean),
-  public.printex_mutate_order(text,uuid,bigint,jsonb), public.printex_set_print_machine(uuid,bigint,uuid,boolean),
+  public.printex_set_print_machine(uuid,bigint,uuid,boolean),
   public.printex_scoped_snapshot(date,date,uuid,jsonb,uuid,boolean,text[]), public.printex_sync_changes(bigint),
   public.printex_set_order_photo(uuid,bigint,text), public.printex_claim_photo_cleanup(text), public.printex_photo_deletable(text),
   public.printex_daily_report(date,date), public.printex_report_details(date,date,text,text,integer,integer,text),

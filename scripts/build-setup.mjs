@@ -25,7 +25,7 @@ ${setup}`,
 -- supabase/reset/restore.sql. Do not edit by hand. Jalankan seluruh isi file sekaligus di Supabase SQL Editor.
 --
 -- DIPERTAHANKAN: akun login (password tetap) dengan role Owner/Admin/Operator, waktu kerja, operator standar,
---   kecepatan desain, daftar mesin, link stok, dan nomor Customer Service.
+--   kecepatan desain, daftar mesin, jenis pesanan, lebar kertas, jenis kain, link stok, dan nomor Customer Service.
 --   Dari database cabang lama hanya akun dan pengaturan Salatiga yang dipertahankan; akun Owner Pusat dan
 --   akun cabang lain dihapus.
 -- DIHAPUS PERMANEN: semua order, customer, riwayat, laporan, catatan Mulai/Selesai, jam operator, serta

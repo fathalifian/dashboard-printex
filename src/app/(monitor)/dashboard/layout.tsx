@@ -18,7 +18,6 @@ const PAGES = [
   { name: 'Board Produksi', href: '/schedule', icon: Columns3 },
   { name: 'Laporan Proses', href: '/reports', icon: ChartNoAxesCombined },
   { name: 'Laporan Arsip', href: '/archives', icon: Archive },
-  { name: 'Pusat Admin', href: '/admin', icon: Settings },
 ]
 
 function Brand() {
@@ -37,6 +36,7 @@ function Brand() {
 
 function Toolbar() {
   const { range, setRange, start, end, connection, paperWidth, setPaperWidth } = useDashboard()
+  const canOpenAdmin = canAccessPage(connection.profile?.role, '/admin')
   return <>
     <DateRangeFilter value={{ ...range, start, end }} onChange={setRange} />
     <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">Lebar
@@ -46,6 +46,7 @@ function Toolbar() {
       </select>
     </label>
     {canManageOrders(connection.profile?.role) && <Link href="/orders/new" className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"><PlusCircle aria-hidden="true" className="h-4 w-4" />Tambah Order</Link>}
+    {canOpenAdmin && <Link href="/admin" title="Pusat Admin" aria-label="Pusat Admin" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><Settings aria-hidden="true" className="h-[18px] w-[18px]" /></Link>}
   </>
 }
 

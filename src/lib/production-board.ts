@@ -17,10 +17,10 @@ export const BOARD_STAGE_META: Record<BoardStageId, {code:string;name:string;col
   done:{code:'DONE',name:'Order Selesai',color:'emerald',orderState:'completed'},
   archive:{code:'ARCHIVE',name:'Order Diterima Customer',color:'slate',orderState:'completed'},
 }
-export type OrderEditInput = {spkCode:string;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;customerType:string;orderDate:string;dueDate:string;notes:string}
+export type OrderEditInput = {spkCode:string;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;customerType:string;orderDate:string;dueDate:string;notes:string}
 type NewOrderInput = Omit<OrderEditInput,'spkCode'> & {spkCode?:string}
 export type BoardOrder = {
-  id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;customer_type:string;
+  id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;fabric_type?:string|null;customer_type:string;
   order_state:string;current_step:{code:string;name:string};order_date:string;due_at:string;notes:string;created_at:string;
   board_stage:BoardStageId;color_token:string;version:number;photo_path:string|null;print_machine_id?:string|null;archive:{archivedAt:string;deliveryMethod:DeliveryMethod;finalizedAt?:string}|null
 }
@@ -232,7 +232,7 @@ async function fetchSnapshot() {
     if (previous && previousOrderRows.get(row.id) === row && previousCustomers.get(row.customer_id) === customerMap.get(row.customer_id) && previousSteps.get(row.current_step_id) === stepMap.get(row.current_step_id)) return previous
     const stage=stageFromStep(row.current_step_id), meta=BOARD_STAGE_META[stage], customer=customerMap.get(row.customer_id)
     return {id:String(row.id),spk_code:String(row.spk_code),customer:{name:String(customer?.name??''),phone:String(customer?.phone??'')},
-      production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),customer_type:String(row.customer_type),order_state:meta.orderState,
+      production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),fabric_type:row.fabric_type == null ? null : String(row.fabric_type),customer_type:String(row.customer_type),order_state:meta.orderState,
       current_step:{code:meta.code,name:meta.name},board_stage:stage,color_token:meta.color,order_date:String(row.order_date),due_at:String(row.due_at??''),
       notes:String(row.notes??''),created_at:String(row.created_at),version:Number(row.version),photo_path:row.photo_path?String(row.photo_path):null,print_machine_id:row.print_machine_id?String(row.print_machine_id):null,
       archive:row.archived_at?{archivedAt:String(row.archived_at),deliveryMethod:row.delivery_method as DeliveryMethod,finalizedAt:row.archive_finalized_at?String(row.archive_finalized_at):undefined}:null}
@@ -331,7 +331,7 @@ async function start() {
     setConnection({profile:{...profile,role}})
     const {data:ready,error:setupError}=await readRequest(db().rpc('printex_online_status'))
     // An older structure (including the multi-branch one) reports another schema version.
-    if(setupError||ready?.schema_version!==ACCESS_SCHEMA_VERSION) throw new Error('Struktur database Supabase belum diperbarui. Jalankan supabase/manual/1_RESET_STRUKTUR_DATABASE.sql di Supabase SQL Editor, lalu muat ulang halaman.')
+    if(setupError||ready?.schema_version!==ACCESS_SCHEMA_VERSION) throw new Error('Struktur database Supabase belum diperbarui. Jalankan supabase/schema/12_pengaturan_produk.sql lalu supabase/schema/13_jenis_kain.sql di Supabase SQL Editor (tidak menghapus data), lalu muat ulang halaman.')
     setConnection({reportSummariesEnabled:ready.daily_summaries_enabled===true})
     const requiredTables=['orders','customers','production_steps','process_history','profiles']
     if(requiredTables.some(table=>!ready.realtime_tables?.includes(table))) throw new Error('Realtime belum diaktifkan untuk seluruh tabel.')
@@ -411,6 +411,37 @@ export async function archiveOrder(id:string,deliveryMethod:DeliveryMethod='rece
   return true
 }
 export async function finishArchivedOrder(id:string){await mutate('finish',id);return true}
+
+// Full process histories of the given orders (for example archives outside the loaded period),
+// read through the same RLS-bound snapshot RPC in pages of 5,000 rows.
+export async function loadOrderHistories(ids:string[]):Promise<ProcessEvent[]>{
+  if(!ids.length)return []
+  const steps=await readRequest(db().from('production_steps').select('id,code'))
+  if(steps.error)throw steps.error
+  const stageOf=new Map((steps.data??[]).map(step=>[String(step.id),PROCESS_STAGES.find(stage=>BOARD_STAGE_META[stage].code===step.code)]))
+  const today=jakartaDate(new Date())
+  const events:ProcessEvent[]=[]
+  for(let index=0;index<ids.length;index+=500){
+    const chunk=ids.slice(index,index+500)
+    let after:string|null=null
+    for(;;){
+      const page:{data:{process_history:Record<string,unknown>[];history_more:boolean;history_cursor:string|null}|null;error:unknown}=await readRequest(db().rpc('printex_scoped_snapshot',{p_start:today,p_end:today,p_history_after:after,p_history_only:true,p_history_ids:chunk}))
+      if(page.error)throw page.error
+      for(const row of page.data?.process_history??[]){
+        const stage=stageOf.get(String(row.step_id)), next=row.next_step_id?stageOf.get(String(row.next_step_id)):undefined
+        if(!stage)continue
+        const event:ProcessEvent={id:String(row.id),orderId:String(row.order_identity),spkCode:String(row.spk_code),customerName:String(row.customer_name??''),
+          stage,kind:row.event_kind as ProcessEvent['kind'],occurredAt:String(row.occurred_at),actorName:null}
+        events.push(event)
+        if(next&&next!=='archive')events.push({...event,id:String(row.next_event_id??`${row.id}:entered`),stage:next,kind:'entered'})
+      }
+      if(!page.data?.history_more)break
+      if(!page.data.history_cursor||page.data.history_cursor===after)throw new Error('Urutan riwayat tidak valid. Silakan coba kembali.')
+      after=page.data.history_cursor
+    }
+  }
+  return events
+}
 
 // The database claims only unreferenced paths and prevents attaching a claimed file.
 // Failed API deletions remain queued and are retried during later online refreshes.

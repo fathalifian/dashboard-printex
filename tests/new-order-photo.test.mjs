@@ -27,6 +27,11 @@ function pageHarness({ failPhoto = false, spkCode = 'TEST-SPK-001' } = {}) {
     'next/link': { default: 'Link' },
     'next/navigation': { useRouter: () => ({ replace: route => calls.routes.push(route) }) },
     '@/lib/process-metrics': { jakartaDate: () => '2026-09-25' },
+    '@/lib/product-settings-store': { useProductSettings: () => ({ loaded: true, available: true,
+      types: ['Sublim', 'DTF', 'Umbul-umbul', 'Batik', 'Jersey'].map((name, index) => ({ id: 't' + index, name })),
+      widths: ['1.2', '1.6', '1.8'].map((meters, index) => ({ id: 'w' + index, meters })),
+      fabrics: ['Nike Deluxe', 'Adidas Deluxe'].map((name, index) => ({ id: 'f' + index, name })) }) },
+    '@/lib/product-settings': { paperLabel: meters => meters.replace('.', ',') + ' meter' },
     '@/lib/production-board': {
       addOrder: async (input, id) => { calls.created.push({ input, id }) },
       saveOrderPhoto: async (id, file) => {

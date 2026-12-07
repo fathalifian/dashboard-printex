@@ -2,11 +2,13 @@
 
 import { useMemo, useState } from 'react'
 import ReportStatus from '@/components/reports/report-status'
-import { useDailySummary, useReportDetails, total } from '@/lib/report-summaries'
+import { useDailySummary, useReportDetails, total, exportArchiveOrders } from '@/lib/report-summaries'
 import DateRangeFilter, { todayRange, type DateRange } from '@/components/ui/date-range-filter'
 import Link from 'next/link'
-import { Search } from 'lucide-react'
-import { useAllOrders } from '@/lib/production-board'
+import { Download, Search } from 'lucide-react'
+import { loadOrderHistories, useAllOrders } from '@/lib/production-board'
+import { archiveRecords } from '@/lib/archive-export'
+import { buildArchiveWorkbook } from '@/lib/archive-xlsx'
 import { jakartaDate } from '@/lib/process-metrics'
 
 function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChange: (r: DateRange) => void }) {
@@ -14,6 +16,8 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
   const orders = useMemo(() => allOrders.filter(order => order.board_stage === 'archive' && order.archive?.finalizedAt), [allOrders])
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
   const pageSize = 50
   const saved=useDailySummary(range.start,range.end)
   const details=useReportDetails(range.start,range.end,'archive','',page,query,saved.enabled&&!saved.loading&&!saved.error)
@@ -30,6 +34,24 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
     const startIdx = (currentPage - 1) * pageSize
     return saved.enabled?details.items.flatMap(item=>item.order?[item.order]:[]):filtered.slice(startIdx, startIdx + pageSize)
   }, [filtered, currentPage, pageSize,saved.enabled,details.items])
+
+  // Every archive in the period (with the current search), its stage times and its full trail.
+  async function exportExcel() {
+    setExporting(true); setExportError('')
+    try {
+      const archived = saved.enabled ? await exportArchiveOrders(range.start, range.end, query) : filtered
+      const history = await loadOrderHistories(archived.map(order => order.id))
+      // exceljs hanya dimuat saat diunduh agar halaman tetap ringan.
+      const Excel = (await import('exceljs')).default
+      const file = await buildArchiveWorkbook(Excel, archiveRecords(archived, history), range)
+      const url = URL.createObjectURL(new Blob([file], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `riwayat-order-arsip-${range.start}-${range.end}.xlsx`
+      link.click()
+      URL.revokeObjectURL(url)
+    } catch (error) { setExportError(error instanceof Error ? error.message : 'Unduhan gagal. Coba kembali.') } finally { setExporting(false) }
+  }
 
   function handleQueryChange(text: string) {
     setQuery(text)
@@ -64,7 +86,9 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
           </div>
         </label>
         <DateRangeFilter value={range} onChange={handleRangeChange} />
+        <button type="button" onClick={exportExcel} disabled={exporting || !resultCount} title="Data order, waktu masuk dan lama di tiap tahap, serta jejak prosesnya" className="flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-brand-700 disabled:opacity-40 sm:ml-auto sm:w-auto"><Download className="h-4 w-4" /> {exporting ? 'Menyiapkan…' : 'Unduh Excel'}</button>
       </div>
+      {exportError && <p role="alert" className="text-sm text-red-600">{exportError}</p>}
       <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         <div className="border-b border-slate-100 p-4 text-sm text-slate-500">{resultCount} order ditemukan</div>
         <ReportStatus report={details} />

@@ -64,12 +64,13 @@ export function useDailySummary(start:string,end:string) {
 export function useReportDetails(start:string,end:string,metric:string,dimension='',page=1,search='',active=true) {
   return useStoredReport('printex_report_details',{p_start:start,p_end:end,p_metric:metric,p_dimension:dimension,p_offset:(page-1)*50,p_limit:50,p_search:search.trim()},active&&!!start&&!!end&&start<=end)
 }
-export async function exportReportDetails(start:string,end:string,dimension:string) {
-  const items:ReportItem[]=[]
+// Every archived order finalized in the period (optionally filtered by SPK/customer), 200 per request.
+export async function exportArchiveOrders(start:string,end:string,search='') {
+  const orders:BoardOrder[]=[]
   for(let offset=0;;offset+=200){
-    const data=await requestReport<{items:ReportItem[];total:number}>('printex_report_details',{p_start:start,p_end:end,p_metric:'process',p_dimension:dimension,p_offset:offset,p_limit:200},true)
-    items.push(...data.items)
-    if(items.length>=data.total || !data.items.length)return items
+    const data=await requestReport<{items:ReportItem[];total:number}>('printex_report_details',{p_start:start,p_end:end,p_metric:'archive',p_dimension:'',p_offset:offset,p_limit:200,p_search:search.trim()},true)
+    orders.push(...data.items.flatMap(item=>item.order?[item.order]:[]))
+    if(offset+data.items.length>=data.total || !data.items.length)return orders
   }
 }
 export function total(rows:SummaryRow[],metric:string,dimension?:string,day?:string) {
@@ -89,8 +90,5 @@ export function storedTrend(rows:SummaryRow[],start:string,end:string) {
 export function storedPaper(rows:SummaryRow[],start:string,end:string) {
   const values=(day?:string)=>Object.fromEntries([...PAPER_WIDTHS,'unknown'].map(width=>[width,total(rows,'paper',width,day)])) as unknown as Record<PaperWidth|'unknown',{count:number;meter:number}>
   return {totals:values(),trend:reportDays(start,end).map(day=>({day,values:values(day)}))}
-}
-export function storedEvent(item:ReportItem,stage:ProcessStage):ProcessEvent {
-  return {...item.event!,stage}
 }
 export function stageCode(stage:ProcessStage){return BOARD_STAGE_META[stage].code}

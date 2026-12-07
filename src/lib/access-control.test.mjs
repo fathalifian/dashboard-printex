@@ -28,11 +28,11 @@ test('page access is restricted by role, including direct and nested URLs', () =
 })
 
 test('Pusat Admin: operators are blocked, accounts are for the owner', () => {
-  const pages = ['/admin', '/admin/akun', '/admin/mesin', '/admin/waktu-kerja', '/admin/jam-operator', '/admin/link-stok', '/admin/customer-service', '/admin/profil']
+  const pages = ['/admin', '/admin/akun', '/admin/mesin', '/admin/waktu-kerja', '/admin/pengaturan-produk', '/admin/link-stok', '/admin/customer-service', '/admin/profil']
   const allowed = {
     operator: [],
-    admin: ['/admin', '/admin/mesin', '/admin/waktu-kerja', '/admin/jam-operator', '/admin/link-stok', '/admin/customer-service', '/admin/profil'],
-    owner: ['/admin', '/admin/akun', '/admin/mesin', '/admin/waktu-kerja', '/admin/jam-operator', '/admin/link-stok', '/admin/customer-service', '/admin/profil'],
+    admin: ['/admin', '/admin/mesin', '/admin/waktu-kerja', '/admin/pengaturan-produk', '/admin/link-stok', '/admin/customer-service', '/admin/profil'],
+    owner: ['/admin', '/admin/akun', '/admin/mesin', '/admin/waktu-kerja', '/admin/pengaturan-produk', '/admin/link-stok', '/admin/customer-service', '/admin/profil'],
     central_owner: [],
   }
   for (const [role, paths] of Object.entries(allowed)) for (const path of pages) {

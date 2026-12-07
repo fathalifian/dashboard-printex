@@ -17,6 +17,9 @@ BEGIN
   CREATE TABLE printex_keep.machines (kind text, name text, created_at timestamptz);
   CREATE TABLE printex_keep.stock_shortcuts (id text, label text, url text);
   CREATE TABLE printex_keep.customer_service (whatsapp_number text);
+  CREATE TABLE printex_keep.product_types (name text);
+  CREATE TABLE printex_keep.paper_widths (meters numeric);
+  CREATE TABLE printex_keep.fabric_types (name text);
 
   IF to_regclass('public.branches') IS NOT NULL THEN
    -- Database cabang lama: hanya akun dan pengaturan Salatiga yang dipertahankan.
@@ -46,6 +49,15 @@ BEGIN
    END IF;
    IF to_regclass('public.stock_shortcuts') IS NOT NULL THEN
     EXECUTE 'INSERT INTO printex_keep.stock_shortcuts SELECT id,label,url FROM public.stock_shortcuts';
+   END IF;
+   IF to_regclass('public.production_types') IS NOT NULL THEN
+    EXECUTE 'INSERT INTO printex_keep.product_types SELECT name FROM public.production_types WHERE removed_at IS NULL';
+   END IF;
+   IF to_regclass('public.paper_widths') IS NOT NULL THEN
+    EXECUTE 'INSERT INTO printex_keep.paper_widths SELECT meters FROM public.paper_widths WHERE removed_at IS NULL';
+   END IF;
+   IF to_regclass('public.fabric_types') IS NOT NULL THEN
+    EXECUTE 'INSERT INTO printex_keep.fabric_types SELECT name FROM public.fabric_types WHERE removed_at IS NULL';
    END IF;
   END IF;
   IF to_regclass('public.customer_service_settings') IS NOT NULL THEN

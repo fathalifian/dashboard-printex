@@ -7,11 +7,14 @@ import { jakartaDate } from '@/lib/process-metrics'
 import { addOrder, saveOrderPhoto, errorMessage } from '@/lib/production-board'
 
 import { compressOrderPhoto } from '@/lib/order-photo'
+import { useProductSettings } from '@/lib/product-settings-store'
+import { paperLabel } from '@/lib/product-settings'
 import { OrderPhotoInput } from '@/components/orders/order-photo-input'
 
-const PRODUCTION_TYPES = ['Sublim', 'DTF', 'Umbul-umbul', 'Batik', 'Jersey']
 export default function NewOrderPage() {
   const router = useRouter()
+  // Jenis dan lebar kertas aktif (Pusat Admin → Pengaturan produk).
+  const products = useProductSettings()
   const requestId = useRef<string | null>(null)
   const submitting = useRef(false)
   const created = useRef(false)
@@ -25,6 +28,7 @@ export default function NewOrderPage() {
     productionType: '',
     meter: '',
     paperWidth: '',
+    fabricType: '',
     customerType: 'regular',
     orderDate: jakartaDate(new Date()),
     dueDate: '',
@@ -51,6 +55,7 @@ export default function NewOrderPage() {
       productionType: form.productionType,
       meter: Number(form.meter),
       paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth || null,
+      fabricType: form.fabricType,
       customerType: form.customerType,
       orderDate: form.orderDate,
       dueDate: form.dueDate,
@@ -121,7 +126,7 @@ export default function NewOrderPage() {
                 className="block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               >
                 <option value="">Pilih jenis...</option>
-                {PRODUCTION_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                {products.types.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
               </select>
             </div>
             <div>
@@ -141,31 +146,20 @@ export default function NewOrderPage() {
                 className="block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
+            <label htmlFor="fabricType" className="block text-sm font-medium text-slate-700 mb-1">
+              Jenis Kain <span className="text-red-500">*</span>
+              <select id="fabricType" required name="fabricType" value={form.fabricType} onChange={handleChange} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900">
+                <option value="">Pilih jenis kain...</option>
+                {products.fabrics.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
+              </select>
+            </label>
             {form.productionType === 'DTF' && <label className="block text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-900" /></label>}
             {(!!form.productionType && form.productionType !== 'DTF') && <label className="block text-sm font-medium text-slate-700">Lebar Kertas <span className="text-red-500">*</span>
               <select required name="paperWidth" value={form.paperWidth} onChange={handleChange} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900">
                 <option value="">Pilih lebar kertas...</option>
-                <option value="1.2">1,2 meter</option><option value="1.6">1,6 meter</option><option value="1.8">1,8 meter</option>
+                {products.widths.map(w => <option key={w.id} value={w.meters}>{paperLabel(w.meters)}</option>)}
               </select>
             </label>}
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Tipe Customer</label>
-              <div className="flex flex-wrap gap-x-3 gap-y-1">
-                {[{ value: 'regular', label: 'Customer Biasa' }, { value: 'priority', label: 'Customer Prioritas' }].map(type => (
-                  <label key={type.value} className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="radio"
-                      name="customerType"
-                      value={type.value}
-                      checked={form.customerType === type.value}
-                      onChange={handleChange}
-                      className="text-brand-600"
-                    />
-                    <span className="text-sm text-slate-700">{type.label}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
 

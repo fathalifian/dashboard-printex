@@ -52,6 +52,13 @@ test('owner/admin access, inactive accounts, unknown roles and unauthenticated r
   assert.equal((await middleware('operator',true,false)(request('/login'))).status,200)
 })
 
+test('the public order tracking page is reachable without login, other pages still require it',async()=>{
+  const request=path=>new NextRequest('https://printex.example'+path)
+  assert.equal((await middleware('operator',true,false)(request('/lacak'))).status,200)
+  assert.equal((await middleware('operator',true,false)(request('/lacakan'))).status,307)
+  assert.equal((await middleware('operator',true,false)(request('/dashboard'))).headers.get('location'),'https://printex.example/login')
+})
+
 test('API requests reach their authentication handler without page redirects and retain refreshed cookies',async()=>{
   for(const handler of [middleware('operator'),middleware('operator',true,false),middleware('owner',false)]) {
     const response=await handler(new NextRequest('https://printex.example/api/reports'))

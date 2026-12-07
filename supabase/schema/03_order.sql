@@ -18,10 +18,8 @@ CREATE TABLE public.orders (
   customer_id uuid NOT NULL REFERENCES public.customers(id),
   production_type text NOT NULL,
   meter numeric(10,2) NOT NULL DEFAULT 0 CHECK (meter >= 0),
-  -- Lebar kertas (meter): DTF selalu 0,6; produksi lain 1,2 / 1,6 / 1,8 atau belum diisi.
-  paper_width numeric CHECK (paper_width IS NULL
-    OR (production_type='DTF' AND paper_width=0.6)
-    OR (production_type<>'DTF' AND paper_width IN (1.2,1.6,1.8))),
+  -- Lebar kertas (meter): DTF selalu 0,6; produksi lain sesuai Pengaturan produk atau belum diisi (aturan di 12_pengaturan_produk.sql).
+  paper_width numeric,
   customer_type text NOT NULL DEFAULT 'regular' CHECK (customer_type IN ('regular','priority')),
   current_step_id uuid NOT NULL REFERENCES public.production_steps(id),
   order_state text NOT NULL DEFAULT 'active' CHECK (order_state IN ('active','completed')),
@@ -192,92 +190,7 @@ CREATE TRIGGER orders_capture_process_history AFTER INSERT OR UPDATE OF current_
   FOR EACH ROW EXECUTE FUNCTION public.capture_process_history();
 
 -- ===== Semua perubahan order =====
--- Owner/Admin: create, edit, move, delete, archive, finish. Operator: hanya move di antara
--- Menunggu Pembayaran, Sublim, Press, dan Order Selesai.
-CREATE FUNCTION public.printex_mutate_order(p_action text, p_order_id uuid, p_expected_version bigint, p_data jsonb DEFAULT '{}'::jsonb)
-RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE o public.orders; customer_uuid uuid; stage_uuid uuid; actor_role text; source_code text;
-BEGIN
-  -- Profil dikunci sampai commit, termasuk terhadap perubahan peran bersamaan.
-  SELECT p.role INTO actor_role FROM public.profiles p
-    WHERE p.id=auth.uid() AND p.is_active AND p.role IN ('owner','admin','operator') FOR SHARE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Akun belum diberi akses oleh admin' USING ERRCODE='42501'; END IF;
-  IF p_action IS NULL OR p_action NOT IN ('create','edit','move','delete','archive','finish') THEN RAISE EXCEPTION 'Aksi tidak valid'; END IF;
-  IF actor_role='operator' AND p_action<>'move' THEN
-    RAISE EXCEPTION 'Operator tidak dapat menambah, mengedit, menghapus, atau mengarsipkan order' USING ERRCODE='42501';
-  END IF;
-
-  IF p_action IN ('create','edit') THEN
-    IF p_data->>'productionType'='DTF' THEN p_data := jsonb_set(p_data,'{paperWidth}','"0.6"'::jsonb); END IF;
-    IF p_data->>'paperWidth' IS NOT NULL AND p_data->>'productionType'<>'DTF'
-       AND p_data->>'paperWidth' NOT IN ('1.2','1.6','1.8') THEN
-      RAISE EXCEPTION 'Lebar kertas untuk semua produksi selain DTF: pilih 1,2, 1,6, atau 1,8 meter';
-    END IF;
-    IF length(trim(p_data->>'customerPhone'))>30 THEN RAISE EXCEPTION 'Nomor WhatsApp maksimal 30 karakter'; END IF;
-    IF nullif(trim(p_data->>'customerName'),'') IS NULL OR length(p_data->>'customerName')>200
-       OR p_data->>'productionType' IS NULL OR p_data->>'productionType' NOT IN ('Sublim','DTF','Umbul-umbul','Batik','Jersey')
-       OR p_data->>'meter' IS NULL OR (p_data->>'meter')::numeric<0
-       OR p_data->>'customerType' IS NULL OR p_data->>'customerType' NOT IN ('regular','priority')
-       OR nullif(p_data->>'orderDate','') IS NULL OR nullif(p_data->>'dueDate','') IS NULL THEN
-      RAISE EXCEPTION 'Data order tidak lengkap atau tidak valid';
-    END IF;
-  END IF;
-
-  IF p_action='create' THEN
-    IF p_data ? 'spkCode' AND nullif(trim(p_data->>'spkCode'),'') IS NULL THEN RAISE EXCEPTION 'Kode SPK wajib diisi'; END IF;
-    -- UUID dari klien membuat pengiriman ulang setelah respons hilang tetap aman.
-    PERFORM pg_advisory_xact_lock(hashtextextended(p_order_id::text,0));
-    IF EXISTS(SELECT 1 FROM public.orders WHERE id=p_order_id) THEN RETURN p_order_id; END IF;
-    INSERT INTO public.customers(name,phone)
-      VALUES(trim(p_data->>'customerName'),nullif(trim(p_data->>'customerPhone'),'')) RETURNING id INTO customer_uuid;
-    INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,customer_type,order_date,due_at,notes)
-    VALUES(p_order_id,coalesce(nullif(trim(p_data->>'spkCode'),''),'SPK-'||nextval('public.printex_spk_seq')),customer_uuid,
-      p_data->>'productionType',(p_data->>'meter')::numeric,(p_data->>'paperWidth')::numeric,p_data->>'customerType',
-      (p_data->>'orderDate')::date,(p_data->>'dueDate')::date,coalesce(p_data->>'notes',''));
-    RETURN p_order_id;
-  END IF;
-
-  SELECT * INTO o FROM public.orders WHERE id=p_order_id FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Order sudah dihapus atau tidak ditemukan'; END IF;
-  IF actor_role='operator' THEN
-    SELECT code INTO source_code FROM public.production_steps WHERE id=o.current_step_id;
-    IF source_code IS NULL OR source_code NOT IN ('DESIGN_DONE','PRINTING','PRESS','DONE')
-       OR coalesce(p_data->>'code','') NOT IN ('DESIGN_DONE','PRINTING','PRESS','DONE') THEN
-      RAISE EXCEPTION 'Operator hanya dapat memindahkan order antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai' USING ERRCODE='42501';
-    END IF;
-  END IF;
-  IF p_action='finish' AND o.archive_finalized_at IS NOT NULL THEN RETURN o.id; END IF;
-  IF o.version IS DISTINCT FROM p_expected_version THEN
-    RAISE EXCEPTION 'Order sudah diubah perangkat lain. Muat ulang dan coba lagi.' USING ERRCODE='40001';
-  END IF;
-  CASE p_action
-  WHEN 'edit' THEN
-    IF nullif(trim(p_data->>'spkCode'),'') IS NULL THEN RAISE EXCEPTION 'Kode SPK wajib diisi'; END IF;
-    UPDATE public.customers SET name=trim(p_data->>'customerName'),
-      phone=CASE WHEN p_data ? 'customerPhone' THEN nullif(trim(p_data->>'customerPhone'),'') ELSE phone END,
-      updated_at=statement_timestamp() WHERE id=o.customer_id;
-    -- Klien lama tanpa paperWidth mempertahankan lebar yang tersimpan.
-    UPDATE public.orders SET spk_code=trim(p_data->>'spkCode'),production_type=p_data->>'productionType',meter=(p_data->>'meter')::numeric,
-      paper_width=CASE WHEN p_data->>'productionType'='DTF' THEN 0.6
-        WHEN p_data ? 'paperWidth' THEN (p_data->>'paperWidth')::numeric
-        WHEN o.paper_width=0.6 THEN NULL ELSE o.paper_width END,
-      customer_type=p_data->>'customerType',order_date=(p_data->>'orderDate')::date,due_at=(p_data->>'dueDate')::date,
-      notes=coalesce(p_data->>'notes','') WHERE id=o.id;
-  WHEN 'move' THEN
-    IF p_data->>'code'='ARCHIVE' THEN RAISE EXCEPTION 'Konfirmasi penyerahan sebelum arsip'; END IF;
-    SELECT id INTO STRICT stage_uuid FROM public.production_steps WHERE code=p_data->>'code';
-    UPDATE public.orders SET current_step_id=stage_uuid WHERE id=o.id;
-  WHEN 'archive' THEN
-    SELECT id INTO STRICT stage_uuid FROM public.production_steps WHERE code='ARCHIVE';
-    UPDATE public.orders SET current_step_id=stage_uuid,delivery_method=p_data->>'deliveryMethod' WHERE id=o.id;
-  WHEN 'finish' THEN
-    UPDATE public.orders SET archive_finalized_at=statement_timestamp() WHERE id=o.id;
-  WHEN 'delete' THEN
-    DELETE FROM public.orders WHERE id=o.id;
-  END CASE;
-  RETURN o.id;
-END $$;
-
+-- printex_mutate_order dan validasi jenis produksi serta lebar kertas ada di 12_pengaturan_produk.sql.
 -- Mesin cetak order; bisa sekaligus memindahkan order ke Proses Sublim dalam satu transaksi
 -- (perpindahan memakai printex_mutate_order dan seluruh aturannya).
 CREATE FUNCTION public.printex_set_print_machine(p_order uuid, p_expected_version bigint, p_machine uuid, p_move boolean DEFAULT false)

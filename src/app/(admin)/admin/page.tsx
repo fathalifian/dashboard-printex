@@ -9,6 +9,7 @@ import { useOnlineConnection } from '@/lib/production-board'
 import { roleLabel } from '@/lib/access-control'
 import { useMachines } from '@/lib/machines-store'
 import { MACHINE_KINDS } from '@/lib/production-machines'
+import { useProductSettings } from '@/lib/product-settings-store'
 
 const KIND_SHORT = { fedar: 'Fedar', dtf: 'DTF', press: 'Press' } as const
 
@@ -16,10 +17,13 @@ export default function AdminOverviewPage() {
   const { profile } = useOnlineConnection()
   const contact = useCustomerService()
   const machines = useMachines()
+  const products = useProductSettings()
   const status: Partial<Record<AdminSectionId, string>> = {
     akun: 'Owner, Admin & Operator',
     mesin: !machines.loaded ? 'Memuat...' : !machines.available ? 'Jalankan supabase/SETUP.sql'
       : MACHINE_KINDS.map(kind => `${machines.machines.filter(machine => machine.kind === kind).length} ${KIND_SHORT[kind]}`).join(' · '),
+    'pengaturan-produk': !products.loaded ? 'Memuat...' : !products.available ? 'Jalankan supabase/SETUP.sql'
+      : `${products.types.length} jenis · ${products.widths.length} lebar kertas`,
     'waktu-kerja': 'Shift, istirahat & setup',
     'link-stok': 'Stock DTF & Kertas · Stock Kain',
     'customer-service': contact.loading ? 'Memuat...' : contact.number ? `+${contact.number}` : 'Belum diisi',

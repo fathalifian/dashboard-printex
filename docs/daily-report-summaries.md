@@ -5,7 +5,7 @@ Dashboard, laporan proses, laporan arsip, grafik output, dan produktivitas memba
 ## Penyimpanan dan pembaruan
 
 - `report_daily_summaries`: jumlah order, meter, dan total durasi per tanggal, metrik, dan kategori. Rentang tanggal menjumlahkan ringkasan harian; rata-rata memakai jumlah durasi dibagi jumlah sampel, bukan rata-rata dari rata-rata.
-- `report_contributions`: hasil per order yang sudah dihitung. Rincian laporan membaca tabel ini per halaman 50 baris; ekspor CSV membaca per batch 200 baris. Membuka laporan lama tidak mengunduh seluruh riwayat mentah.
+- `report_contributions`: hasil per order yang sudah dihitung. Rincian laporan membaca tabel ini per halaman 50 baris; tombol Unduh CSV di Laporan Arsip membaca order arsip per batch 200 baris, lalu riwayat prosesnya lewat `printex_scoped_snapshot` (per halaman 5.000 baris) untuk menghitung waktu masuk dan lama di tiap tahap. Laporan Proses tidak lagi punya ekspor CSV. Membuka laporan lama tidak mengunduh seluruh riwayat mentah.
 - `report_refresh_queue`: order yang berubah. Trigger order, riwayat, dan perubahan nama customer menambahkan ID ke antrean; tidak menghitung seluruh laporan dalam transaksi penyimpanan order.
 - Worker `printex-daily-report-refresh` berjalan setiap menit melalui `pg_cron`, termasuk saat aplikasi tidak dibuka. Pembaca laporan juga memproses maksimal 100 order tertunda. Penguncian advisory mencegah dua worker memperbarui ringkasan secara bersamaan.
 
