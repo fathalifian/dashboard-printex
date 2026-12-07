@@ -1,7 +1,5 @@
-// Rumus kapasitas, efisiensi, produktivitas, dan bottleneck. Fungsi murni: tanpa React
+// Rumus beban, bottleneck, produktivitas, dan perbandingan periode. Fungsi murni: tanpa React
 // atau Supabase. Nilai yang tidak dapat dihitung (data kosong, pembagi 0) = null.
-
-export type WorkingTime = { shifts: number; shiftHours: number; plannedDowntimeMinutes: number }
 
 const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value)
 
@@ -14,35 +12,6 @@ export function ratio(num: number | null | undefined, den: number | null | undef
 export function roundTo(value: number, digits = 1) {
   const clean = Number(value.toPrecision(12))
   return Number(`${Math.round(Number(`${clean}e${digits}`))}e-${digits}`)
-}
-export const percent = (value: number | null, digits = 1) => value === null ? null : roundTo(value * 100, digits)
-
-/** Available = shifts × hours per shift; effective = available − break and setup time. */
-export function workingHours({ shifts, shiftHours, plannedDowntimeMinutes }: WorkingTime) {
-  const available = shifts * shiftHours
-  const effective = available - plannedDowntimeMinutes / 60
-  return { available, plannedDowntime: plannedDowntimeMinutes / 60, effective: effective > 0 ? effective : null }
-}
-
-/** Design = productivity × available hours × days; effective = productivity × effective hours × days. */
-export function capacityFor({ speed, availableHours, effectiveHours, days }: { speed: number | null; availableHours: number; effectiveHours: number | null; days: number }) {
-  if (!finite(speed) || speed <= 0 || days <= 0) return { design: null, effective: null }
-  return { design: speed * availableHours * days, effective: finite(effectiveHours) ? speed * effectiveHours * days : null }
-}
-
-/** Utilization against design capacity, efficiency (actual ÷ effective capacity), and what is left after the load. */
-export function capacityUse({ output, design, effective, load = null }: { output: number; design: number | null; effective: number | null; load?: number | null }) {
-  return {
-    utilization: ratio(output, design),
-    efficiency: ratio(output, effective),
-    remaining: finite(effective) && finite(load) ? effective - load : null,
-  }
-}
-
-/** Sublim → Press: the smaller effective capacity limits the line. */
-export function lineCapacity(sublim: number | null, press: number | null) {
-  if (!finite(sublim) || !finite(press)) return { capacity: null, limiter: null }
-  return { capacity: Math.min(sublim, press), limiter: sublim <= press ? 'sublim' as const : 'press' as const }
 }
 
 /** Load = demand ÷ effective capacity; above 100% the station cannot keep up. */

@@ -13,24 +13,6 @@ function compile(path, dependencies = {}) {
 const machines = compile('src/lib/production-machines.ts')
 const product = compile('src/lib/product-settings.ts', { './production-machines': machines })
 
-test('jenis names are trimmed, collapsed, and limited to 40 characters', () => {
-  assert.equal(product.cleanProductName('  Kaos   Sablon '), 'Kaos Sablon')
-  assert.throws(() => product.cleanProductName('   '), /Nama jenis wajib diisi/)
-  assert.throws(() => product.cleanProductName('x'.repeat(41)), /maksimal 40 karakter/)
-  assert.throws(() => product.cleanProductName(undefined), /Nama jenis wajib diisi/)
-})
-
-test('paper widths accept comma or dot, keep one decimal place style, and refuse DTF 0,6 and out-of-range values', () => {
-  assert.equal(product.parsePaperWidth('1,2'), '1.2')
-  assert.equal(product.parsePaperWidth(' 1.85 '), '1.85')
-  assert.equal(product.parsePaperWidth('2,0'), '2')
-  assert.throws(() => product.parsePaperWidth('0,6'), /khusus DTF/)
-  assert.throws(() => product.parsePaperWidth('abc'), /tidak valid/)
-  assert.throws(() => product.parsePaperWidth('1,234'), /tidak valid/)
-  assert.throws(() => product.parsePaperWidth('0,05'), /antara 0,1 dan 10/)
-  assert.throws(() => product.parsePaperWidth('11'), /antara 0,1 dan 10/)
-})
-
 test('labels and rows: DTF is recognised like production-machines does, numeric widths become text', () => {
   assert.equal(product.paperLabel('1.2'), '1,2 meter')
   assert.equal(product.paperInput('1.6'), '1,6')

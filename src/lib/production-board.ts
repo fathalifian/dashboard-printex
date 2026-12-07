@@ -410,7 +410,6 @@ export async function archiveOrder(id:string,deliveryMethod:DeliveryMethod='rece
   else await mutate('archive',id,{deliveryMethod})
   return true
 }
-export async function finishArchivedOrder(id:string){await mutate('finish',id);return true}
 
 // Full process histories of the given orders (for example archives outside the loaded period),
 // read through the same RLS-bound snapshot RPC in pages of 5,000 rows.

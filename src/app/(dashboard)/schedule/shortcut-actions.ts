@@ -3,17 +3,6 @@
 import { authorizeSettings } from '@/lib/settings-auth'
 import { validateStockShortcut, type StockShortcut } from '@/lib/stock-shortcuts'
 
-export async function getStockShortcuts() {
-  try {
-    const { client } = await authorizeSettings()
-    const { data, error } = await client.from('stock_shortcuts').select('id,label,url,version').order('id')
-    if (error || data?.length !== 2) throw new Error('Pengaturan shortcut belum tersedia. Hubungi pengelola website.')
-    return { shortcuts: data.map(row => validateStockShortcut(row as StockShortcut)), error: '' }
-  } catch (error) {
-    return { shortcuts: null, error: error instanceof Error ? error.message : 'Shortcut belum dapat dimuat.' }
-  }
-}
-
 export async function saveStockShortcut(input: StockShortcut) {
   try {
     const { client } = await authorizeSettings(true)

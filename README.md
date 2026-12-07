@@ -30,7 +30,7 @@ src/
 tests/                 Tes integrasi (PGlite, render, route access, browser)
 scripts/               Generator SETUP.sql dan audit ukuran database
 supabase/
-  schema/              Struktur database per bagian (01–10) → digabung ke SETUP.sql (npm run db:setup)
+  schema/              Struktur database per bagian (01–13) → digabung ke SETUP.sql (npm run db:setup)
   manual/              Reset struktur database (dihasilkan), data uji, reset go-live
   reset/               Sumber bagian simpan & pulihkan akun untuk file reset
   jobs/                Aktivasi job pembersih foto (pg_cron + Vault)

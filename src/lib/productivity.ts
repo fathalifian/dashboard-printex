@@ -21,30 +21,7 @@ type ProductivityRow = {
   meter: number
   durationMilliseconds: number
 }
-type ProductivitySummary = {
-  orderCount: number
-  totalMeter: number
-  totalMilliseconds: number
-  hours: number
-  productivity: number | null
-  cycleTimeSecondsPerMeter: number | null
-  averageDurationMilliseconds: number | null
-}
-
 const nonnegative = (value: number) => Number.isFinite(value) && value > 0 ? value : 0
-
-export function summarizeProductivity(rows: readonly ProductivityRow[]): ProductivitySummary {
-  const orderCount = rows.length
-  const totalMeter = rows.reduce((sum, row) => sum + nonnegative(row.meter), 0)
-  const totalMilliseconds = rows.reduce((sum, row) => sum + nonnegative(row.durationMilliseconds), 0)
-  const hours = totalMilliseconds / 3_600_000
-  return {
-    orderCount, totalMeter, totalMilliseconds, hours,
-    productivity: totalMeter > 0 && totalMilliseconds > 0 ? totalMeter / hours : null,
-    cycleTimeSecondsPerMeter: totalMeter > 0 ? (totalMilliseconds / 1000) / totalMeter : null,
-    averageDurationMilliseconds: orderCount > 0 ? totalMilliseconds / orderCount : null,
-  }
-}
 
 export function normalizeProductivityPaperWidth(value: string | null | undefined): string | null {
   if (!value?.trim()) return null

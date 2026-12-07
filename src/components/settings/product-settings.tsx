@@ -77,7 +77,7 @@ export default function ProductSettings() {
     <button type="button" disabled={busy} onClick={() => setAdding(null)} aria-label="Batal menambah" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><X aria-hidden="true" className="h-4 w-4" /></button>
   </form>
 
-  const editForm = (id: string, label: string, inputProps: { maxLength: number; inputMode?: 'decimal' }) => <form onSubmit={submitEdit} className="flex items-center gap-2">
+  const editForm = (label: string, inputProps: { maxLength: number; inputMode?: 'decimal' }) => <form onSubmit={submitEdit} className="flex items-center gap-2">
     <input autoFocus required maxLength={inputProps.maxLength} inputMode={inputProps.inputMode} aria-label={`Nama baru ${label}`} value={editing?.value ?? ''} onChange={event => editing && setEditing({ ...editing, value: event.target.value })} disabled={busy} className={inputClass} />
     <button type="submit" disabled={busy} aria-label="Simpan perubahan" className="rounded-md p-1.5 text-emerald-700 hover:bg-emerald-50"><Check aria-hidden="true" className="h-4 w-4" /></button>
     <button type="button" disabled={busy} onClick={() => setEditing(null)} aria-label="Batal mengganti" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><X aria-hidden="true" className="h-4 w-4" /></button>
@@ -85,7 +85,7 @@ export default function ProductSettings() {
 
   // Named products (jenis pesanan and jenis kain): DTF's name is locked because the production flow depends on it.
   const namedRow = (kind: 'type' | 'fabric', item: ProductType) => {
-    if (editing?.kind === kind && editing.id === item.id) return <li key={item.id}>{editForm(item.id, item.name, { maxLength: PRODUCT_NAME_MAX })}</li>
+    if (editing?.kind === kind && editing.id === item.id) return <li key={item.id}>{editForm(item.name, { maxLength: PRODUCT_NAME_MAX })}</li>
     const locked = kind === 'type' && isDtfProduct(item.name)
     return <li key={item.id} className={rowClass}>
       <span className="flex-1 text-sm font-medium text-slate-800">{item.name}</span>
@@ -96,7 +96,7 @@ export default function ProductSettings() {
   }
 
   const paperRow = (paper: PaperWidth) => {
-    if (editing?.kind === 'paper' && editing.id === paper.id) return <li key={paper.id}>{editForm(paper.id, paperLabel(paper.meters), { maxLength: 5, inputMode: 'decimal' })}</li>
+    if (editing?.kind === 'paper' && editing.id === paper.id) return <li key={paper.id}>{editForm(paperLabel(paper.meters), { maxLength: 5, inputMode: 'decimal' })}</li>
     return <li key={paper.id} className={rowClass}>
       <span className="flex-1 text-sm font-medium text-slate-800">{paperLabel(paper.meters)}</span>
       {canEdit && <button type="button" disabled={busy} onClick={() => { setEditing({ kind: 'paper', id: paper.id, value: paperInput(paper.meters) }); setRemoving(null) }} aria-label={`Ganti lebar ${paperLabel(paper.meters)}`} className={iconButton}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></button>}

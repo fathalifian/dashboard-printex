@@ -13,7 +13,7 @@ function load(name) {
   }).outputText)(exports, load)
   return exports
 }
-const { summarizeProductivity, productivityRows, normalizeProductivityPaperWidth } = load('./productivity')
+const { productivityRows, normalizeProductivityPaperWidth } = load('./productivity')
 const { transitionEvents } = load('./process-metrics')
 const { orderTiming } = load('./process-timing')
 const HOUR = 3_600_000
@@ -33,49 +33,6 @@ function history(item, printStart = 1, printEnd = 3, pressEnd = 4) {
     ...(item.production_type === 'DTF' ? [] : move(item, 'press', 'done', pressEnd)),
   ]
 }
-const summaryRow = (meter, hours) => ({
-  orderId: 'a', spkCode: 'A', productionType: 'Batik', paperWidth: '1.2',
-  process: 'sublim', meter, durationMilliseconds: hours * HOUR,
-})
-
-test('100 meters in 2 hours gives 50 m/hour and 72 seconds/meter', () => {
-  const result = summarizeProductivity([summaryRow(100, 2)])
-  assert.deepEqual(result, {
-    orderCount: 1, totalMeter: 100, totalMilliseconds: 2 * HOUR, hours: 2,
-    productivity: 50, cycleTimeSecondsPerMeter: 72, averageDurationMilliseconds: 2 * HOUR,
-  })
-})
-
-test('weighted cycle time and productivity divide totals, not per-order averages', () => {
-  const result = summarizeProductivity([summaryRow(100, 2), summaryRow(300, 1)])
-  assert.equal(result.cycleTimeSecondsPerMeter, 27)
-  assert.notEqual(result.cycleTimeSecondsPerMeter, (72 + 12) / 2)
-  assert.equal(result.productivity, 400 / 3)
-  assert.equal(result.averageDurationMilliseconds, 1.5 * HOUR)
-  assert.equal(result.orderCount, 2)
-})
-
-test('zero duration, zero meter and empty samples never divide by zero', () => {
-  assert.equal(summarizeProductivity([summaryRow(100, 0)]).productivity, null)
-  assert.equal(summarizeProductivity([summaryRow(100, 0)]).cycleTimeSecondsPerMeter, 0)
-  for (const duration of [0, 2]) {
-    const result = summarizeProductivity([summaryRow(0, duration)])
-    assert.equal(result.productivity, null)
-    assert.equal(result.cycleTimeSecondsPerMeter, null)
-  }
-  assert.deepEqual(summarizeProductivity([]), {
-    orderCount: 0, totalMeter: 0, totalMilliseconds: 0, hours: 0,
-    productivity: null, cycleTimeSecondsPerMeter: null, averageDurationMilliseconds: null,
-  })
-})
-
-test('invalid numeric inputs do not propagate NaN or Infinity', () => {
-  const result = summarizeProductivity([summaryRow(NaN, Infinity), summaryRow(-10, -1)])
-  assert.equal(result.totalMeter, 0)
-  assert.equal(result.totalMilliseconds, 0)
-  assert.equal(result.productivity, null)
-})
-
 test('running printing or press stages are excluded; closed printing still counts during press', () => {
   const printing = order('printing', { board_stage: 'printing' })
   const press = order('press', { board_stage: 'press' })
@@ -105,7 +62,7 @@ test('period uses each stage lastExit in Jakarta, inclusive of both date boundar
   const events = items.flatMap((item, index) => history(item, exits[index] - 2, exits[index]))
   const result = productivityRows(items, events, day, day)
   assert.deepEqual(result.dtf.map(row => row.orderId), ['start', 'end'])
-  assert.equal(summarizeProductivity(result.dtf).hours, 4)
+  assert.ok(result.dtf.every(row => row.durationMilliseconds === 2 * HOUR))
   assert.equal(productivityRows(items, events, '2026-09-27', '2026-09-26').dtf.length, 0)
 })
 
@@ -138,7 +95,7 @@ test('DTF bypassing Press only contributes to DTF, also with non-DTF paper filte
   assert.equal(result.dtf.length, 1)
   assert.equal(result.sublim.length, 0)
   assert.equal(result.press.length, 0)
-  assert.equal(summarizeProductivity(result.dtf).productivity, 50)
+  assert.equal(result.dtf[0].meter / (result.dtf[0].durationMilliseconds / HOUR), 50)
 })
 
 test('a pressed DTF counts for DTF printing but not for the Press station (own press line)', () => {

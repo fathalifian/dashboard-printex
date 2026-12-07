@@ -6,7 +6,7 @@
 .fit:focus { outline: none; }
 .fit table { font-variant-numeric: tabular-nums; }
 .fit :is(button, a) { transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
-.main :global(.shadow-sm), .main :global(.shadow-md) { box-shadow: none; }
+.main :global(.shadow-sm) { box-shadow: none; }
 .shell :global(.text-slate-400) { color: var(--workspace-muted); }
 .shell :is(h1, h2, h3) { letter-spacing: -.015em; font-weight: 600; line-height: 1.45; }
 .shell :global(.page-title) { font-size: 14px; font-weight: 600; line-height: 1.5; letter-spacing: .045em; text-transform: uppercase; color: var(--accent); }
@@ -14,7 +14,6 @@
 .main :global(.p-6) { padding: 20px; }
 .main :is(section, article) { min-width: 0; }
 .main :global(.font-bold) { font-weight: 600; }
-.main :global(.text-4xl) { font-size: 28px; line-height: 1.25; }
 .shell :is(button, select, summary) { cursor: pointer; }
 .shell button:disabled { cursor: not-allowed; }
 .shell :is(input:not([type="range"]):not([type="radio"]):not([type="checkbox"]):not([type="file"]), select, textarea) { border-radius: 8px; min-height: 38px; font-size: 13px; line-height: 1.5; }

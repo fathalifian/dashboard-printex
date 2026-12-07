@@ -312,7 +312,7 @@ test('a live demotion removes create/edit/archive permissions and restricts both
   await waitFor(()=>a.board.useOnlineConnection().profile.role==='operator')
   for(const attempt of [
     ()=>a.board.addOrder(input,'forged'),()=>a.board.updateOrder('restricted',{...input,spkCode:'forged'}),
-    ()=>a.board.deleteOrder('restricted'),()=>a.board.archiveOrder('restricted','pickup'),()=>a.board.finishArchivedOrder('restricted'),
+    ()=>a.board.deleteOrder('restricted'),()=>a.board.archiveOrder('restricted','pickup'),
   ]) await assert.rejects(attempt,/Operator/)
   assert.equal(await a.board.moveOrderToStage('restricted','design_done'),false)
   api.state.orders[0].current_step_id='2';api.emit()
@@ -378,7 +378,7 @@ test('finalizing archives removes photos and retries failed storage deletion wit
     assert.equal(api.photos.size, 1)
     const from = api.client.storage.from
     if (failDelete) api.client.storage.from = () => ({ remove: async () => ({ error: { message: 'Offline' } }) })
-    await a.board.finishArchivedOrder('archive-photo')
+    await a.board.archiveOrder('archive-photo')
     assert.equal(a.board.useAllOrders().length, 1)
     assert.equal(a.board.useAllOrders()[0].photo_path, null)
     assert.equal(a.board.useProductionOrders().length, 0)

@@ -165,14 +165,13 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 .dark :is(.hover\:bg-slate-50, .hover\:bg-slate-100):hover { background: var(--panel-soft); }
 .dark :is(.bg-brand-50, .bg-brand-100) { background-color: #3b252b; }
-.dark :is(.text-brand-500, .text-brand-600, .text-brand-700, .text-brand-800) { color: #f3a1a5; }
+.dark :is(.text-brand-600, .text-brand-700, .text-brand-800) { color: #f3a1a5; }
 .dark .border-brand-200 { border-color: #79434b; }
 .dark :is(.bg-red-50, .bg-red-100) { background-color: #3b252a; }
 .dark :is(.text-red-500, .text-red-600, .text-red-700, .board-due-overdue) { color: #f0a2a2; }
 .dark .border-red-200 { border-color: #704047; }
-.dark :is(.bg-amber-50, .bg-amber-100) { background-color: #3b3223; }
-.dark :is(.text-amber-600, .text-amber-700) { color: #e5c286; }
-.dark .border-amber-200 { border-color: #76613d; }
+.dark .bg-amber-100 { background-color: #3b3223; }
+.dark .text-amber-700 { color: #e5c286; }
 /* Translucent tints used on the dashboard (capacity footer, overdue rows). */
 .dark .bg-brand-50\/50 { background-color: #3b252b; }
 .dark .bg-red-50\/40 { background-color: #33232a; }
@@ -182,7 +181,6 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark .text-teal-700 { color: #8fd3c9; }
 .dark .text-orange-700 { color: #f2b27f; }
 .dark .border-emerald-200 { border-color: #496c5b; }
-.dark .border-amber-300 { border-color: #7a6334; }
 .dark .hover\:border-brand-200:hover { border-color: #79434b; }
 .dark .workspace-nav-link[aria-current="page"] { background: #3b252b; color: #f8bec1; box-shadow: inset 2px 0 #f3a1a5; }
 .dark .board-card-overdue { border-left-color: #d88d8d; }

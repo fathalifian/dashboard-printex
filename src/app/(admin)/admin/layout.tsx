@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { Settings } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
 import Header from '@/components/layout/header'
 import OnlineStatus from '@/components/layout/online-status'
@@ -38,11 +38,6 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
         })}
       </div>)}
     </nav>
-    <div className="workspace-support">
-      <Link href="/dashboard" title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="workspace-nav-link !mb-0">
-        <ArrowLeft className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label">Kembali ke Dashboard</span>
-      </Link>
-    </div>
   </aside>
 }
 
@@ -54,7 +49,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <a href="#main-content" className={styles.skipLink}>Langsung ke konten</a>
       <AdminSidebar collapsed={sidebarCollapsed} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} />
+        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} actions={<Link href="/dashboard" title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><Settings aria-hidden="true" className="h-[18px] w-[18px]" /></Link>} />
         <main id="main-content" tabIndex={-1} className={`${styles.main} flex-1 overflow-y-auto p-4 sm:p-6`}>
           <div className="w-full"><OnlineStatus>{children}</OnlineStatus></div>
         </main>

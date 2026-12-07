@@ -49,22 +49,20 @@ function actions(role, { active = true, signedIn = true, conflict = false } = {}
   return { ...compile('src/app/(dashboard)/schedule/shortcut-actions.ts', { '@/lib/settings-auth': compile('src/lib/settings-auth.ts', { '@/lib/supabase/server': { createClient: async () => client }, '@/lib/access-control': access }), '@/lib/stock-shortcuts': shortcuts }), writes: () => writes }
 }
 
-test('active Owner and Admin can persist names and links; Operator can only read', async () => {
+test('active Owner and Admin can persist names and links; Operator cannot save', async () => {
   for (const role of ['owner', 'admin']) {
     const api = actions(role)
     const result = await api.saveStockShortcut(input)
     assert.equal(result.error, '')
     assert.equal(result.shortcut.version, 2)
-    assert.equal((await api.getStockShortcuts()).shortcuts[0].label, 'Stok DTF baru')
+    assert.equal(result.shortcut.label, 'Stok DTF baru')
   }
   for (const role of ['operator']) {
     const api = actions(role)
-    assert.equal((await api.getStockShortcuts()).error, '')
     assert.match((await api.saveStockShortcut(input)).error, /Admin/)
     assert.equal(api.writes(), 0)
   }
   for (const api of [actions('owner', { active: false }), actions('owner', { signedIn: false }), actions('admin', { active: false }), actions('admin', { signedIn: false }), actions('unknown'), actions('central_owner')]) {
-    assert.ok((await api.getStockShortcuts()).error)
     assert.ok((await api.saveStockShortcut(input)).error)
     assert.equal(api.writes(), 0)
   }
