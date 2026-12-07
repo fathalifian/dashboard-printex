@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive, Settings } from 'lucide-react'
+import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage } from '@/lib/access-control'
@@ -13,7 +13,6 @@ const navigation = [
   { name: 'Board Produksi', href: '/schedule', icon: Columns3 },
   { name: 'Laporan Proses', href: '/reports', icon: ChartNoAxesCombined },
   { name: 'Laporan Arsip', href: '/archives', icon: Archive },
-  { name: 'Pusat Admin', href: '/admin', icon: Settings },
 ]
 
 export default function Sidebar({ collapsed }: { collapsed: boolean }) {
