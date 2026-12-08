@@ -157,6 +157,8 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .board-empty { border-color: var(--line); }
 .dark .board-empty:not(.bg-brand-50) { background: transparent; }
 .board-timer { border-color: var(--line); background: var(--panel-soft); }
+/* Faint red tint while an order's work time is running. */
+.board-timer-running { border-color: rgb(220 38 38 / 0.3); background: rgb(220 38 38 / 0.07); }
 .board-timer-label { color: var(--muted); }
 .board-timer-value { color: var(--foreground); }
 

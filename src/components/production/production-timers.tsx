@@ -6,6 +6,7 @@ import { BOARD_STAGE_META, useAllOrders, useProcessHistory, useOnlineConnection 
 import { jakartaDate, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
 import { formatDuration, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
 import { loadOrderRuns, startRun } from '@/lib/production-records'
+import { cn } from '@/lib/utils'
 import StoredTimingReport from './stored-timing-report'
 
 let now=0
@@ -67,19 +68,16 @@ export function WorkTimer({id,stage,runs,blockedReason,disabled,onError}:{
   if(!clock)return null
   if(!current)return <p className="mt-3 text-xs text-slate-500">Waktu tahap ini belum tercatat</p>
   const started=current.startedAt!==null
-  return <dl className="board-timer mt-3 rounded-xl border px-3 py-2.5 tabular-nums">
-    <div className="board-timer-row pb-2">
-      <dt className="board-timer-label text-[11px] font-medium">Waktu tunggu</dt>
-      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{formatDuration(current.waitingMilliseconds)}</dd>
-    </div>
-    <div className="board-timer-total border-t pt-2">
-      <dt className="board-timer-label text-[11px] font-medium">Waktu pengerjaan</dt>
-      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{started?formatDuration(current.workMilliseconds)
-        :<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} title={blockedReason ?? 'Mulai hitung waktu pengerjaan. Waktu berhenti saat order digeser ke tahap berikutnya.'}
-          className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40">
-          <Play aria-hidden="true" className="h-3 w-3" />{busy?'Menyimpan...':'Mulai'}</button>}</dd>
-    </div>
-  </dl>
+  // Before Mulai: waiting time with the start button beside it. After Mulai: work time on a faint red background.
+  return <div className={cn('board-timer mt-3 flex items-center gap-2 rounded-xl border px-3 py-2.5 tabular-nums',started&&'board-timer-running')}>
+    <dl className="min-w-0 flex-1">
+      <dt className="board-timer-label text-[11px] font-medium">{started?'Waktu proses':'Waktu tunggu'}</dt>
+      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{formatDuration(started?current.workMilliseconds:current.waitingMilliseconds)}</dd>
+    </dl>
+    {!started&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
+      title={blockedReason ?? 'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
+      className="board-edit-button text-emerald-600 hover:text-emerald-700 disabled:opacity-40"><Play aria-hidden="true" className="h-3.5 w-3.5" /></button>}
+  </div>
 }
 
 /** Order detail: waiting and work time per stage visit (Desain, Sublim, Press). */
