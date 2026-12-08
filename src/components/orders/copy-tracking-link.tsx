@@ -1,13 +1,28 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Check, Link2 } from 'lucide-react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Check, Link2, MessageCircle } from 'lucide-react'
+import { normalizeWhatsAppNumber, whatsappUrl } from '@/lib/customer-service'
 
-// Copies a ready-to-send message with the SPK and the public tracking page. The phone number never goes into the link.
-export default function CopyTrackingLink({ spkCode }: { spkCode: string }) {
+/** Message for the customer with a link that opens this order directly on /lacak. */
+export function trackingMessage(origin: string, spkCode: string) {
+  return `Halo, pesanan Anda di Printex (${spkCode}) dapat dipantau di sini: ${origin}/lacak?spk=${encodeURIComponent(spkCode)}`
+}
+
+// With the customer's number WhatsApp opens their chat; without it, WhatsApp asks whom to send it to.
+function customerChat(phone: string | null | undefined, message: string) {
+  let base: string | null = null
+  try { base = whatsappUrl(normalizeWhatsAppNumber(phone ?? '')) } catch { base = null }
+  return `${base ?? 'https://wa.me/'}?text=${encodeURIComponent(message)}`
+}
+
+const subscribeNever = () => () => {}
+
+// Copies or sends the tracking message. Only the SPK goes into the link, never the customer's phone number.
+export default function CopyTrackingLink({ spkCode, phone }: { spkCode: string; phone?: string | null }) {
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
-
+  const origin = useSyncExternalStore(subscribeNever, () => window.location.origin, () => '')
   useEffect(() => {
     if (!copied && !failed) return
     const timer = window.setTimeout(() => { setCopied(false); setFailed(false) }, 2000)
@@ -15,16 +30,19 @@ export default function CopyTrackingLink({ spkCode }: { spkCode: string }) {
   }, [copied, failed])
 
   async function copy() {
-    const message = `Pantau progres pesanan Anda (${spkCode}) di ${window.location.origin}/lacak. Masukkan nomor order di atas untuk melihat progres.`
     try {
-      await navigator.clipboard.writeText(message)
+      await navigator.clipboard.writeText(trackingMessage(window.location.origin, spkCode))
       setCopied(true)
     } catch {
       setFailed(true)
     }
   }
 
-  return (
+  const chat = origin ? customerChat(phone, trackingMessage(origin, spkCode)) : null
+  return <>
+    {chat && <a href={chat} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">
+      <MessageCircle className="h-3.5 w-3.5" />Kirim link via WhatsApp
+    </a>}
     <button
       type="button"
       onClick={() => void copy()}
@@ -34,5 +52,5 @@ export default function CopyTrackingLink({ spkCode }: { spkCode: string }) {
       {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Link2 className="h-3.5 w-3.5" />}
       {copied ? 'Tersalin' : failed ? 'Gagal menyalin' : 'Salin link tracking'}
     </button>
-  )
+  </>
 }

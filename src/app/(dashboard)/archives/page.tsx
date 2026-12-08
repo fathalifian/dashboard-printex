@@ -132,7 +132,6 @@ export default function ArchivesPage() {
   const [range, setRange] = useState(todayRange)
   return (
     <div className="space-y-5">
-      <h2 className="page-title">Laporan arsip</h2>
       <ArchiveDetail range={range} onRangeChange={setRange} />
     </div>
   )

@@ -564,4 +564,39 @@ test('paper width persists create/edit, rejects invalid widths and assigns DTF a
  await db.exec('RESET ROLE')
 })
 
+test('order activity records who created, edited, moved and deleted an order; only Owner/Admin can read it',async()=>{
+ await db.exec('RESET ROLE')
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[admin])
+ const adminName=(await db.query('SELECT full_name FROM profiles WHERE id=$1',[admin])).rows[0].full_name
+ await db.exec('SET ROLE authenticated')
+ const activityId='ffffffff-0000-4000-8000-000000000001'
+ const row=async()=> (await db.query('SELECT * FROM orders WHERE id=$1',[activityId])).rows[0]
+ await mutate('create',{...input,customerName:'Riwayat Lama'},null,activityId)
+ await mutate('edit',{...input,spkCode:'ACT-1',customerName:'Riwayat Baru',meter:25,notes:'cek warna'},(await row()).version,activityId)
+ await mutate('move',{code:'DESIGN'},(await row()).version,activityId)
+ const log=async()=> (await db.query('SELECT action,changes,actor_name FROM order_activity WHERE order_identity=$1 ORDER BY occurred_at,action',[activityId])).rows
+ const before=await log()
+ assert.deepEqual(before.map(item=>item.action).sort(),['create','edit','edit','move'])
+ assert.ok(before.every(item=>item.actor_name===adminName))
+ const edits=Object.assign({},...before.filter(item=>item.action==='edit').map(item=>item.changes))
+ assert.deepEqual(edits.customer,['Riwayat Lama','Riwayat Baru'])
+ assert.equal(edits.spk.at(-1),'ACT-1')
+ assert.equal(Number(edits.meter[1]),25)
+ assert.ok(!('version' in edits))
+ assert.equal(before.find(item=>item.action==='move').changes.stage.at(-1),'Proses Desain')
+ await mutate('delete',{},(await row()).version,activityId)
+ assert.equal((await log()).at(-1).action,'delete')
+ // Operators and anonymous visitors cannot read the log; nobody can write it directly.
+ await db.exec('RESET ROLE')
+ await db.query("UPDATE profiles SET role='operator' WHERE id=$1",[staff])
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[staff])
+ await db.exec('SET ROLE authenticated')
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM order_activity')).rows[0].n,0)
+ await assert.rejects(()=>db.query("INSERT INTO order_activity(order_identity,spk_code,action) VALUES('x','x','edit')"),/permission denied/)
+ await db.exec('RESET ROLE; SET ROLE anon')
+ await assert.rejects(()=>db.query('SELECT * FROM order_activity'),/permission denied/)
+ await db.exec('RESET ROLE')
+ await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[admin])
+})
+
 after(async()=>{await db.close()})

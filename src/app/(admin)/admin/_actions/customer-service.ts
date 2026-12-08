@@ -1,5 +1,6 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { canManageOrders, normalizeRole } from '@/lib/access-control'
 import { normalizeWhatsAppNumber } from '@/lib/customer-service'
@@ -35,5 +36,32 @@ export async function saveCustomerService(input: string) {
     return { number: data.whatsapp_number as string, error: '' }
   } catch (error) {
     return { number: '', error: error instanceof Error ? error.message : 'Nomor Customer Service belum dapat disimpan.' }
+  }
+}
+
+// Nomor WhatsApp untuk pelanggan di halaman /lacak (kolom dari supabase/schema/14_riwayat_dan_lacak.sql).
+const CONTACT_MISSING = 'Nomor untuk pelanggan belum tersedia. Jalankan supabase/schema/14_riwayat_dan_lacak.sql di Supabase.'
+export async function getCustomerContact() {
+  try {
+    const client = await authorize()
+    const { data, error } = await client.from('customer_service_settings').select('customer_whatsapp_number').eq('singleton', true).single()
+    if (error) throw new Error(CONTACT_MISSING)
+    return { number: String(data.customer_whatsapp_number ?? ''), error: '' }
+  } catch (error) {
+    return { number: '', error: error instanceof Error ? error.message : CONTACT_MISSING }
+  }
+}
+
+export async function saveCustomerContact(input: string) {
+  try {
+    const client = await authorize(true)
+    if (typeof input !== 'string') throw new Error('Nomor WhatsApp tidak valid.')
+    const number = normalizeWhatsAppNumber(input)
+    const { data, error } = await client.from('customer_service_settings').update({ customer_whatsapp_number: number }).eq('singleton', true).select('customer_whatsapp_number').single()
+    if (error) throw new Error('Nomor belum tersimpan. Periksa koneksi lalu coba lagi.')
+    revalidatePath('/lacak')
+    return { number: String(data.customer_whatsapp_number ?? ''), error: '' }
+  } catch (error) {
+    return { number: '', error: error instanceof Error ? error.message : 'Nomor belum dapat disimpan.' }
   }
 }

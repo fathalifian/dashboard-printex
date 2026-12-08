@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { OrderTimer } from '@/components/production/production-timers'
 import OrderPhoto from '@/components/orders/order-photo'
 import CopyTrackingLink from '@/components/orders/copy-tracking-link'
+import OrderActivity from '@/components/orders/order-activity'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
 import { AlertTriangle, Pencil, Trash2 } from 'lucide-react'
 import { deleteOrder, errorMessage, useAllOrders } from '@/lib/production-board'
@@ -73,7 +74,7 @@ function OrderDetail() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <CopyTrackingLink spkCode={order.spk_code} />
+          <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />
           {order.board_stage !== 'archive' && <><Link href={`/orders/${order.id}/edit`} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"><Pencil className="h-3.5 w-3.5" /> Edit Order</Link>
           <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5" /> Hapus Order</button></>}
           <StatusBadge stepName={order.current_step.name} />
@@ -105,7 +106,7 @@ function OrderDetail() {
                 <p className="text-sm font-medium text-slate-900">{formatDate(order.order_date)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-400">Due Date</p>
+                <p className="text-xs text-slate-400">Tenggat</p>
                 <p className={cn('text-sm font-medium', overdue ? 'text-red-600' : 'text-slate-900')}>
                   {formatDueDate(order.due_at, order.order_state)}
                 </p>
@@ -119,6 +120,7 @@ function OrderDetail() {
             </div>
           </div>
           <OrderTimer id={order.id} detail />
+          <OrderActivity orderId={order.id} version={order.version} />
         </div>
         {/* The photo column stretches to the height of the information column. */}
         <section className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Foto order">

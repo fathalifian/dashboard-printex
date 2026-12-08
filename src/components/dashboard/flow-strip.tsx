@@ -9,6 +9,8 @@ import { total, stageCode } from '@/lib/report-summaries'
 import { useDashboard } from './dashboard-context'
 import { Tip } from './fit'
 
+// Phones show one-word stage names so six columns fit without overlapping.
+const SHORT_NAMES: Record<ProcessStage, string> = { incoming: 'Masuk', design: 'Desain', design_done: 'Bayar', printing: 'Sublim', press: 'Press', done: 'Selesai', archive: 'Diterima' }
 const STATION_ICONS = { incoming: PackagePlus, design: PenTool, design_done: Wallet, printing: Printer, press: Layers, done: PackageCheck, archive: Handshake }
 
 export function duration(value: number | null) {
@@ -58,7 +60,7 @@ export default function FlowStrip({ onSelect, bottleneck = null }: { onSelect: (
       return <li key={stop.stage} data-route-stage={stop.stage} className="flow-stop min-w-0">
         <button type="button" onClick={() => onSelect(stop.stage)} aria-pressed={active} aria-label={`${stop.name}: ${stop.count} order`}
           className="group relative grid h-full w-full min-w-0 grid-rows-[1fr_auto_1fr] justify-items-center rounded-xl px-1 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500">
-          <span className="flow-stop-pin relative mb-2.5 flex min-w-12 items-center self-end justify-center gap-1 rounded-lg px-2 py-1 transition-transform group-hover:-translate-y-0.5">
+          <span className="flow-stop-pin relative mb-2.5 flex min-w-10 sm:min-w-12 items-center self-end justify-center gap-1 rounded-lg px-2 py-1 transition-transform group-hover:-translate-y-0.5">
             <Icon aria-hidden="true" className="h-3.5 w-3.5 opacity-90" />
             <strong className="text-[clamp(0.95rem,2.6vh,1.25rem)] font-semibold leading-none tabular-nums">{stop.count}</strong>
             {warning && <span aria-hidden="true" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-500" />}
@@ -68,7 +70,7 @@ export default function FlowStrip({ onSelect, bottleneck = null }: { onSelect: (
             <span aria-hidden="true" className={`flow-stop-node relative h-3.5 w-3.5 rounded-full border-[3px] ${active ? 'flow-stop-node-active' : ''}`} />
           </span>
           <span className={`mt-2 flex flex-col items-center gap-1 self-start text-center text-xs leading-tight ${active ? 'font-semibold text-brand-700' : 'font-medium text-slate-700'}`}>
-            <span className="line-clamp-2">{stop.name}</span>
+            <span className="line-clamp-2 sm:hidden">{SHORT_NAMES[stop.stage]}</span><span className="hidden line-clamp-2 sm:block">{stop.name}</span>
             {bottleneck === stop.stage && <span className="whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">Bottleneck</span>}
           </span>
           <Tip side="bottom">

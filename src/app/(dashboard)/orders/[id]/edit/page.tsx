@@ -82,7 +82,7 @@ export default function EditOrderPage() {
           {form.productionType === 'DTF' && <label className="text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className={inputClass} /></label>}
           {(!!form.productionType && form.productionType !== 'DTF') && <label className="text-sm font-medium text-slate-700">Lebar Kertas<select required value={form.paperWidth === '0.6' ? '' : form.paperWidth ?? ''} onChange={e=>setField('paperWidth',e.target.value)} className={inputClass}><option value="">Pilih lebar kertas...</option>{widthOptions.map((width) => <option key={width} value={width}>{paperLabel(width)}</option>)}</select></label>}
           <label className="text-sm font-medium text-slate-700">Tanggal Order<input required type="date" value={form.orderDate} onChange={(e) => setField('orderDate', e.target.value)} className={inputClass} /></label>
-          <label className="text-sm font-medium text-slate-700">Due Date<input required type="date" value={form.dueDate} onChange={(e) => setField('dueDate', e.target.value)} className={inputClass} /></label>
+          <label className="text-sm font-medium text-slate-700">Tenggat<input required type="date" value={form.dueDate} onChange={(e) => setField('dueDate', e.target.value)} className={inputClass} /></label>
           <label className="col-span-full text-sm font-medium text-slate-700">Catatan<textarea rows={4} value={form.notes} onChange={(e) => setField('notes', e.target.value)} className={inputClass} /></label>
         </div>
         <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

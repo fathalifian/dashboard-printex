@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
@@ -18,6 +18,9 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
   const { profile } = useOnlineConnection()
   const visible = ADMIN_SECTIONS.filter(section => canOpenSection(section, profile?.role))
   const groups = [...new Set(visible.map(section => section.group))]
+  const nav = useRef<HTMLElement>(null)
+  // On phones the menu is one sideways row: keep the open page visible.
+  useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pathname, visible.length])
   return <aside className="workspace-sidebar workspace-sidebar-compact" data-collapsed={collapsed}>
     <Link href="/admin/mesin" className="workspace-brand" aria-label="Pusat Admin">
       <Image src="/printex-brand.jpeg" alt="Logo Printex" width={44} height={44} sizes="44px" loading="eager" className="workspace-brand-logo" />
@@ -26,7 +29,7 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
         <span className="workspace-brand-subtitle">PUSAT ADMIN</span>
       </span>
     </Link>
-    <nav id="workspace-navigation" aria-label="Menu Pusat Admin">
+    <nav ref={nav} id="workspace-navigation" aria-label="Menu Pusat Admin">
       {groups.map(group => <div key={group}>
         <p className="workspace-nav-group">{group}</p>
         {visible.filter(section => section.group === group).map(section => {

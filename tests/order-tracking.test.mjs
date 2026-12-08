@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { test, after } from 'node:test'
 
 const db = new PGlite()
-await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth;
+await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth;
 CREATE TABLE auth.users(id uuid PRIMARY KEY, email text, deleted_at timestamptz, raw_user_meta_data jsonb DEFAULT '{}');
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 GRANT USAGE ON SCHEMA auth TO authenticated,anon;
@@ -43,9 +43,9 @@ await db.exec(`
 `)
 after(() => db.close())
 
-// Calls the function exactly as the public page does: as the anon role, with no login.
+// Calls the function exactly as /api/lacak does: with the server's service role, after its rate limit.
 async function trackRaw(query) {
-  await db.exec('SET ROLE anon')
+  await db.exec('SET ROLE service_role')
   try {
     const { rows } = await db.query('SELECT public.printex_track_orders($1)::text AS result', [query])
     return rows[0].result
@@ -56,6 +56,14 @@ async function trackRaw(query) {
 async function track(query) {
   return JSON.parse(await trackRaw(query))
 }
+
+test('visitors and signed-in users cannot call the lookup directly, only the server can', async () => {
+  for (const role of ['anon', 'authenticated']) {
+    await db.exec(`SET ROLE ${role}`)
+    try { await assert.rejects(() => db.query("SELECT public.printex_track_orders('SPK-1100')"), /permission denied/) }
+    finally { await db.exec('RESET ROLE') }
+  }
+})
 
 test('a visitor finds an order by SPK code, case-insensitively', async () => {
   const [order] = await track(' spk-1100 ')

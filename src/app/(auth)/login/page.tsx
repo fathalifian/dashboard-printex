@@ -1,5 +1,6 @@
 import LoginForm from './login-form'
 import Image from 'next/image'
+import Link from 'next/link'
 
 
 export default async function LoginPage({searchParams}:{searchParams:Promise<{error?:string}>}) {
@@ -43,9 +44,10 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{er
               />
             </div>
             <div>
-              <label htmlFor="password" className="mb-2 block text-sm font-medium text-slate-700">
-                Kata sandi
-              </label>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <label htmlFor="password" className="block text-sm font-medium text-slate-700">Kata sandi</label>
+                <Link href="/auth/lupa-kata-sandi" className="text-sm font-medium text-brand-600 hover:underline">Lupa kata sandi?</Link>
+              </div>
               <input
                 id="password"
                 name="password"

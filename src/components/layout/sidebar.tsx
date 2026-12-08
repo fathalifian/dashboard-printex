@@ -9,10 +9,10 @@ import { canAccessPage } from '@/lib/access-control'
 import CustomerServiceLink from './customer-service-link'
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Board Produksi', href: '/schedule', icon: Columns3 },
-  { name: 'Laporan Proses', href: '/reports', icon: ChartNoAxesCombined },
-  { name: 'Laporan Arsip', href: '/archives', icon: Archive },
+  { name: 'Dashboard', short: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Board Produksi', short: 'Board', href: '/schedule', icon: Columns3 },
+  { name: 'Laporan Proses', short: 'Laporan', href: '/reports', icon: ChartNoAxesCombined },
+  { name: 'Laporan Arsip', short: 'Arsip', href: '/archives', icon: Archive },
 ]
 
 export default function Sidebar({ collapsed }: { collapsed: boolean }) {
@@ -31,7 +31,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
         {navigation.filter(item => canAccessPage(profile?.role, item.href)).map(item => {
           const active = pathname === item.href || pathname.startsWith(item.href + '/')
           const Icon = item.icon
-          return <Link key={item.href} href={item.href} title={item.name} aria-label={item.name} aria-current={active ? 'page' : undefined} className="workspace-nav-link"><Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label">{item.name}</span></Link>
+          return <Link key={item.href} href={item.href} title={item.name} aria-label={item.name} aria-current={active ? 'page' : undefined} className="workspace-nav-link"><Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label"><span className="md:hidden">{item.short}</span><span className="hidden md:inline">{item.name}</span></span></Link>
         })}
       </nav>
       <CustomerServiceLink />

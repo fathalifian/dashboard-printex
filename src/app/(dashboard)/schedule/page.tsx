@@ -26,6 +26,17 @@ const STAGES: Array<{ id: StageId; label: string }> = [
   { id: 'done', label: 'Order Selesai' },
 ]
 
+function MoveSelect({ stages, disabled, onMove, spkCode }: { stages: Array<{ id: StageId; label: string }>; disabled: boolean; onMove: (stage: StageId) => void; spkCode: string }) {
+  if (!stages.length) return null
+  return <label className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-600 md:hidden">Pindahkan
+    <select value="" disabled={disabled} aria-label={`Pindahkan ${spkCode} ke tahap`} onChange={event => { if (event.target.value) onMove(event.target.value as StageId) }}
+      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm font-normal text-slate-700">
+      <option value="">Pilih tahap...</option>
+      {stages.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+    </select>
+  </label>
+}
+
 export default function ProductionBoardPage() {
   return <ProductionBoard />
 }
@@ -249,6 +260,8 @@ function ProductionBoard() {
                               : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineNames.get(order.printMachineId) ?? 'Mesin dihapus'}</span>)}
                             {openRuns.available && machineState.available && (stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && !order.archived && <RunControls order={order} stage={stage.id}
                               openSince={openRuns.runs.get(order.id)?.startedAt ?? null} disabled={busy || connectionState !== 'ready'} onError={setNotice} />}
+                            {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
+                            {movable && !order.archived && <MoveSelect stages={STAGES.filter(item => item.id !== stage.id && allowedDrop(order, item.id))} disabled={busy || connectionState !== 'ready'} onMove={target => void moveOrder(order.id, target)} spkCode={order.spkCode} />}
                           </div>
                           {manageOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1.5">
                             <Link href={`/orders/${order.id}?from=schedule`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></Link>
@@ -262,7 +275,7 @@ function ProductionBoard() {
                       </article>
                     )
                   })}
-                  {stageOrders.length === 0 && <div className={cn('board-empty flex flex-1 items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors', isTarget ? 'border-brand-300 bg-brand-50' : 'border-slate-200/80 bg-white/25')}><p className="px-3 text-xs text-slate-400">{query ? 'Tidak ada hasil' : manageOrders || movable ? 'Seret order ke sini' : 'Belum ada order'}</p></div>}
+                  {stageOrders.length === 0 && <div className={cn('board-empty flex flex-1 items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors', isTarget ? 'border-brand-300 bg-brand-50' : 'border-slate-200/80 bg-white/25')}><p className="px-3 text-xs text-slate-400">{query ? 'Tidak ada hasil' : manageOrders || movable ? <><span className="md:hidden">Belum ada order</span><span className="hidden md:inline">Seret order ke sini</span></> : 'Belum ada order'}</p></div>}
                 </div>
                 {totalPages > 1 && <nav aria-label={`Halaman ${stage.label}`} className="mt-auto space-y-2 border-t border-slate-200 bg-white/70 p-3 text-xs text-slate-600">
                   <p>{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, stageOrders.length)} dari {stageOrders.length} order</p>

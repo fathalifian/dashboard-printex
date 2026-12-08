@@ -1,12 +1,11 @@
 'use client'
 
-import { useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import Image from 'next/image'
 import {
-  AlertTriangle, CheckCircle2, ClipboardList, Clock, CreditCard, Layers, Moon, PackageCheck, Palette, Printer,
+  AlertTriangle, CheckCircle2, ClipboardList, Clock, CreditCard, Layers, MessageCircle, Moon, PackageCheck, Palette, Printer,
   Search, Sun, type LucideIcon,
 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
 import {
   formatTrackingDate, formatTrackingDateTime, isTrackingQueryValid, normalizeTrackingQuery, trackingOverdue,
   trackingProgress, trackingStageDescription, trackingStageLabel, type TrackedOrder, type TrackedStage,
@@ -64,31 +63,56 @@ function ThemeToggle() {
   )
 }
 
-export default function TrackingClient() {
+function ContactButton({ url, className }: { url: string; className?: string }) {
+  return <a href={url} target="_blank" rel="noopener noreferrer" className={cn('inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition-colors hover:bg-emerald-100', className)}>
+    <MessageCircle aria-hidden="true" className="h-4 w-4" />Chat WhatsApp Printex
+  </a>
+}
+
+export default function TrackingClient({ contactUrl = null }: { contactUrl?: string | null }) {
   const [input, setInput] = useState('')
   const [state, setState] = useState<LookupState>({ kind: 'idle' })
   const latestRequest = useRef(0)
 
-  async function lookup(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const query = normalizeTrackingQuery(input)
+  const search = useCallback(async (raw: string) => {
+    const query = normalizeTrackingQuery(raw)
+    setInput(query)
     if (!isTrackingQueryValid(query)) {
       setState({ kind: 'error', message: 'Masukkan nomor order (SPK) minimal 4 karakter.' })
       return
     }
+    // The address bar keeps the SPK so the page can be shared or reopened as a direct link.
+    const url = new URL(window.location.href)
+    url.searchParams.set('spk', query)
+    window.history.replaceState(null, '', url)
     const request = ++latestRequest.current
     setState({ kind: 'loading', query })
     try {
-      const { data, error } = await createClient().rpc('printex_track_orders', { p_query: query })
+      const response = await fetch(`/api/lacak?spk=${encodeURIComponent(query)}`, { cache: 'no-store' })
+      const body = await response.json().catch(() => ({})) as { orders?: TrackedOrder[]; error?: string }
       if (request !== latestRequest.current) return
-      if (error) {
-        setState({ kind: 'error', message: error.message || 'Pencarian gagal. Periksa koneksi lalu coba lagi.' })
+      if (!response.ok) {
+        setState({ kind: 'error', message: body.error || 'Pencarian gagal. Periksa koneksi lalu coba lagi.' })
         return
       }
-      setState({ kind: 'done', query, orders: (data ?? []) as TrackedOrder[] })
+      setState({ kind: 'done', query, orders: body.orders ?? [] })
     } catch {
       if (request === latestRequest.current) setState({ kind: 'error', message: 'Pencarian gagal. Periksa koneksi lalu coba lagi.' })
     }
+  }, [])
+
+  // A link such as /lacak?spk=SPK-1100 (sent from the order page) opens the result directly.
+  useEffect(() => {
+    const spk = new URLSearchParams(window.location.search).get('spk')
+    if (!spk) return
+    // Started from a timer callback so the effect itself never sets state synchronously.
+    const timer = window.setTimeout(() => void search(spk), 0)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  function lookup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void search(input)
   }
 
   return (
@@ -140,6 +164,7 @@ export default function TrackingClient() {
             </button>
           </form>
           <p className="mt-3 text-xs text-slate-400">Nomor order tidak membedakan huruf besar dan kecil.</p>
+          {contactUrl && <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 pt-4 text-sm text-slate-500">Butuh bantuan?<ContactButton url={contactUrl} className="px-3 py-1.5" /></p>}
         </section>
 
         <div aria-live="polite" className="space-y-5">
@@ -159,6 +184,7 @@ export default function TrackingClient() {
               <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
                 Periksa kembali nomor order (SPK) pada pesanan Anda. Jika masih belum muncul, hubungi customer service Printex.
               </p>
+              {contactUrl && <ContactButton url={contactUrl} className="mt-4" />}
             </section>
           )}
 

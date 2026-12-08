@@ -19,7 +19,7 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: 'pengaturan-produk', href: '/admin/pengaturan-produk', label: 'Pengaturan produk', icon: Package, group: 'Operasional', roles: ['owner', 'admin'], description: 'Jenis pesanan (Sublim, DTF, dan lainnya) serta lebar kertas yang dipilih saat membuat order.' },
   { id: 'link-stok', href: '/admin/link-stok', label: 'Link spreadsheet stok', icon: Sheet, group: 'Operasional', description: 'Dua tombol spreadsheet stok yang tampil di Board Produksi.' },
   { id: 'akun', href: '/admin/akun', label: 'Akun pengguna', icon: Users, group: 'Sistem', roles: ['owner'], description: 'Tambah akun, atur role, nonaktifkan, atau hapus akun.' },
-  { id: 'customer-service', href: '/admin/customer-service', label: 'WhatsApp CS', icon: MessageCircle, group: 'Sistem', description: 'Nomor WhatsApp tim TI yang dihubungi pengguna.' },
+  { id: 'customer-service', href: '/admin/customer-service', label: 'WhatsApp CS', icon: MessageCircle, group: 'Sistem', description: 'Nomor WhatsApp untuk tombol Hubungi Kami dan untuk pelanggan di halaman Lacak.' },
   { id: 'profil', href: '/admin/profil', label: 'Akun saya', icon: UserRound, group: 'Sistem', description: 'Ubah nama dan password akun yang sedang login.' },
 ]
 

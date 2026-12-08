@@ -30,7 +30,7 @@ src/
 tests/                 Tes integrasi (PGlite, render, route access, browser)
 scripts/               Generator SETUP.sql dan audit ukuran database
 supabase/
-  schema/              Struktur database per bagian (01–13) → digabung ke SETUP.sql (npm run db:setup)
+  schema/              Struktur database per bagian (01–14) → digabung ke SETUP.sql (npm run db:setup)
   manual/              Reset struktur database (dihasilkan), data uji, reset go-live
   reset/               Sumber bagian simpan & pulihkan akun untuk file reset
   jobs/                Aktivasi job pembersih foto (pg_cron + Vault)
@@ -40,6 +40,8 @@ docs/                  Dokumentasi operasional; docs/reference/ = desain awal
 ## Database
 
 Satu lokasi produksi (Salatiga), tanpa cabang. Untuk membangun atau membangun ulang database, jalankan `supabase/manual/1_RESET_STRUKTUR_DATABASE.sql` di Supabase SQL Editor: struktur lama dihapus dan dibangun ulang, akun dan pengaturan dipertahankan, order terhapus. File itu dan `supabase/SETUP.sql` disusun dari `supabase/reset` dan `supabase/schema` dengan `npm run db:setup` (`npm run check` memastikan keduanya selalu sesuai). Lihat [supabase/manual/README.md](supabase/manual/README.md). Perintah generator hanya menulis file lokal.
+
+Database yang sudah berjalan cukup menjalankan file skema baru, misalnya `supabase/schema/14_riwayat_dan_lacak.sql` (riwayat aktivitas, nomor WhatsApp pelanggan, pembatasan Lacak). Fitur **Lupa kata sandi** membutuhkan Redirect URL di Supabase; langkahnya ada di README yang sama. `NEXT_PUBLIC_SITE_URL` (opsional) menentukan alamat di email reset; tanpa variabel ini dipakai alamat website yang sedang dibuka.
 
 ## Pemeriksaan sebelum deploy
 

@@ -1,11 +1,14 @@
 'use client'
 
-import { LogOut, UserRoundPen, ChevronDown, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LogOut, UserRoundPen, ChevronDown, Headset, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, roleLabel } from '@/lib/access-control'
 import { createClient } from '@/lib/supabase/client'
+import { whatsappUrl } from '@/lib/customer-service'
+import { useCustomerService } from './customer-service-provider'
+import NotificationBell from './notification-bell'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
@@ -28,10 +31,8 @@ function getTheme() {
   return document.documentElement.classList.contains('dark') ? 'dark' : 'light'
 }
 
-function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribeToTheme, getTheme, () => 'light')
-  const isDark = theme === 'dark'
-
+function useTheme() {
+  const isDark = useSyncExternalStore(subscribeToTheme, getTheme, () => 'light') === 'dark'
   function toggleTheme() {
     const nextTheme = isDark ? 'light' : 'dark'
     document.documentElement.classList.toggle('dark', nextTheme === 'dark')
@@ -39,6 +40,12 @@ function ThemeToggle() {
     try { localStorage.setItem('printex-theme', nextTheme) } catch { /* Theme still works when storage is unavailable. */ }
     window.dispatchEvent(new Event('theme-change'))
   }
+  return { isDark, toggleTheme }
+}
+
+// On phones the theme switch moves into the account menu to keep the header on one row.
+function ThemeToggle() {
+  const { isDark, toggleTheme } = useTheme()
 
   return (
     <button
@@ -48,16 +55,20 @@ function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={isDark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
       title={isDark ? 'Mode terang' : 'Mode gelap'}
-      className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800"
+      className="hidden h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 sm:flex"
     >
       {isDark ? <Sun className="h-[18px] w-[18px] text-amber-400" /> : <Moon className="h-[18px] w-[18px]" />}
     </button>
   )
 }
 
-// Pages without a sidebar (the dashboard) pass `leading` instead of the toggle and title, and `actions` before the theme toggle.
-export default function Header({ sidebarCollapsed = false, onToggleSidebar, leading, actions }: { sidebarCollapsed?: boolean; onToggleSidebar?: () => void; leading?: ReactNode; actions?: ReactNode }) {
+// Pages without a sidebar (the dashboard) pass `leading` instead of the toggle and title, and `actions` before the bell.
+// `toolbar` sits between both sides on wide screens and on its own row on phones.
+export default function Header({ sidebarCollapsed = false, onToggleSidebar, leading, actions, toolbar }: { sidebarCollapsed?: boolean; onToggleSidebar?: () => void; leading?: ReactNode; actions?: ReactNode; toolbar?: ReactNode }) {
   const {profile}=useOnlineConnection()
+  const { isDark, toggleTheme } = useTheme()
+  const contact = useCustomerService()
+  const supportUrl = !contact.loading && !contact.error ? whatsappUrl(contact.number) : null
   const pathname = usePathname()
   const [showMenu, setShowMenu] = useState(false)
   const [editingAccount, setEditingAccount] = useState(false)
@@ -87,8 +98,8 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
     : pageTitles[pathname] ?? 'Printex Monitoring'
 
   return (
-    <header className={`workspace-header sticky top-0 z-10 flex min-h-16 shrink-0 w-full items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 sm:px-6 flex-wrap py-2`}>
-      <div className="flex min-w-0 items-center gap-3">
+    <header className={`workspace-header sticky top-0 z-20 flex min-h-16 shrink-0 w-full items-center justify-between gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-4 sm:px-6 flex-wrap py-2`}>
+      <div className="order-1 flex min-w-0 items-center gap-3">
         {leading ?? <>
         <button type="button" className="workspace-sidebar-toggle" onClick={onToggleSidebar} aria-expanded={!sidebarCollapsed} aria-controls="workspace-navigation" aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'} title={sidebarCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}>
           {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
@@ -97,8 +108,10 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
         </>}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      {toolbar && <div className="order-3 flex w-full min-w-0 flex-wrap items-center gap-2 md:order-2 md:ml-auto md:w-auto md:gap-3">{toolbar}</div>}
+      <div className="order-2 ml-auto flex items-center gap-2 sm:gap-3 md:order-3">
         {actions}
+        <NotificationBell />
         <ThemeToggle />
 
         <div ref={accountMenu} className="relative">
@@ -111,7 +124,7 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
             aria-expanded={showMenu}
             aria-controls="account-menu"
             onClick={() => setShowMenu(!showMenu)}
-            className="flex items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-1.5 hover:bg-slate-50 transition-colors"
+            className="flex items-center gap-2.5 rounded-xl border border-slate-200 px-1 py-1 transition-colors hover:bg-slate-50 sm:px-3 sm:py-1.5"
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
               {profile?.full_name.slice(0,2).toUpperCase() ?? '…'}
@@ -120,16 +133,21 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
               <p className="text-xs font-semibold text-slate-900 leading-none">{profile?.full_name ?? 'Akun'}</p>
               <p className="text-xs text-slate-400 leading-none mt-0.5">{roleLabel(profile?.role)}</p>
             </div>
-            <ChevronDown className="h-4 w-4 text-slate-400" />
+            <ChevronDown className="hidden h-4 w-4 text-slate-400 sm:block" />
           </button>
 
           {showMenu && (
-            <div id="account-menu" className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+            <div id="account-menu" className="absolute right-0 z-40 mt-2 w-52 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
+              <p className="border-b border-slate-100 px-4 py-2 text-xs text-slate-500 sm:hidden"><span className="block font-semibold text-slate-900">{profile?.full_name ?? 'Akun'}</span>{roleLabel(profile?.role)}</p>
               <button type="button" disabled={!profile} onClick={() => { setShowMenu(false); setEditingAccount(true) }} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">
                 <UserRoundPen className="h-4 w-4" />
                 Edit Akun
               </button>
               {canAccessPage(profile?.role, '/admin/akun') && <Link href="/admin/akun" onClick={() => setShowMenu(false)} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50">Kelola Akun</Link>}
+              <button type="button" onClick={toggleTheme} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 sm:hidden">
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{isDark ? 'Mode terang' : 'Mode gelap'}
+              </button>
+              {supportUrl && <a href={supportUrl} target="_blank" rel="noopener noreferrer" onClick={() => setShowMenu(false)} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><Headset className="h-4 w-4" />Hubungi Kami</a>}
               {/* A full navigation clears the in-memory production store on sign-out. */}
               {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
               <button onClick={async()=>{await createClient().auth.signOut();window.location.assign('/login')}} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50">

@@ -16,7 +16,7 @@ BEGIN
    operators_printing smallint, operators_dtf smallint, operators_press smallint, operators_design smallint, design_orders_per_hour numeric);
   CREATE TABLE printex_keep.machines (kind text, name text, created_at timestamptz);
   CREATE TABLE printex_keep.stock_shortcuts (id text, label text, url text);
-  CREATE TABLE printex_keep.customer_service (whatsapp_number text);
+  CREATE TABLE printex_keep.customer_service (whatsapp_number text, customer_whatsapp_number text);
   CREATE TABLE printex_keep.product_types (name text);
   CREATE TABLE printex_keep.paper_widths (meters numeric);
   CREATE TABLE printex_keep.fabric_types (name text);
@@ -61,7 +61,11 @@ BEGIN
    END IF;
   END IF;
   IF to_regclass('public.customer_service_settings') IS NOT NULL THEN
-   EXECUTE 'INSERT INTO printex_keep.customer_service SELECT whatsapp_number FROM public.customer_service_settings LIMIT 1';
+   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='customer_service_settings' AND column_name='customer_whatsapp_number') THEN
+    EXECUTE 'INSERT INTO printex_keep.customer_service SELECT whatsapp_number, customer_whatsapp_number FROM public.customer_service_settings LIMIT 1';
+   ELSE
+    EXECUTE 'INSERT INTO printex_keep.customer_service(whatsapp_number) SELECT whatsapp_number FROM public.customer_service_settings LIMIT 1';
+   END IF;
   END IF;
 
   -- Pengaman: jangan sampai tidak ada yang bisa login sebagai Owner.

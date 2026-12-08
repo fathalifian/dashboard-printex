@@ -42,7 +42,10 @@ BEGIN
  -- Link stok (link kosong = tombol nonaktif) dan nomor Customer Service.
  UPDATE public.stock_shortcuts t SET label=k.label,url=k.url,version=t.version+1
   FROM printex_keep.stock_shortcuts k WHERE k.id=t.id AND (k.url='' OR k.url ~ '^https://[^[:space:]]+$');
- UPDATE public.customer_service_settings SET whatsapp_number=coalesce((SELECT whatsapp_number FROM printex_keep.customer_service LIMIT 1),'');
+ -- Cadangan dari reset lama yang terhenti belum punya kolom nomor pelanggan.
+ ALTER TABLE printex_keep.customer_service ADD COLUMN IF NOT EXISTS customer_whatsapp_number text;
+ UPDATE public.customer_service_settings SET whatsapp_number=coalesce((SELECT whatsapp_number FROM printex_keep.customer_service LIMIT 1),''),
+  customer_whatsapp_number=coalesce((SELECT customer_whatsapp_number FROM printex_keep.customer_service LIMIT 1),'');
 
  DROP SCHEMA printex_keep CASCADE;
 END $$;

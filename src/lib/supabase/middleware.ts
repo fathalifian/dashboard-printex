@@ -39,6 +39,14 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   const pathname = request.nextUrl.pathname
+  // When Supabase falls back to the Site URL, the password email lands on / or /login with ?code=: finish it at /auth/confirm.
+  const code = request.nextUrl.searchParams.get('code')
+  if (code && (pathname === '/' || pathname === '/login')) {
+    const url = request.nextUrl.clone()
+    url.pathname = '/auth/confirm'
+    url.search = `?code=${encodeURIComponent(code)}&next=/auth/kata-sandi-baru`
+    return NextResponse.redirect(url)
+  }
   // API handlers return their own JSON authentication/authorization responses.
   // Page ACLs must not redirect Operator summary requests to dashboard HTML.
   if (pathname.startsWith('/api/')) return supabaseResponse

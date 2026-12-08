@@ -183,7 +183,7 @@ export default function NewOrderPage() {
             </div>
             <div>
               <label htmlFor="dueDate" className="block text-sm font-medium text-slate-700 mb-1">
-                Due Date <span className="text-red-500">*</span>
+                Tenggat <span className="text-red-500">*</span>
               </label>
               <input
                 type="date"

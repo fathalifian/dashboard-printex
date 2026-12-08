@@ -91,7 +91,6 @@ export default function ProcessReportsPage() {
 
   return (
     <div className="space-y-5">
-      <h2 className="page-title">Laporan proses</h2>
       <ProcessReportDetail range={range} onRangeChange={setRange} />
     </div>
   )

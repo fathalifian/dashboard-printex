@@ -23,21 +23,24 @@ test('WhatsApp numbers normalize local and international input without accepting
 function actions(role, active = true, signedIn = true) {
   let writes = 0
   let saved = ''
+  let customer = ''
+  const revalidated = []
   const client = {
     auth: { getUser: async () => ({ data: { user: signedIn ? { id: 'user' } : null } }) },
     from(table) {
       if (table === 'profiles') return { select: () => ({ eq: () => ({ single: async () => ({ data: { role, is_active: active } }) }) }) }
       assert.equal(table, 'customer_service_settings')
       return {
-        select: () => ({ eq: () => ({ single: async () => ({ data: { whatsapp_number: saved } }) }) }),
-        update(value) { writes++; saved = value.whatsapp_number; return { eq: () => ({ select: () => ({ single: async () => ({ data: value }) }) }) } },
+        select: () => ({ eq: () => ({ single: async () => ({ data: { whatsapp_number: saved, customer_whatsapp_number: customer } }) }) }),
+        update(value) { writes++; if ('whatsapp_number' in value) saved = value.whatsapp_number; else customer = value.customer_whatsapp_number; return { eq: () => ({ select: () => ({ single: async () => ({ data: value }) }) }) } },
       }
     },
   }
   const api = compile('src/app/(admin)/admin/_actions/customer-service.ts', {
     '@/lib/supabase/server': { createClient: async () => client }, '@/lib/access-control': access, '@/lib/customer-service': phone,
+    'next/cache': { revalidatePath: path => revalidated.push(path) },
   })
-  return { ...api, writes: () => writes }
+  return { ...api, writes: () => writes, revalidated }
 }
 
 test('server actions allow Admin/Owner writes and deny operator, inactive and unsigned requests', async () => {
@@ -57,6 +60,17 @@ test('server actions allow Admin/Owner writes and deny operator, inactive and un
   assert.equal(api.writes(), 0)
   assert.equal((await actions('operator').getCustomerService()).error, '')
   assert.ok((await actions('operator', false).getCustomerService()).error)
+})
+
+test('the customer number for /lacak is separate, Admin/Owner only, and refreshes the public page', async () => {
+  const api = actions('admin')
+  assert.deepEqual(await api.saveCustomerContact('0812 1111 2222'), { number: '6281211112222', error: '' })
+  assert.equal((await api.getCustomerContact()).number, '6281211112222')
+  assert.equal((await api.getCustomerService()).number, '', 'The internal help number is unchanged')
+  assert.deepEqual(api.revalidated, ['/lacak'])
+  const operator = actions('operator')
+  assert.ok((await operator.saveCustomerContact('081211112222')).error)
+  assert.equal(operator.writes(), 0)
 })
 
 test('settings authorization requires an active signed-in account; writes need Owner or Admin', async () => {

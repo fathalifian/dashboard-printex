@@ -20,9 +20,9 @@ export function Panel({ title, icon, aside, className = '', bodyClassName = 'p-3
 }
 
 export function Tabs<T extends string>({ label, value, onChange, items }: { label: string; value: T; onChange: (value: T) => void; items: readonly { id: T; label: string; count?: number }[] }) {
-  return <div role="group" aria-label={label} className="flex h-8 shrink-0 items-center rounded-lg bg-slate-100 p-0.5">
+  return <div role="group" aria-label={label} className="flex h-10 shrink-0 items-center rounded-lg bg-slate-100 p-0.5 lg:h-8">
     {items.map(item => <button key={item.id} type="button" aria-pressed={value === item.id} onClick={() => onChange(item.id)}
-      className={`rounded-md px-2.5 py-1 text-xs font-semibold leading-4 ${value === item.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+      className={`rounded-md px-2.5 py-2 text-xs lg:py-1 font-semibold leading-4 ${value === item.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
       {item.label}{item.count !== undefined && <span className="ml-1 font-normal tabular-nums">({item.count})</span>}
     </button>)}
   </div>
@@ -53,9 +53,9 @@ export function Pager({ page, pages, onPage, label, total }: { page: number; pag
   return <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 px-3 py-1 text-xs text-slate-500">
     <span>{total} {label}</span>
     {pages > 1 && <nav aria-label={`Halaman ${label}`} className="flex items-center gap-1 text-slate-600">
-      <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label={`${label} sebelumnya`} className="rounded-md border border-slate-200 p-1 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" /></button>
+      <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label={`${label} sebelumnya`} className="rounded-md border border-slate-200 p-2 lg:p-1 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" /></button>
       <span className="min-w-9 text-center tabular-nums">{page + 1}/{pages}</span>
-      <button type="button" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} aria-label={`${label} berikutnya`} className="rounded-md border border-slate-200 p-1 hover:bg-slate-50 disabled:opacity-40"><ChevronRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
+      <button type="button" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} aria-label={`${label} berikutnya`} className="rounded-md border border-slate-200 p-2 lg:p-1 hover:bg-slate-50 disabled:opacity-40"><ChevronRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
     </nav>}
   </div>
 }

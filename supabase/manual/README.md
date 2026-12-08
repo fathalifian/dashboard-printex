@@ -12,6 +12,21 @@ Jalankan di **Supabase → SQL Editor → New query**. Buka file di VS Code, tek
 
 Dari database cabang lama hanya akun dan pengaturan **Salatiga** yang dipertahankan; akun Owner Pusat dan akun cabang lain dihapus. Langkah 1 dibatalkan tanpa perubahan bila tidak ada akun **Owner** aktif yang ikut dipertahankan, agar tidak ada yang terkunci di luar sistem. Setelah langkah 1 atau 2, semua pengguna perlu me-refresh halaman (F5).
 
+## Pembaruan database yang sudah berjalan
+
+Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan **hanya file baru itu** di SQL Editor (aman diulang, order tidak terhapus):
+
+| File | Isi |
+|---|---|
+| [`../schema/14_riwayat_dan_lacak.sql`](../schema/14_riwayat_dan_lacak.sql) | Riwayat aktivitas order (siapa mengubah apa dan kapan), nomor WhatsApp untuk pelanggan di halaman Lacak, dan pembatasan pencarian Lacak lewat server. |
+
+## Lupa kata sandi (sekali atur di Supabase)
+
+1. **Authentication → URL Configuration → Redirect URLs**: tambahkan `https://dashboard-printex.vercel.app/auth/confirm` (dan `http://localhost:3000/auth/confirm` untuk uji lokal).
+2. Pastikan **Site URL** berisi alamat website.
+3. Disarankan: **Authentication → Emails → SMTP Settings** memakai SMTP sendiri. Pengirim email bawaan Supabase hanya untuk uji coba dan dibatasi beberapa email per jam.
+4. Opsional, agar link dapat dibuka dari perangkat lain: di template email **Reset Password** ganti link menjadi `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/auth/kata-sandi-baru`.
+
 ## Project Supabase baru (kosong)
 
 1. Jalankan [`1_RESET_STRUKTUR_DATABASE.sql`](1_RESET_STRUKTUR_DATABASE.sql) (atau [`../SETUP.sql`](../SETUP.sql)).
