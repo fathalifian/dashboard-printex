@@ -149,3 +149,27 @@ test('daily reports: output and intake per day, details, rename refresh and reta
 })
 
 after(async () => { await db.close() })
+
+test('Mulai works in Desain without a machine, once per stage visit; moving the card ends the work time', async () => {
+  await as(owner)
+  const design = 'bbbbbbbb-0000-4000-8000-000000000004'
+  await create(design, 'Sublim', 5)
+  await as(operator)
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /Mulai hanya untuk order di Proses Desain/)
+  await as(owner)
+  await move(design, 'DESIGN')
+  await as(operator)
+  await db.query('SELECT printex_start_run($1)', [design])
+  assert.equal((await one(`SELECT machine_id FROM print_runs WHERE order_id=$1 AND stage='design'`, [design])).machine_id, null)
+  await db.query('SELECT printex_finish_run($1)', [design])
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /sudah dimulai/)
+  await as(owner)
+  await move(design, 'ORDER_IN'); await move(design, 'DESIGN')
+  await as(operator)
+  await db.query('SELECT printex_start_run($1)', [design])
+  await as(owner)
+  await move(design, 'DESIGN_DONE')
+  assert.equal((await one('SELECT count(*)::int AS n FROM print_runs WHERE order_id=$1 AND ended_at IS NULL', [design])).n, 0)
+  const result = (await one('SELECT printex_efficiency_inputs($1,$1) AS r', [today])).r
+  assert.ok(result.runs.every(row => row.stage !== 'design' || Number(row.meter) === 10), 'Design runs never count as machine runs on the client')
+})

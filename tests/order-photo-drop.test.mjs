@@ -27,11 +27,10 @@ function harness({ role = 'owner', stage = 'done', busy = false, fail = false, m
   }
   const Page = compile('src/app/(dashboard)/schedule/page.tsx', {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, 'lucide-react': {},
-    '@/components/production/production-timers': { OrderTimer: 'OrderTimer' },
+    '@/components/production/production-timers': { WorkTimer: 'WorkTimer' },
     '@/components/production/stock-shortcuts': { default: 'StockShortcuts' },
     // Print runs (migration 0014) are not part of these drop and machine tests.
-    '@/lib/production-records': { useOpenRuns: () => ({ loaded: true, runs: new Map(), available: false }) },
-    '@/components/production/run-controls': { default: 'RunControls' },
+    '@/lib/production-records': { useRecentRuns: () => ({ loaded: true, runs: [], available: false }) },
     '@/lib/order-photo-drop': drop, '@/lib/access-control': access, '@/lib/production-machines': machineLib,
     '@/lib/machines-store': { useMachines: () => machines ? { machines, loaded: true, available: true } : { machines: [], loaded: true, available: false } },
     '@/lib/utils': { formatDueDate: () => 'Hari ini', isOverdue: () => false, cn: (...values) => values.filter(Boolean).join(' ') },

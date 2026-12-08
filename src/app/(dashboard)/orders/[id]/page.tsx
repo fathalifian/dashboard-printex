@@ -3,7 +3,7 @@
 import { Suspense, useRef, useState } from 'react'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { OrderTimer } from '@/components/production/production-timers'
+import { OrderWorkTimes } from '@/components/production/production-timers'
 import OrderPhoto from '@/components/orders/order-photo'
 import CopyTrackingLink from '@/components/orders/copy-tracking-link'
 import OrderActivity from '@/components/orders/order-activity'
@@ -119,7 +119,7 @@ function OrderDetail() {
               )}
             </div>
           </div>
-          <OrderTimer id={order.id} detail />
+          <OrderWorkTimes id={order.id} />
           <OrderActivity orderId={order.id} version={order.version} />
         </div>
         {/* The photo column stretches to the height of the information column. */}

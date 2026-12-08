@@ -34,7 +34,7 @@ Waktu kerja diatur di **Pusat Admin → Waktu kerja**:
 
 Status untuk utilisasi dan efisiensi: Rendah < 70%, Cukup 70–80%, Ideal 80–85%, Padat 85–90%, Penuh ≥ 90%.
 
-**Produktivitas** (dari catatan Mulai/Selesai cetak dan jam operator):
+**Produktivitas** (dari catatan Mulai cetak/press dan jam operator; catatan berakhir saat order digeser ke tahap berikutnya):
 - m/jam-mesin = meter yang selesai dicetak ÷ jam mesin berjalan.
 - m/jam-orang = output cetak ÷ jam-orang (Fedar, Press, DTF).
 - Desain: order/jam-orang = order yang selesai desain ÷ jam-orang desain.
@@ -54,7 +54,7 @@ Status untuk utilisasi dan efisiensi: Rendah < 70%, Cukup 70–80%, Ideal 80–8
 | Data | Siapa | Di mana |
 |---|---|---|
 | Shift, jam per shift, istirahat & setup | Admin / Owner | Pusat Admin → Waktu kerja |
-| Mulai cetak / Selesai cetak (juga press) | Operator | Kartu di Board Produksi (Proses Sublim, Proses Press) |
+| Tombol Mulai (waktu tunggu → waktu pengerjaan; berhenti saat kartu digeser) | Operator | Kartu di Board Produksi (Proses Desain, Proses Sublim, Proses Press) |
 | Operator standar per tahap | Admin / Owner | Pusat Admin → Waktu kerja |
 | Hari dengan operator berbeda (opsional) | Admin / Owner | Pusat Admin → Jam operator |
 | Kecepatan desain (order/jam), opsional | Admin / Owner | Pusat Admin → Waktu kerja |

@@ -1,47 +1,60 @@
 'use client'
 
-// Production records: machine runs (Mulai/Selesai cetak).
+// Production records: Mulai runs for Design, Sublim and Press (a run ends when the order leaves the stage).
 // Writes go through SECURITY DEFINER RPCs.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { parseEfficiencyInputs, type EfficiencyInputs } from '@/lib/production-metrics'
+import type { WorkRun } from '@/lib/process-timing'
 
+const OUTDATED = 'Tombol Mulai di Proses Desain memerlukan database terbaru. Jalankan supabase/schema/15_waktu_tunggu_pengerjaan.sql di Supabase SQL Editor.'
 const MISSING = 'Fitur ini memerlukan database terbaru. Jalankan supabase/SETUP.sql di Supabase.'
 async function call<T>(name: string, args: Record<string, unknown>) {
   const { data, error } = await createClient().rpc(name, args)
-  if (error) throw new Error(/function .* does not exist|Could not find the function/i.test(error.message) ? MISSING : error.message)
+  if (error) throw new Error(/function .* does not exist|Could not find the function/i.test(error.message) ? MISSING
+    : /Mulai cetak hanya untuk|print_runs_stage_check/.test(error.message) ? OUTDATED : error.message)
   return data as T
 }
 
-export const startRun = async (orderId: string) => { await call('printex_start_run', { p_order: orderId }); await reloadOpenRuns() }
-export const finishRun = async (orderId: string) => { await call('printex_finish_run', { p_order: orderId }); await reloadOpenRuns() }
+export const startRun = async (orderId: string) => { await call('printex_start_run', { p_order: orderId }); await reloadRecentRuns() }
 
-// Open runs, shared by every card on the board (one request, not one per card).
-type OpenRun = { orderId: string; startedAt: string; stage: string }
-let openRuns: { loaded: boolean; runs: Map<string, OpenRun>; available: boolean } = { loaded: false, runs: new Map(), available: false }
+// Runs of the last weeks plus every open run, shared by every card on the board (one request, not one per card).
+// Closed runs are needed too: an order that was started stays "started" until it leaves the stage.
+const RECENT_DAYS = 45
+const toRun = (row: Record<string, unknown>): WorkRun => ({ orderId: String(row.order_id), stage: String(row.stage), startedAt: String(row.started_at), endedAt: row.ended_at ? String(row.ended_at) : null })
+let recentRuns: { loaded: boolean; runs: WorkRun[]; available: boolean } = { loaded: false, runs: [], available: false }
 const listeners = new Set<() => void>()
 let request: Promise<void> | null = null
-async function loadOpenRuns() {
-  const { data, error } = await createClient().from('print_runs').select('order_id,started_at,stage').is('ended_at', null)
-  openRuns = { loaded: true, available: !error, runs: new Map((data ?? []).map(row => [String(row.order_id), { orderId: String(row.order_id), startedAt: String(row.started_at), stage: String(row.stage) }])) }
+async function loadRecentRuns() {
+  const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString()
+  const { data, error } = await createClient().from('print_runs').select('order_id,stage,started_at,ended_at').or(`ended_at.is.null,started_at.gte.${since}`).order('started_at')
+  recentRuns = { loaded: true, available: !error, runs: (data ?? []).map(toRun) }
   listeners.forEach(listener => listener())
 }
-export async function reloadOpenRuns() {
-  if (!openRuns.loaded) return
-  request ??= loadOpenRuns().finally(() => { request = null })
+export async function reloadRecentRuns() {
+  if (!recentRuns.loaded) return
+  request ??= loadRecentRuns().finally(() => { request = null })
   await request
 }
-export function useOpenRuns(enabled: boolean) {
-  const value = useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener) } }, () => openRuns, () => openRuns)
+export function useRecentRuns(enabled: boolean) {
+  const value = useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener) } }, () => recentRuns, () => recentRuns)
   useEffect(() => {
     if (!enabled) return
-    void loadOpenRuns()
-    const refresh = () => { if (document.visibilityState === 'visible') void loadOpenRuns() }
+    void loadRecentRuns()
+    const refresh = () => { if (document.visibilityState === 'visible') void loadRecentRuns() }
     const timer = window.setInterval(refresh, 30000)
     window.addEventListener('focus', refresh)
     return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [enabled])
-  return enabled ? value : { loaded: false, runs: new Map<string, OpenRun>(), available: false }
+  return enabled ? value : EMPTY_RUNS
+}
+const EMPTY_RUNS = { loaded: false, runs: [] as WorkRun[], available: false }
+
+/** Every run of one order (order detail page). */
+export async function loadOrderRuns(orderId: string): Promise<WorkRun[]> {
+  const { data, error } = await createClient().from('print_runs').select('order_id,stage,started_at,ended_at').eq('order_id', orderId).order('started_at')
+  if (error) throw error
+  return (data ?? []).map(toRun)
 }
 
 /** Period totals for the dashboard (machine runs, man-hours); refreshed every minute. */

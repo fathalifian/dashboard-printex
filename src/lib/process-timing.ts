@@ -6,10 +6,6 @@ export type TimedOrder = {
 }
 export const TIMED_STAGES = ['design','design_done','printing','press'] as const
 export function orderTiming(order: TimedOrder, history: ProcessEvent[], now: number) {
-  return calculateTiming(order, history, now).timing
-}
-
-function calculateTiming(order: TimedOrder, history: ProcessEvent[], now: number) {
   const events = history.filter(e=>e.orderId===order.id && Number.isFinite(Date.parse(e.occurredAt)))
     .sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt))
   const startedAt = events.find(e=>(e.stage==='design'||e.stage==='design_done')&&e.kind==='entered')?.occurredAt ?? null
@@ -50,31 +46,7 @@ function calculateTiming(order: TimedOrder, history: ProcessEvent[], now: number
     row.running=!finished && open.stage===order.board_stage
     if(completedAt)row.lastExit=completedAt
   }
-  return { ticking: !finished ? open : null, timing: { stages, totalMilliseconds:Number.isFinite(startAt)&&(!finished||completedAt)?Math.max(0,end-startAt):null, finished, startedAt, completedAt } }
-}
-
-// Compile a snapshot only when history changes, a future event becomes visible,
-// or the clock moves backwards. Ordinary ticks only advance elapsed durations.
-export function createOrderTimingReader(order: TimedOrder, history: ProcessEvent[]) {
-  const timestamps = history.filter(event => event.orderId === order.id)
-    .map(event => Date.parse(event.occurredAt)).filter(Number.isFinite).sort((a,b) => a-b)
-  let snapshot: ReturnType<typeof calculateTiming> | undefined
-  let anchor = 0
-  let nextEvent = Infinity
-  return (now: number): ReturnType<typeof orderTiming> => {
-    if (!snapshot || (!snapshot.timing.finished && (now < anchor || now >= nextEvent))) {
-      snapshot = calculateTiming(order, history, now)
-      anchor = now
-      nextEvent = timestamps.find(time => time > now) ?? Infinity
-    }
-    const { timing, ticking } = snapshot
-    if (timing.finished || now === anchor) return timing
-    const stages = ticking ? { ...timing.stages, [ticking.stage]: {
-      ...timing.stages[ticking.stage],
-      milliseconds: timing.stages[ticking.stage].milliseconds + Math.max(0, now-ticking.at) - Math.max(0, anchor-ticking.at),
-    } } : timing.stages
-    return { ...timing, stages, totalMilliseconds: timing.totalMilliseconds === null ? null : Math.max(0, now-Date.parse(timing.startedAt!)) }
-  }
+  return { stages, totalMilliseconds:Number.isFinite(startAt)&&(!finished||completedAt)?Math.max(0,end-startAt):null, finished, startedAt, completedAt }
 }
 
 export function formatDuration(milliseconds:number|null) {
@@ -82,4 +54,35 @@ export function formatDuration(milliseconds:number|null) {
   const seconds=Math.max(0,Math.floor(milliseconds/1000))
   const days=Math.floor(seconds/86400), hours=Math.floor(seconds%86400/3600), minutes=Math.floor(seconds%3600/60)
   return [days?`${days} hari`:'',hours?`${hours} jam`:'',minutes?`${minutes} mnt`:'',`${seconds%60} dtk`].filter(Boolean).join(' ')
+}
+
+// Waktu tunggu dan waktu pengerjaan: only Design, Sublim and Press are timed.
+// Waiting runs from entering the stage until Mulai; work runs from Mulai until the order leaves the stage.
+export const WORK_STAGES = ['design','printing','press'] as const
+export type WorkStage = typeof WORK_STAGES[number]
+export type WorkRun = { orderId: string; stage: string; startedAt: string; endedAt: string | null }
+export type WorkVisit = { stage: WorkStage; enteredAt: number; exitedAt: number | null; startedAt: number | null; waitingMilliseconds: number; workMilliseconds: number }
+const isWorkStage = (stage: string): stage is WorkStage => WORK_STAGES.some(item => item === stage)
+
+export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkRun[], now: number): WorkVisit[] {
+  const events = history.filter(e => e.orderId === orderId && Number.isFinite(Date.parse(e.occurredAt)))
+    .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || (a.kind === 'entered' ? 1 : 0) - (b.kind === 'entered' ? 1 : 0))
+  const visits: Array<{ stage: WorkStage; enteredAt: number; exitedAt: number | null }> = []
+  let open: (typeof visits)[number] | null = null
+  for (const event of events) {
+    const at = Date.parse(event.occurredAt)
+    if (open && (event.kind === 'entered' || event.stage === open.stage)) { open.exitedAt = at; open = null }
+    if (event.kind === 'entered' && isWorkStage(event.stage)) { open = { stage: event.stage, enteredAt: at, exitedAt: null }; visits.push(open) }
+  }
+  const orderRuns = runs.filter(run => run.orderId === orderId && Number.isFinite(Date.parse(run.startedAt)))
+  return visits.map(visit => {
+    const end = visit.exitedAt ?? now
+    // The database stamps a run with the transaction start; allow a little clock slack around the visit.
+    const run = orderRuns.find(item => item.stage === visit.stage && Date.parse(item.startedAt) >= visit.enteredAt - 1000 && Date.parse(item.startedAt) <= end + 1000)
+    const startedAt = run ? Math.min(end, Math.max(visit.enteredAt, Date.parse(run.startedAt))) : null
+    const runEnd = run?.endedAt && Number.isFinite(Date.parse(run.endedAt)) ? Math.min(end, Date.parse(run.endedAt)) : end
+    return { ...visit, startedAt,
+      waitingMilliseconds: Math.max(0, (startedAt ?? end) - visit.enteredAt),
+      workMilliseconds: startedAt === null ? 0 : Math.max(0, runEnd - startedAt) }
+  })
 }

@@ -19,6 +19,7 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 | File | Isi |
 |---|---|
 | [`../schema/14_riwayat_dan_lacak.sql`](../schema/14_riwayat_dan_lacak.sql) | Riwayat aktivitas order (siapa mengubah apa dan kapan), nomor WhatsApp untuk pelanggan di halaman Lacak, dan pembatasan pencarian Lacak lewat server. |
+| [`../schema/15_waktu_tunggu_pengerjaan.sql`](../schema/15_waktu_tunggu_pengerjaan.sql) | Tombol **Mulai** di Proses Desain, Sublim, dan Press untuk waktu tunggu dan waktu pengerjaan. Waktu pengerjaan berhenti saat order digeser ke tahap berikutnya. |
 
 ## Lupa kata sandi (sekali atur di Supabase)
 

@@ -1,9 +1,11 @@
 'use client'
 
-import { useMemo, useSyncExternalStore } from 'react'
-import { BOARD_STAGE_META, useAllOrders, useProcessHistory, useOnlineConnection, type BoardOrder } from '@/lib/production-board'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Play } from 'lucide-react'
+import { BOARD_STAGE_META, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
 import { jakartaDate, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
-import { formatDuration, orderTiming, createOrderTimingReader, TIMED_STAGES } from '@/lib/process-timing'
+import { formatDuration, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
+import { loadOrderRuns, startRun } from '@/lib/production-records'
 import StoredTimingReport from './stored-timing-report'
 
 let now=0
@@ -21,12 +23,6 @@ function useClock(active = true){return useSyncExternalStore(active ? subscribe 
 // scanning every order's complete history separately on each render.
 const historyIndexes = new WeakMap<ProcessEvent[], Map<string, ProcessEvent[]>>()
 const emptyEvents: ProcessEvent[] = []
-const orderIndexes = new WeakMap<BoardOrder[], Map<string, BoardOrder>>()
-function orderIndex(orders: BoardOrder[]) {
-  let index = orderIndexes.get(orders)
-  if (!index) { index = new Map(orders.map(order => [order.id, order])); orderIndexes.set(orders, index) }
-  return index
-}
 let previousIndex = new Map<string, ProcessEvent[]>()
 function historyIndex(history: ProcessEvent[]) {
   let index = historyIndexes.get(history)
@@ -47,36 +43,82 @@ function historyIndex(history: ProcessEvent[]) {
   return index
 }
 
-export function OrderTimer({id,detail=false,hideTotal=false}:{id:string;detail?:boolean;hideTotal?:boolean}) {
-  const orders=useAllOrders(), history=useProcessHistory()
-  const order=orderIndex(orders).get(id)
+// Buttons inside draggable cards must not start a drag.
+const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) => event.stopPropagation() }
+
+/**
+ * Board card timer for Proses Desain, Proses Sublim and Proses Press.
+ * Waktu tunggu runs from entering the stage until Mulai; Waktu pengerjaan runs from Mulai
+ * until the card is moved to another stage (there is no stop button).
+ */
+export function WorkTimer({id,stage,runs,blockedReason,disabled,onError}:{
+  id:string;stage:WorkStage;runs:WorkRun[];blockedReason?:string;disabled:boolean;onError:(message:string)=>void
+}) {
+  const history=useProcessHistory()
   const orderEvents=historyIndex(history).get(id) ?? emptyEvents
-  const reader=useMemo(()=>order ? createOrderTimingReader(order,orderEvents) : null,[order,orderEvents])
-  const baseline=useMemo(()=>reader?.(0),[reader])
-  const clock=useClock(!!baseline?.startedAt && !baseline.finished)
-  if(!order||!reader)return null
-  const timing=reader(clock)
-  const current=timing.stages[order.board_stage]
-  if(!detail && order.board_stage==='incoming')return <p className="mt-3 text-xs text-slate-500">Waktu produksi belum dimulai</p>
-  if(!detail)return <dl className="board-timer mt-3 rounded-xl border px-3 py-2.5 tabular-nums">
-    {!timing.finished&&<div className="board-timer-row pb-2">
-      <dt className="board-timer-label text-[11px] font-medium">Waktu di tahap ini</dt>
-      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{current.visited?formatDuration(current.milliseconds):'Belum tercatat'}</dd>
-    </div>}
-    {(!hideTotal||timing.finished)&&<div className={!timing.finished?'board-timer-total border-t pt-2':undefined}>
-      <dt className="board-timer-label text-[11px] font-medium">{timing.finished?'Total waktu produksi':'Total produksi berjalan'}</dt>
-      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{formatDuration(timing.totalMilliseconds)}</dd>
-    </div>}
+  const [busy,setBusy]=useState(false)
+  const clock=useClock()
+  const current=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock).filter(visit=>visit.stage===stage&&visit.exitedAt===null).at(-1):undefined,[id,orderEvents,runs,clock,stage])
+  async function start() {
+    if(busy)return
+    setBusy(true)
+    try { await startRun(id) } catch(error) { onError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.') } finally { setBusy(false) }
+  }
+  if(!clock)return null
+  if(!current)return <p className="mt-3 text-xs text-slate-500">Waktu tahap ini belum tercatat</p>
+  const started=current.startedAt!==null
+  return <dl className="board-timer mt-3 rounded-xl border px-3 py-2.5 tabular-nums">
+    <div className="board-timer-row pb-2">
+      <dt className="board-timer-label text-[11px] font-medium">Waktu tunggu</dt>
+      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{formatDuration(current.waitingMilliseconds)}</dd>
+    </div>
+    <div className="board-timer-total border-t pt-2">
+      <dt className="board-timer-label text-[11px] font-medium">Waktu pengerjaan</dt>
+      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{started?formatDuration(current.workMilliseconds)
+        :<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} title={blockedReason ?? 'Mulai hitung waktu pengerjaan. Waktu berhenti saat order digeser ke tahap berikutnya.'}
+          className="mt-0.5 inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-40">
+          <Play aria-hidden="true" className="h-3 w-3" />{busy?'Menyimpan...':'Mulai'}</button>}</dd>
+    </div>
   </dl>
+}
+
+/** Order detail: waiting and work time per stage visit (Desain, Sublim, Press). */
+export function OrderWorkTimes({id}:{id:string}) {
+  const history=useProcessHistory()
+  const orderEvents=historyIndex(history).get(id) ?? emptyEvents
+  const [state,setState]=useState<{id:string;runs:WorkRun[];error:string}|null>(null)
+  useEffect(()=>{
+    let cancelled=false
+    loadOrderRuns(id).then(runs=>{if(!cancelled)setState({id,runs,error:''})},()=>{if(!cancelled)setState({id,runs:[],error:'Catatan Mulai belum dapat dimuat.'})})
+    return ()=>{cancelled=true}
+  },[id])
+  const runs=state?.id===id?state.runs:emptyRuns
+  const clock=useClock()
+  const visits=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock):[],[id,orderEvents,runs,clock])
+  const waiting=visits.reduce((sum,visit)=>sum+visit.waitingMilliseconds,0)
+  const work=visits.reduce((sum,visit)=>sum+visit.workMilliseconds,0)
   return <section className="rounded-xl border border-slate-200 bg-white p-5">
-    <h3 className="font-semibold text-slate-900">Waktu Proses Order</h3>
-    <p className="mt-2 text-lg font-bold text-brand-600 tabular-nums">Total: {formatDuration(timing.totalMilliseconds)}</p>
-    <div className="mt-4 divide-y divide-slate-100">{TIMED_STAGES.map(stage=>{
-      const row=timing.stages[stage]
-      return <div key={stage} className="flex justify-between gap-4 py-3 text-sm"><span className="text-slate-600">{BOARD_STAGE_META[stage].name}{row.running?' (berjalan)':''}</span><span className="text-right font-medium text-slate-900 tabular-nums">{row.visited?formatDuration(row.milliseconds):'Tidak dilalui / belum tercatat'}</span></div>
+    <h3 className="font-semibold text-slate-900">Waktu Tunggu dan Pengerjaan</h3>
+    <div className="mt-3 grid gap-4 sm:grid-cols-2 tabular-nums">
+      <div><p className="text-sm text-slate-500">Total waktu tunggu</p><p className="mt-1 text-lg font-bold text-brand-600">{visits.length?formatDuration(waiting):'Belum tercatat'}</p></div>
+      <div><p className="text-sm text-slate-500">Total waktu pengerjaan</p><p className="mt-1 text-lg font-bold text-brand-600">{visits.length?formatDuration(work):'Belum tercatat'}</p></div>
+    </div>
+    {state?.error&&<p className="mt-2 text-xs text-amber-700">{state.error}</p>}
+    <div className="mt-4 divide-y divide-slate-100">{WORK_STAGES.map(stage=>{
+      const rows=visits.filter(visit=>visit.stage===stage)
+      const running=rows.some(visit=>visit.exitedAt===null)
+      const notStarted=rows.length>0&&rows.every(visit=>visit.startedAt===null)
+      return <div key={stage} className="grid grid-cols-[1fr_auto_auto] gap-x-4 py-3 text-sm">
+        <span className="text-slate-600">{BOARD_STAGE_META[stage].name}{running?' (berjalan)':''}</span>
+        {rows.length?<>
+          <span className="text-right text-slate-900"><span className="block text-[11px] text-slate-400">Tunggu</span>{formatDuration(rows.reduce((sum,visit)=>sum+visit.waitingMilliseconds,0))}</span>
+          <span className="text-right font-medium text-slate-900"><span className="block text-[11px] font-normal text-slate-400">Pengerjaan</span>{notStarted?'Belum dimulai':formatDuration(rows.reduce((sum,visit)=>sum+visit.workMilliseconds,0))}</span>
+        </>:<span className="col-span-2 text-right text-slate-400">Tidak dilalui / belum tercatat</span>}
+      </div>
     })}</div>
   </section>
 }
+const emptyRuns:WorkRun[]=[]
 
 export function ProcessTimingReport({stage,start,end}:{stage:ProcessStage;start:string;end:string}) {
   const status=useOnlineConnection()

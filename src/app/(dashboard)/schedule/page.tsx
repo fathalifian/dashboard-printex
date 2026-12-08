@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import Link from 'next/link'
-import { OrderTimer } from '@/components/production/production-timers'
+import { WorkTimer } from '@/components/production/production-timers'
 import { AlertTriangle, Archive, Eye, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
@@ -11,8 +11,7 @@ import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setPrintMa
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useMachines } from '@/lib/machines-store'
 import { MACHINE_KIND_LABEL, isDtf, printMachineKind, printMachinesFor } from '@/lib/production-machines'
-import { useOpenRuns } from '@/lib/production-records'
-import RunControls from '@/components/production/run-controls'
+import { useRecentRuns } from '@/lib/production-records'
 
 type StageId = BoardStageId
 type BoardOrder = { id: string; spkCode: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null }
@@ -46,8 +45,8 @@ function ProductionBoard() {
   const { profile, busy, state: connectionState } = useOnlineConnection()
   const machineState = useMachines()
   const machineNames = new Map(machineState.machines.map(machine => [machine.id, machine.name]))
-  // Mulai/Selesai cetak records machine running time; hidden when the records are unavailable.
-  const openRuns = useOpenRuns(true)
+  // Mulai records when work starts in Desain, Sublim and Press; it ends when the card moves on.
+  const recentRuns = useRecentRuns(true)
   const role = profile?.role
   const manageOrders = canManageOrders(role)
   const boardViewport = useRef<HTMLDivElement>(null)
@@ -258,8 +257,6 @@ function ProductionBoard() {
                             {machineState.available && (stage.id === 'printing'
                               ? <button type="button" draggable={false} disabled={busy || connectionState !== 'ready'} onPointerDown={event => event.stopPropagation()} onClick={() => void choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('mt-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200')}><Printer aria-hidden="true" className="h-3 w-3" />{order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : 'Pilih mesin'}</button>
                               : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineNames.get(order.printMachineId) ?? 'Mesin dihapus'}</span>)}
-                            {openRuns.available && machineState.available && (stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && !order.archived && <RunControls order={order} stage={stage.id}
-                              openSince={openRuns.runs.get(order.id)?.startedAt ?? null} disabled={busy || connectionState !== 'ready'} onError={setNotice} />}
                             {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
                             {movable && !order.archived && <MoveSelect stages={STAGES.filter(item => item.id !== stage.id && allowedDrop(order, item.id))} disabled={busy || connectionState !== 'ready'} onMove={target => void moveOrder(order.id, target)} spkCode={order.spkCode} />}
                           </div>
@@ -271,7 +268,9 @@ function ProductionBoard() {
                           </div>}
 
                         </div>
-                        <OrderTimer id={order.id} hideTotal={stage.id !== 'done'} />
+                        {recentRuns.available && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id}
+                          runs={recentRuns.runs} disabled={busy || connectionState !== 'ready'} onError={setNotice}
+                          blockedReason={stage.id === 'printing' && machineState.available && !order.printMachineId ? 'Pilih mesin print dulu' : undefined} />}
                       </article>
                     )
                   })}
