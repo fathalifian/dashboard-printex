@@ -1,4 +1,4 @@
--- LANGKAH 2 (OPSIONAL) — DATA UJI 7 HARI TERAKHIR (PRINTEX)
+-- LANGKAH 2 (OPSIONAL) — DATA SIMULASI 7 HARI TERAKHIR (PRINTEX)
 -- Jalankan di Supabase SQL Editor setelah langkah 1 (1_RESET_STRUKTUR_DATABASE.sql).
 -- Seluruh pekerjaan ada dalam SATU blok: semua berhasil, atau tidak ada yang berubah.
 -- Aman dijalankan ulang: setiap kali, semua order dikosongkan lalu diisi dari awal.
@@ -17,7 +17,8 @@
 --      TIDAK dicatat dan TIDAK dihitung di stasiun Press dashboard.
 --    - Kesibukan berbeda tiap hari; ada order baru, sedang desain, menunggu pembayaran,
 --      antre cetak, terlambat, prioritas, selesai, dan diambil customer.
---    Semua order uji bertanda source='simulation' dan SPK 'UJI-...'. Hapus dengan langkah 3.
+--    Nomor order SPK-0000000001 dst. (tanpa tanda uji), tanpa catatan, dengan source='manual' seperti order biasa.
+--    Hapus dengan langkah 3.
 --
 -- File foto di Storage tidak dihapus lewat SQL; kosongkan bucket "order-photos" dari menu
 -- Storage bila perlu. Semua pengguna perlu memuat ulang (refresh) halaman setelah ini.
@@ -56,7 +57,7 @@ BEGIN
 
  -- ===== 1. Hapus semua data =====
  TRUNCATE TABLE public.orders, public.customers, public.process_history, public.print_runs, public.operator_shifts,
-  public.order_photo_cleanup, public.photo_cleanup_requests, public.report_contributions, public.report_daily_summaries,
+  public.order_activity, public.order_photo_cleanup, public.photo_cleanup_requests, public.report_contributions, public.report_daily_summaries,
   public.report_order_payloads, public.report_refresh_queue, public.printex_row_changes;
  ALTER SEQUENCE public.printex_spk_seq RESTART;
 
@@ -212,7 +213,7 @@ BEGIN
    reached := 0;
    FOR k IN 1..array_length(times,1) LOOP EXIT WHEN times[k] > cutoff; reached := k; END LOOP;
    seq := seq+1; oid := gen_random_uuid(); cidx := 1+floor(random()*array_length(customer_ids,1))::integer;
-   spk := 'UJI-'||to_char(order_day,'DDMM')||'-'||lpad(seq::text,4,'0');
+   spk := 'SPK-'||lpad(seq::text,10,'0');
    INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,customer_type,order_state,
     current_step_id,order_date,due_at,archived_at,archive_finalized_at,delivery_method,notes,source,
     created_at,updated_at,print_machine_id)
@@ -221,7 +222,7 @@ BEGIN
     (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN prio THEN 1 ELSE 2+floor(random()*2)::integer END,
     CASE WHEN stages[reached]='ARCHIVE' THEN finalized END, CASE WHEN stages[reached]='ARCHIVE' THEN finalized END,
     CASE WHEN stages[reached]='ARCHIVE' THEN 'received' END,
-    '[DATA UJI] Order rekayasa untuk menguji dashboard','simulation',t1,times[reached],j_machine[idx]);
+    '','manual',t1,times[reached],j_machine[idx]);
    INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,occurred_at)
    VALUES(oid,oid::text,spk,(step_ids->>'ORDER_IN')::uuid,'entered',names[cidx],t1);
    FOR k IN 2..reached LOOP
@@ -263,12 +264,12 @@ BEGIN
    prio := k IN (3,6);
    order_day := (t1 AT TIME ZONE 'Asia/Jakarta')::date;
    seq := seq+1; oid := gen_random_uuid(); cidx := 1+floor(random()*array_length(customer_ids,1))::integer;
-   spk := 'UJI-'||to_char(order_day,'DDMM')||'-'||lpad(seq::text,4,'0');
+   spk := 'SPK-'||lpad(seq::text,10,'0');
    INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,customer_type,order_state,
     current_step_id,order_date,due_at,notes,source,created_at,updated_at)
    VALUES(oid,spk,customer_ids[cidx],prod_type,meters,width,CASE WHEN prio THEN 'priority' ELSE 'regular' END,'active',
     (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN prio THEN 1 ELSE 2 END,
-    '[DATA UJI] Order rekayasa untuk menguji dashboard','simulation',t1,times[reached]);
+    '','manual',t1,times[reached]);
    INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,occurred_at)
    VALUES(oid,oid::text,spk,(step_ids->>'ORDER_IN')::uuid,'entered',names[cidx],t1);
    FOR d IN 2..reached LOOP

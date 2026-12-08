@@ -7,7 +7,7 @@ Jalankan di **Supabase → SQL Editor → New query**. Buka file di VS Code, tek
 | Langkah | File | Isi |
 |---|---|---|
 | 1 | [`1_RESET_STRUKTUR_DATABASE.sql`](1_RESET_STRUKTUR_DATABASE.sql) | **Menghapus seluruh struktur database lalu membangunnya ulang** dalam satu kali jalan. Akun (password tetap), waktu kerja, operator, mesin, link stok, dan nomor CS dipertahankan. **Semua order terhapus.** Bisa dijalankan dari kondisi apa pun (database cabang lama, database lama, atau reset yang sebelumnya terhenti) dan aman diulang. |
-| 2 | [`2_DATA_UJI_7_HARI.sql`](2_DATA_UJI_7_HARI.sql) | Opsional: membuat data uji 7 hari terakhir. Boleh diulang kapan saja. |
+| 2 | [`2_DATA_UJI_7_HARI.sql`](2_DATA_UJI_7_HARI.sql) | Opsional: membuat data simulasi 7 hari terakhir. Boleh diulang kapan saja. |
 | 3 | [`3_RESET_GO_LIVE.sql`](3_RESET_GO_LIVE.sql) | Nanti, sekali, sebelum dipakai sungguhan: mengosongkan semua order. Akun dan pengaturan tetap ada. |
 
 Dari database cabang lama hanya akun dan pengaturan **Salatiga** yang dipertahankan; akun Owner Pusat dan akun cabang lain dihapus. Langkah 1 dibatalkan tanpa perubahan bila tidak ada akun **Owner** aktif yang ikut dipertahankan, agar tidak ada yang terkunci di luar sistem. Setelah langkah 1 atau 2, semua pengguna perlu me-refresh halaman (F5).
