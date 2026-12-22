@@ -26,7 +26,7 @@ function middleware(role, active=true, user=true) {
   }).updateSession
 }
 test('operator direct requests and prefetched RSC payloads cannot open restricted pages',async()=>{
-  for(const path of ['/','/dashboard','/orders','/orders/new','/orders/new/spk','/orders/123/edit','/orders/123/spk/edit','/reports','/settings','/settings/users','/settings/users/','/settings/users/new','/admin/mesin','/admin/waktu-kerja','/admin/pengaturan-produk','/admin/link-stok','/admin/akun']) {
+  for(const path of ['/','/schedule/desain','/dashboard','/orders','/orders/new','/orders/new/spk','/orders/123/edit','/orders/123/spk/edit','/reports','/settings','/settings/users','/settings/users/','/settings/users/new','/admin/mesin','/admin/waktu-kerja','/admin/pengaturan-produk','/admin/link-stok','/admin/akun']) {
     const request=new NextRequest('https://printex.example'+path+'?_rsc=fixture',{headers:{rsc:'1','next-router-prefetch':'1'}})
     const response=await middleware('operator')(request)
     assert.equal(response.status,307)

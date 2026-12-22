@@ -1,8 +1,8 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { Suspense, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { Save } from 'lucide-react'
 import { errorMessage, updateOrder, useBoardOrders, useOnlineConnection, type OrderEditInput } from '@/lib/production-board'
 import { canManageOrders } from '@/lib/access-control'
@@ -12,6 +12,11 @@ import { cn } from '@/lib/utils'
 import { paperLabel } from '@/lib/product-settings'
 
 export default function EditOrderPage() {
+  return <Suspense fallback={<p className="text-sm text-slate-500">Memuat order...</p>}><EditOrder /></Suspense>
+}
+
+function EditOrder() {
+  const boardHref = useSearchParams().get('from') === 'schedule/desain' ? '/schedule/desain' : '/schedule'
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const order = useBoardOrders().find((item) => item.id === id)
@@ -59,7 +64,7 @@ export default function EditOrderPage() {
     setSaving(true); setError('')
     try {
       await updateOrder(id, { ...form, paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth === '0.6' ? null : form.paperWidth })
-      router.replace('/schedule')
+      router.replace(boardHref)
     } catch (error) { setError(errorMessage(error)) }
     finally { submitting.current = false; setSaving(false) }
   }
@@ -69,7 +74,7 @@ export default function EditOrderPage() {
 
   return (
     <div className="space-y-5">
-      <Link href="/schedule" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">Kembali ke Board Produksi</Link>
+      <Link href={boardHref} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">Kembali ke {boardHref === '/schedule' ? 'Board Produksi' : 'Board Desain'}</Link>
       <div><h2 className="page-title">{order.spk_code}</h2></div>
 
       <form onSubmit={handleSubmit} className="space-y-5" aria-busy={saving || connection.busy}>
@@ -94,7 +99,7 @@ export default function EditOrderPage() {
         </section>
         </fieldset>
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <div className="flex justify-end gap-3"><Link href="/schedule" className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</Link><button type="submit" disabled={disabled} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</button></div>
+        <div className="flex justify-end gap-3"><Link href={boardHref} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Batal</Link><button type="submit" disabled={disabled} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"><Save className="h-4 w-4" />{saving ? 'Menyimpan...' : 'Simpan Perubahan'}</button></div>
       </form>
     </div>
   )

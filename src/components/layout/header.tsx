@@ -18,6 +18,7 @@ const pageTitles: Record<string, string> = {
   '/orders': 'Semua Order',
   '/orders/new': 'Tambah Order',
   '/schedule': 'Board Produksi',
+  '/schedule/desain': 'Board Desain',
   '/reports': 'Laporan Proses',
   '/archives': 'Laporan Arsip',
 }

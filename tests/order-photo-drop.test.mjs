@@ -16,7 +16,7 @@ const machineLib = compile('src/lib/production-machines.ts')
 const image = { type: 'image/jpeg', size: 1024, name: 'photo.jpg' }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF', boardMachine = '', orders = null } = {}) {
+function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF', boardMachine = '', orders = null, designBoard = false } = {}) {
   const state = [], uploads = [], moves = [], assignments = []
   let cursor = 0
   const jsx = (type, props) => ({ type, props })
@@ -25,7 +25,7 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
     useRef(value) { return state[cursor++] ??= { current: value } },
     useEffect() {}, useMemo(fn) { return fn() },
   }
-  const Page = compile('src/app/(dashboard)/schedule/page.tsx', {
+  const Page = compile('src/components/production/production-board.tsx', {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, 'lucide-react': {},
     '@/components/production/production-timers': { WorkTimer: 'WorkTimer' },
     '@/components/orders/order-photo': { default: 'OrderPhoto' },
@@ -47,7 +47,7 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
   }).default
   const render = () => {
     cursor = 0
-    let node = Page()
+    let node = Page({ designBoard })
     // The route wraps the board; render its functional root before dispatching events.
     while (typeof node?.type === 'function') node = node.type(node.props)
     return node
@@ -167,10 +167,10 @@ test('the board locks stages for Operator and hides Tambah Order', () => {
   for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: true })
 })
 
-test('Designer sees three design stages with photos; dropping on Selesai moves the order to Menunggu Pembayaran', async () => {
+test('the design board shows three design stages with photos; dropping on Selesai moves the order to Menunggu Pembayaran', async () => {
   const row = (id, board_stage, photo_path = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type: 'Jersey', meter: 1, customer_type: 'regular', board_stage, photo_path })
   const orders = [row('order1', 'design', 'x/a.webp'), row('b', 'incoming'), row('c', 'design_done'), row('d', 'printing', 'x/d.webp'), row('e', 'done')]
-  const board = harness({ role: 'designer', orders, machines: productionMachines, boardMachine: 'f2' })
+  const board = harness({ role: 'designer', designBoard: true, orders, machines: productionMachines, boardMachine: 'f2' })
   const all = predicate => { const found = []; board.find(board.render(), node => { if (predicate(node)) found.push(node); return false }); return found }
   const columns = all(node => node.props?.['data-board-stage'])
   assert.deepEqual(columns.map(node => node.props['data-board-stage']), ['incoming', 'design', 'design_done'])
@@ -181,7 +181,13 @@ test('Designer sees three design stages with photos; dropping on Selesai moves t
   board.find(columns[2], node => node.type === 'div' && node.props?.onDrop).props.onDrop(event([], ['text/plain'])); await tick()
   assert.deepEqual(board.moves, [{ id: 'order1', stage: 'design_done' }])
   assert.match(board.notice(), /Selesai \(Menunggu Pembayaran\)/)
-  assert.equal(harness({ role: 'manager', orders }).find(harness({ role: 'manager', orders }).render(), node => node.type === 'OrderPhoto'), null)
+  const links = (role, design) => { const main = harness({ role, orders, designBoard: design }), found = []; main.find(main.render(), node => { if (/^\/schedule/.test(node.props?.href ?? '')) found.push(node.props.href); return false }); return found }
+  assert.deepEqual(links('designer', true), ['/schedule'])
+  assert.deepEqual(links('designer', false), ['/schedule/desain'], 'The main board stays the first view, with a button to the design board')
+  assert.deepEqual(links('manager', false), [])
+  const main = harness({ role: 'designer', orders }), stages = []
+  main.find(main.render(), node => { if (node.props?.['data-board-stage']) stages.push(node); return node.type === 'OrderPhoto' && assert.fail('No photos on the main board') })
+  assert.equal(stages.length, 6)
 })
 
 test('Operator opens an order from its card but gets no edit, delete or archive action', () => {
@@ -197,7 +203,7 @@ test('Operator opens an order from its card but gets no edit, delete or archive 
 test('the machine dropdown lists one machine for every role: its orders and the ones still waiting for a machine', () => {
   const row = (id, board_stage, production_type, print_machine_id = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, customer_type: 'regular', board_stage, print_machine_id })
   const orders = [row('own', 'press', 'Sublim', 'f2'), row('other', 'printing', 'Sublim', 'f1'), row('waiting', 'design_done', 'Jersey'), row('waiting-dtf', 'design_done', 'DTF'), row('unknown', 'done', 'Sublim'), row('unassigned', 'printing', 'Jersey')]
-  for (const role of ['operator', 'manager', 'customer_service']) {
+  for (const role of ['operator', 'manager', 'customer_service', 'designer']) {
     const board = harness({ role, orders, machines: productionMachines })
     const shown = () => { const ids = []; board.find(board.render(), node => { if (node.type === 'article') ids.push(node.key ?? board.find(node, child => /board-spk/.test(child.props?.className ?? '')).props.children); return false }); return ids.sort() }
     const select = () => board.find(board.render(), node => node.type === 'select' && board.find(node, child => child.type === 'option' && child.props.children === 'Semua mesin'))

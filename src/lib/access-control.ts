@@ -52,7 +52,7 @@ export function canAccessPage(role: unknown, pathname: string) {
 }
 /** Operator sees board stages they cannot operate with a lock icon; closed menus and buttons are hidden. */
 export function showsLocks(role: unknown) { return normalizeRole(role) === 'operator' }
-/** Designer works on a board with only the design stages and each order's photo. */
+/** Designer gets a button on the main board to the design board (/schedule/desain). */
 export function usesDesignBoard(role: unknown) { return normalizeRole(role) === 'designer' }
 /** The first page after login, and where a closed page sends the user back to. */
 export function homePath(role: unknown) { return normalizeRole(role) === 'operator' ? '/schedule' : '/dashboard' }

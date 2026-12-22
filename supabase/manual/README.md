@@ -30,7 +30,7 @@ Jalankan berurutan. Bila file 05, 06, 07, 12, 13, 14, atau 16 pernah dijalankan 
 
 | Fitur | Manager Branch | Customer Service | Designer | Operator |
 |---|---|---|---|---|
-| Board Produksi | Ya | Ya | Board khusus desain dengan foto: Menunggu Desain, Proses Desain, Selesai (Menunggu Pembayaran) | Ya, pindah antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai |
+| Board Produksi | Ya | Ya | Ya, ditambah Board Desain dengan foto: Menunggu Desain, Proses Desain, Selesai (Menunggu Pembayaran) | Ya, pindah antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai |
 | Laporan Arsip | Ya | Ya | Ya | Ya |
 | Detail order dan SPK (PDF) | Ya | Ya | Ya | Hanya melihat, tanpa riwayat aktivitas |
 | Dashboard, Laporan Proses, tambah/edit/hapus order | Ya | Ya | Ya | Tidak |

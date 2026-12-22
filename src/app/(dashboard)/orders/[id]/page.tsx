@@ -25,7 +25,7 @@ function OrderDetail() {
   const router = useRouter()
   const role = useOnlineConnection().profile?.role
   const from = useSearchParams().get('from')
-  const backHref = from && ['dashboard', 'schedule', 'archives', 'orders', 'reports'].includes(from)
+  const backHref = from && ['dashboard', 'schedule', 'schedule/desain', 'archives', 'orders', 'reports'].includes(from)
     ? `/${from}`
     : homePath(role)
   const order = useAllOrders().find(o => o.id === id)
