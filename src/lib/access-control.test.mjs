@@ -10,9 +10,11 @@ new Function('exports', compiled)(access)
 
 test('page access is restricted by role, including direct and nested URLs', () => {
   for (const role of ['operator', 'staff']) {
+    // An order and its SPK are read-only pages; the forms stay closed.
+    for (const path of ['/orders/123', '/orders/123/', '/orders/123/spk']) assert.equal(access.canAccessPage(role, path), true)
     for (const path of ['/schedule', '/schedule/', '/archives', '/archives/', '/admin', '/admin/customer-service', '/admin/profil']) assert.equal(access.canAccessPage(role, path), true)
     for (const path of ['/settings/users', '/settings/users/', '/settings/users/new']) assert.equal(access.canAccessPage(role, path), false)
-    for (const path of ['/', '/dashboard', '/orders', '/orders/new', '/orders/123', '/orders/123/edit', '/reports', '/history', '/tracking', '/settings', '/dashboard/extra', '/archives/extra', '/admin/profil/extra']) {
+    for (const path of ['/', '/dashboard', '/orders', '/orders/new', '/orders/123/edit', '/reports', '/history', '/tracking', '/settings', '/dashboard/extra', '/archives/extra', '/admin/profil/extra']) {
       assert.equal(access.canAccessPage(role, path), false, `${role}: ${path}`)
     }
   }

@@ -166,6 +166,16 @@ test('the board locks stages for Operator and hides Tambah Order', () => {
   for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: true })
 })
 
+test('Operator opens an order from its card but gets no edit, delete or archive action', () => {
+  const actions = role => {
+    const board = harness({ role, stage: 'done' }), labels = []
+    board.find(board.card(), node => { if (/board-edit-button/.test(node.props?.className ?? '')) labels.push(node.props.title); return false })
+    return labels
+  }
+  assert.deepEqual(actions('operator'), ['Lihat detail order'])
+  assert.deepEqual(actions('designer'), ['Lihat detail order', 'Edit order', 'Hapus order', 'Masukkan ke arsip'])
+})
+
 test('the machine dropdown lists one machine for every role: its orders and the ones still waiting for a machine', () => {
   const row = (id, board_stage, production_type, print_machine_id = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, customer_type: 'regular', board_stage, print_machine_id })
   const orders = [row('own', 'press', 'Sublim', 'f2'), row('other', 'printing', 'Sublim', 'f1'), row('waiting', 'design_done', 'Jersey'), row('waiting-dtf', 'design_done', 'DTF'), row('unknown', 'done', 'Sublim'), row('unassigned', 'printing', 'Jersey')]

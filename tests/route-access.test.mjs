@@ -26,14 +26,14 @@ function middleware(role, active=true, user=true) {
   }).updateSession
 }
 test('operator direct requests and prefetched RSC payloads cannot open restricted pages',async()=>{
-  for(const path of ['/','/dashboard','/orders/new','/orders/123','/orders/123/edit','/reports','/settings','/settings/users','/settings/users/','/settings/users/new','/admin/mesin','/admin/waktu-kerja','/admin/pengaturan-produk','/admin/link-stok','/admin/akun']) {
+  for(const path of ['/','/dashboard','/orders','/orders/new','/orders/new/spk','/orders/123/edit','/orders/123/spk/edit','/reports','/settings','/settings/users','/settings/users/','/settings/users/new','/admin/mesin','/admin/waktu-kerja','/admin/pengaturan-produk','/admin/link-stok','/admin/akun']) {
     const request=new NextRequest('https://printex.example'+path+'?_rsc=fixture',{headers:{rsc:'1','next-router-prefetch':'1'}})
     const response=await middleware('operator')(request)
     assert.equal(response.status,307)
     assert.equal(response.headers.get('location').replace(/\/$/, ''),'https://printex.example/schedule')
     assert.equal(response.cookies.get('refreshed-session')?.value,'fixture')
   }
-  for(const path of ['/schedule','/archives','/admin','/admin/customer-service','/admin/profil']) assert.equal((await middleware('operator')(new NextRequest('https://printex.example'+path))).status,200)
+  for(const path of ['/schedule','/archives','/orders/123','/orders/123/spk','/admin','/admin/customer-service','/admin/profil']) assert.equal((await middleware('operator')(new NextRequest('https://printex.example'+path))).status,200)
 })
 test('manager, customer service and designer access, inactive accounts, unknown roles and unauthenticated redirects',async()=>{
   const request=path=>new NextRequest('https://printex.example'+path)

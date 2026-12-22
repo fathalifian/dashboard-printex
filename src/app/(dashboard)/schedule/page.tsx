@@ -6,7 +6,7 @@ import { WorkTimer } from '@/components/production/production-timers'
 import { AlertTriangle, Archive, CalendarClock, Eye, Lock, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
-import { canDragStage, canManageOrders, canMoveBetweenStages, showsLocks } from '@/lib/access-control'
+import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, showsLocks } from '@/lib/access-control'
 import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
@@ -53,6 +53,7 @@ function ProductionBoard() {
   const recentRuns = useRecentRuns(true)
   const role = profile?.role
   const manageOrders = canManageOrders(role)
+  const viewOrders = canAccessPage(role, '/orders/detail')
   const locks = showsLocks(role)
   const boardViewport = useRef<HTMLDivElement>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -279,11 +280,11 @@ function ProductionBoard() {
                             {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
                             {movable && !order.archived && <MoveSelect stages={STAGES.filter(item => item.id !== stage.id && allowedDrop(order, item.id))} disabled={busy || connectionState !== 'ready'} onMove={target => void moveOrder(order.id, target)} spkCode={order.spkCode} />}
                           </div>
-                          {manageOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
+                          {viewOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
                             <Link href={`/orders/${order.id}?from=schedule`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></Link>
-                            {!order.archived && <Link href={`/orders/${order.id}/edit`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></Link>}
-                            {!order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5 text-red-600" /></button>}
-                            {stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { setPendingArchive(order); setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5 text-emerald-600" /></button>}
+                            {manageOrders && !order.archived && <Link href={`/orders/${order.id}/edit`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></Link>}
+                            {manageOrders && !order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5 text-red-600" /></button>}
+                            {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { setPendingArchive(order); setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5 text-emerald-600" /></button>}
                           </div>}
 
                         </div>

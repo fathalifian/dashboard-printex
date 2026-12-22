@@ -31,7 +31,8 @@ Jalankan berurutan. Bila file 05, 06, 07, 12, 13, 14, atau 16 pernah dijalankan 
 | Fitur | Manager Branch | Customer Service | Designer | Operator |
 |---|---|---|---|---|
 | Board Produksi | Ya | Ya | Ya | Ya, pindah antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai |
-| Laporan Arsip | Ya | Ya | Ya | Ya, tanpa detail order |
+| Laporan Arsip | Ya | Ya | Ya | Ya |
+| Detail order dan SPK (PDF) | Ya | Ya | Ya | Hanya melihat, tanpa riwayat aktivitas |
 | Dashboard, Laporan Proses, tambah/edit/hapus order | Ya | Ya | Ya | Tidak |
 | Pengaturan produk, link stok | Ya | Ya | Ya | Tidak |
 | Mesin produksi, waktu kerja | Ya | Tidak | Tidak | Tidak |

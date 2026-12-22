@@ -9,7 +9,8 @@ import CopyTrackingLink from '@/components/orders/copy-tracking-link'
 import OrderActivity from '@/components/orders/order-activity'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
 import { AlertTriangle, FileText, Pencil, Trash2 } from 'lucide-react'
-import { deleteOrder, errorMessage, useAllOrders } from '@/lib/production-board'
+import { canManageOrders, homePath } from '@/lib/access-control'
+import { deleteOrder, errorMessage, useAllOrders, useOnlineConnection } from '@/lib/production-board'
 import { StatusBadge, CustomerTypeBadge } from '@/components/ui/badges'
 import { formatDate, formatDueDate, isOverdue } from '@/lib/utils'
 import { cn } from '@/lib/utils'
@@ -22,11 +23,13 @@ export default function OrderDetailPage() {
 function OrderDetail() {
   const { id } = useParams()
   const router = useRouter()
+  const role = useOnlineConnection().profile?.role
   const from = useSearchParams().get('from')
   const backHref = from && ['dashboard', 'schedule', 'archives', 'orders', 'reports'].includes(from)
     ? `/${from}`
-    : '/dashboard'
+    : homePath(role)
   const order = useAllOrders().find(o => o.id === id)
+  const manageOrders = canManageOrders(role)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -75,8 +78,8 @@ function OrderDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link href={`/orders/${order.id}/spk?from=${backHref.slice(1)}`} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"><FileText aria-hidden="true" className="h-3.5 w-3.5" /> Lihat SPK</Link>
-          <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />
-          {order.board_stage !== 'archive' && <><Link href={`/orders/${order.id}/edit`} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"><Pencil className="h-3.5 w-3.5" /> Edit Order</Link>
+          {manageOrders && <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />}
+          {manageOrders && order.board_stage !== 'archive' && <><Link href={`/orders/${order.id}/edit`} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"><Pencil className="h-3.5 w-3.5" /> Edit Order</Link>
           <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5" /> Hapus Order</button></>}
           <StatusBadge stepName={order.current_step.name} />
         </div>
@@ -129,7 +132,7 @@ function OrderDetail() {
             </div>
           </div>
           <OrderWorkTimes id={order.id} />
-          <OrderActivity orderId={order.id} version={order.version} />
+          {manageOrders && <OrderActivity orderId={order.id} version={order.version} />}
         </div>
         {/* The photo column stretches to the height of the information column. */}
         <section className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Foto order">

@@ -7,7 +7,7 @@ import DateRangeFilter, { todayRange, type DateRange } from '@/components/ui/dat
 import Link from 'next/link'
 import { Download, Search } from 'lucide-react'
 import { loadOrderHistories, useAllOrders, useOnlineConnection } from '@/lib/production-board'
-import { canManageOrders } from '@/lib/access-control'
+import { canAccessPage } from '@/lib/access-control'
 import { archiveRecords } from '@/lib/archive-export'
 import { buildArchiveWorkbook } from '@/lib/archive-xlsx'
 import { jakartaDate } from '@/lib/process-metrics'
@@ -15,7 +15,7 @@ import { jakartaDate } from '@/lib/process-metrics'
 function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChange: (r: DateRange) => void }) {
   const allOrders = useAllOrders()
   // Operators read the archive but have no order detail page.
-  const canOpenOrder = canManageOrders(useOnlineConnection().profile?.role)
+  const canOpenOrder = canAccessPage(useOnlineConnection().profile?.role, '/orders/detail')
   const orders = useMemo(() => allOrders.filter(order => order.board_stage === 'archive' && order.archive?.finalizedAt), [allOrders])
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)

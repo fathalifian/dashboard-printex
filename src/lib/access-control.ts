@@ -38,12 +38,14 @@ export function canMoveBetweenStages(role: unknown, from: ProcessStage, to: Proc
   return canManageOrders(role) || (normalizeRole(role) === 'operator' && OPERATOR_STAGES.includes(from) && OPERATOR_STAGES.includes(to))
 }
 const OPERATOR_PAGES = ['/schedule', '/archives', '/admin', '/admin/customer-service', '/admin/profil']
+// Operator reads an order and its SPK but never opens the new or edit form.
+const OPERATOR_ORDER = /^\/orders\/(?!new(?:\/|$))[^/]+(?:\/spk)?$/
 const within = (path: string, base: string) => path === base || path.startsWith(base + '/')
 export function canAccessPage(role: unknown, pathname: string) {
   const normalized = normalizeRole(role)
   if (!normalized) return false
   const path = pathname.replace(/\/+$/, '') || '/'
-  if (normalized === 'operator') return OPERATOR_PAGES.includes(path)
+  if (normalized === 'operator') return OPERATOR_PAGES.includes(path) || OPERATOR_ORDER.test(path)
   if (within(path, '/admin/akun') || within(path, '/settings/users')) return canManageUsers(normalized)
   if (within(path, '/admin/mesin') || within(path, '/admin/waktu-kerja')) return canManageProduction(normalized)
   return true
