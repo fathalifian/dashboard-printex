@@ -7,7 +7,7 @@ import { FileDown, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ORDER_PHOTO_BUCKET } from '@/lib/order-photo'
 import { errorMessage, useAllOrders, useOnlineConnection, type BoardOrder } from '@/lib/production-board'
-import { buildSpkPdf, layoutSpk, SPK_PAGE, type SpkData, type SpkImage } from '@/lib/spk-pdf'
+import { buildSpkPdf, layoutSpk, logoSvgPath, LOGO_RED, SPK_PAGE, type SpkData, type SpkImage } from '@/lib/spk-pdf'
 
 type Photo = SpkImage & { url: string }
 
@@ -103,6 +103,8 @@ function SpkSheet({ order, backHref }: { order: BoardOrder; backHref: string }) 
             ? <line key={index} x1={item.x1} y1={item.y1} x2={item.x2} y2={item.y2} stroke="#000" strokeWidth={0.8} />
             : item.kind === 'text'
               ? <text key={index} x={item.x} y={item.y} fontSize={item.size} fontWeight={item.bold ? 700 : 400} fill="#000" textLength={item.bold || !item.width ? undefined : item.width} lengthAdjust="spacingAndGlyphs">{item.value}</text>
+              : item.kind === 'logo'
+              ? <g key={index}><rect x={item.x} y={item.y} width={item.size} height={item.size} fill={LOGO_RED} /><path d={logoSvgPath(item)} fill="#fff" /></g>
               : photo && <image key={index} href={photo.url} x={item.x} y={item.y} width={item.width} height={item.height} />)}
         </svg>
       </div>

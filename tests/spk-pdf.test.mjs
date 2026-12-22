@@ -23,6 +23,9 @@ test('the SPK PDF is structurally valid and carries every order field', () => {
     assert.equal(content[2].length, Number(content[1]))
     for (const text of ['SPK-0000000410', 'SUBLIM', 'Kak Yusuf \\(Good News\\)', '18 September 2026', '19 September 2026', 'POLIMICRO', '6,5 METER X 1,8', 'SUB.180926.710.flag.cdr', 'Kirim ? besok', 'Diterima Oleh,']) assert.ok(file.includes(`(${text}) Tj`), text)
     assert.equal(file.includes('/Im1 Do'), !!image)
+    for (const row of ['1. Jenis Kain', '2. Lebar Kain', '3. Panjang Layout', '4. Judul File']) assert.ok(file.includes(`(${row}) Tj`), row)
+    assert.doesNotMatch(file, /Aplikasi Produk|Jumlah Produksi/)
+    assert.match(file, /0\.831 0\.000 0\.000 rg 513 760\.00 38 38 re f 1 g [\d. mlc]+ h f Q/, 'Red logo square with the white mark, top right')
   }
 })
 

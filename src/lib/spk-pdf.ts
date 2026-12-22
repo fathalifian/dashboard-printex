@@ -12,6 +12,19 @@ export type SpkItem =
   | { kind: 'line'; x1: number; y1: number; x2: number; y2: number }
   | { kind: 'text'; value: string; x: number; y: number; size: number; bold: boolean; width: number }
   | { kind: 'image'; x: number; y: number; width: number; height: number }
+  | { kind: 'logo'; x: number; y: number; size: number }
+
+export const LOGO_RED = '#d40000'
+// The white mark of public/printex-brand.jpeg on its red square, as a path in a 1932-unit square.
+// Drawn as a vector so it prints sharp and needs no download.
+const LOGO_MARK: Array<['M' | 'L' | 'C', ...number[]]> = [
+  ['M', 475, 417], ['L', 1130, 417], ['C', 1311, 417, 1458, 564.5, 1458, 746.5], ['C', 1458, 928.5, 1311, 1076, 1130, 1076],
+  ['L', 1130, 1515], ['L', 475, 1515], ['L', 475, 856], ['L', 693, 856], ['L', 693, 1296], ['L', 912, 1296], ['L', 912, 856], ['L', 1130, 856],
+  ['C', 1190.5, 856, 1239.5, 807, 1239.5, 746.5], ['C', 1239.5, 686, 1190.5, 637, 1130, 637], ['L', 475, 637],
+]
+const logoMark = (item: { x: number; y: number; size: number }) => LOGO_MARK.map(([command, ...points]) =>
+  ({ command, points: points.map((value, index) => (index % 2 ? item.y : item.x) + value * item.size / 1932) }))
+export const logoSvgPath = (item: { x: number; y: number; size: number }) => `${logoMark(item).map(({ command, points }) => command + points.map(value => value.toFixed(3)).join(' ')).join('')}Z`
 
 // Advance widths of Helvetica for the characters 32–126, per 1000 units of font size.
 const WIDTHS = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
@@ -72,7 +85,11 @@ export function layoutSpk(data: SpkData, image?: { width: number; height: number
   const centered = (value: string, x1: number, x2: number, y: number, size = 10, bold = false) => text(value, (x1 + x2 - textWidth(latin(value), size)) / 2, y, size, bold)
 
   text('PRINTEX SALATIGA', LEFT + 6, TOP + 16, 12, true)
-  line(LEFT, TOP + 24, RIGHT, TOP + 24)
+  // The logo has its own cell in the top-right corner, next to both title rows.
+  const logoLeft = RIGHT - 46
+  items.push({ kind: 'logo', x: logoLeft + 4, y: TOP + 4, size: 38 })
+  line(logoLeft, TOP, logoLeft, TOP + 46)
+  line(LEFT, TOP + 24, logoLeft, TOP + 24)
   centered('Surat Perintah Kerja', LEFT, RIGHT, TOP + 39, 12, true)
   line(LEFT, TOP + 46, RIGHT, TOP + 46)
 
@@ -96,7 +113,7 @@ export function layoutSpk(data: SpkData, image?: { width: number; height: number
   y += 17
   line(LEFT, y, RIGHT, y)
   const rows: Array<[string, string]> = [
-    ['Jenis Kain', data.fabric ?? ''], ['Lebar Kain', ''], ['Aplikasi Produk', ''], ['Jumlah Produksi', ''],
+    ['Jenis Kain', data.fabric ?? ''], ['Lebar Kain', ''],
     ['Panjang Layout', layoutLength(data.meter, data.paperWidth)], ['Judul File', data.fileTitle ?? ''],
   ]
   rows.forEach(([label, value], index) => {
@@ -139,10 +156,13 @@ export function layoutSpk(data: SpkData, image?: { width: number; height: number
 export function buildSpkPdf(data: SpkData, image?: SpkImage | null): Uint8Array<ArrayBuffer> {
   // PDF counts from the bottom of the page.
   const up = (y: number) => (SPK_PAGE.height - y).toFixed(2)
+  const logo = (item: { x: number; y: number; size: number }) => `q ${[1, 3, 5].map(at => (parseInt(LOGO_RED.slice(at, at + 2), 16) / 255).toFixed(3)).join(' ')} rg ${item.x} ${up(item.y + item.size)} ${item.size} ${item.size} re f 1 g ${logoMark(item)
+    .map(({ command, points }) => `${points.map((value, index) => index % 2 ? up(value) : value.toFixed(2)).join(' ')} ${command.toLowerCase()}`).join(' ')} h f Q`
   const content = ['0.8 w', ...layoutSpk(data, image).map(item =>
     item.kind === 'line' ? `${item.x1} ${up(item.y1)} m ${item.x2} ${up(item.y2)} l S`
       : item.kind === 'text' ? `BT /${item.bold ? 'F2' : 'F1'} ${item.size} Tf ${item.x.toFixed(2)} ${up(item.y)} Td (${item.value.replace(/[\\()]/g, '\\$&')}) Tj ET`
-        : `q ${item.width.toFixed(2)} 0 0 ${item.height.toFixed(2)} ${item.x.toFixed(2)} ${up(item.y + item.height)} cm /Im1 Do Q`)].join('\n')
+        : item.kind === 'logo' ? logo(item)
+          : `q ${item.width.toFixed(2)} 0 0 ${item.height.toFixed(2)} ${item.x.toFixed(2)} ${up(item.y + item.height)} cm /Im1 Do Q`)].join('\n')
   const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`
   const objects: Array<[string, Uint8Array?]> = [
     ['<< /Type /Catalog /Pages 2 0 R >>'],
