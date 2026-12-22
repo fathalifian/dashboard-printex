@@ -82,7 +82,7 @@ export default function StockShortcuts() {
   return <div className="shrink-0">
     <div aria-busy={!loaded} role="group" aria-label="Spreadsheet stok produksi" className="flex flex-nowrap items-center gap-2">
       {shortcuts.map(shortcut => <div key={shortcut.id} className="inline-flex shrink-0 items-stretch rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
-        <a href={shortcut.url || undefined} aria-disabled={!shortcut.url} target="_blank" rel="noopener noreferrer" title={!loaded ? 'Memuat shortcut...' : shortcut.url ? `Buka ${shortcut.label} di tab baru` : 'Link belum diatur'} className="inline-flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:opacity-80"><Sheet className="h-4 w-4 shrink-0" /><span className="whitespace-nowrap">{shortcut.label}</span></a>
+        <a href={shortcut.url || undefined} aria-disabled={!shortcut.url} target="_blank" rel="noopener noreferrer" title={!loaded ? 'Memuat shortcut...' : shortcut.url ? `Buka ${shortcut.label} di tab baru` : 'Link belum diatur'} className="inline-flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:opacity-80"><Sheet aria-hidden="true" className="h-4 w-4 shrink-0 xl:max-[1439px]:hidden" /><span className="whitespace-nowrap">{shortcut.label}</span></a>
         {canEdit && <button type="button" disabled={!loaded} onClick={() => setEditing(shortcut)} aria-label={`Edit shortcut ${shortcut.label}`} title={loaded ? `Edit ${shortcut.label}` : 'Memuat shortcut terbaru'} className="flex shrink-0 items-center rounded-r-xl border-l border-emerald-200 px-2.5 hover:opacity-70 disabled:cursor-wait disabled:opacity-40"><Pencil size={14} /></button>}
       </div>)}
     </div>
