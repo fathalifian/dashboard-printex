@@ -5,11 +5,10 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { OrderWorkTimes } from '@/components/production/production-timers'
 import OrderPhoto from '@/components/orders/order-photo'
-import DownloadSpk from '@/components/orders/download-spk'
 import CopyTrackingLink from '@/components/orders/copy-tracking-link'
 import OrderActivity from '@/components/orders/order-activity'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
-import { AlertTriangle, Pencil, Trash2 } from 'lucide-react'
+import { AlertTriangle, FileText, Pencil, Trash2 } from 'lucide-react'
 import { deleteOrder, errorMessage, useAllOrders } from '@/lib/production-board'
 import { StatusBadge, CustomerTypeBadge } from '@/components/ui/badges'
 import { formatDate, formatDueDate, isOverdue } from '@/lib/utils'
@@ -75,7 +74,7 @@ function OrderDetail() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <DownloadSpk order={order} />
+          <Link href={`/orders/${order.id}/spk?from=${backHref.slice(1)}`} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"><FileText aria-hidden="true" className="h-3.5 w-3.5" /> Lihat SPK</Link>
           <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />
           {order.board_stage !== 'archive' && <><Link href={`/orders/${order.id}/edit`} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"><Pencil className="h-3.5 w-3.5" /> Edit Order</Link>
           <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5" /> Hapus Order</button></>}

@@ -5,7 +5,7 @@ import ts from 'typescript'
 
 const exports = {}
 new Function('exports', ts.transpileModule(readFileSync('src/lib/spk-pdf.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(exports)
-const { buildSpkPdf, wrapText, layoutLength } = exports
+const { buildSpkPdf, wrapText, layoutLength, layoutSpk, SPK_PAGE } = exports
 const order = { spkCode: 'SPK-0000000410', productionType: 'Sublim', customer: 'Kak Yusuf (Good News)', orderDate: '2026-09-18', dueDate: '2026-09-19', fabric: 'POLIMICRO', meter: 6.5, paperWidth: '1.8', fileTitle: 'SUB.180926.710.flag.cdr', notes: 'Kirim ✨ besok' }
 const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0x80, 0xff, 0xd9])
 const latin = bytes => Buffer.from(bytes).toString('latin1')
@@ -33,4 +33,18 @@ test('long names wrap inside their column and empty fields print a dash', () => 
   assert.deepEqual(wrapText('a b', 10, 300), ['a b'])
   assert.equal(layoutLength(12, null), '12 METER')
   assert.ok(latin(buildSpkPdf({ ...order, fabric: null, fileTitle: null, notes: null, paperWidth: null })).includes('(-) Tj'))
+})
+
+test('the preview layout holds the same text as the PDF and stays inside the page', () => {
+  const photo = { width: 4000, height: 500 }
+  const items = layoutSpk({ ...order, notes: 'catatan panjang '.repeat(80) }, photo)
+  const file = latin(buildSpkPdf({ ...order, notes: 'catatan panjang '.repeat(80) }, { jpeg, ...photo }))
+  for (const item of items) {
+    if (item.kind === 'text') {
+      assert.ok(file.includes(`(${item.value.replace(/[\\()]/g, '\\$&')}) Tj`), item.value)
+      assert.ok(item.x >= 40 && item.x + item.width <= SPK_PAGE.width - 40 && item.y < SPK_PAGE.height - 40, item.value)
+    }
+  }
+  const image = items.find(item => item.kind === 'image')
+  assert.ok(Math.abs(image.width / image.height - 8) < 0.001, 'The photo keeps its proportions')
 })

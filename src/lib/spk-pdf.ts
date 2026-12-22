@@ -1,11 +1,17 @@
 // Surat Perintah Kerja as a one-page A4 PDF, laid out like the paper form used in production.
-// Written directly as PDF (Helvetica, lines and one JPEG), so no PDF library is needed.
+// The preview page and the PDF draw the same layout. The PDF is written directly
+// (Helvetica, lines and one JPEG), so no PDF library is needed.
 
 export type SpkData = {
   spkCode: string; productionType: string; customer: string; orderDate: string; dueDate: string
   fabric?: string | null; meter: number; paperWidth?: string | null; fileTitle?: string | null; notes?: string | null
 }
 export type SpkImage = { jpeg: Uint8Array; width: number; height: number }
+/** Everything on the page, in points from the top-left corner; a text's y is its baseline. */
+export type SpkItem =
+  | { kind: 'line'; x1: number; y1: number; x2: number; y2: number }
+  | { kind: 'text'; value: string; x: number; y: number; size: number; bold: boolean; width: number }
+  | { kind: 'image'; x: number; y: number; width: number; height: number }
 
 // Advance widths of Helvetica for the characters 32–126, per 1000 units of font size.
 const WIDTHS = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
@@ -55,20 +61,19 @@ export function layoutLength(meter: number, paperWidth?: string | null) {
   return `${decimal(meter)} METER${paperWidth ? ` X ${decimal(paperWidth)}` : ''}`
 }
 
-const PAGE = { width: 595, height: 842 }
+export const SPK_PAGE = { width: 595, height: 842 }
 const LEFT = 40, RIGHT = 555, TOP = 40, BOTTOM = 802
 
-export function buildSpkPdf(data: SpkData, image?: SpkImage | null): Uint8Array<ArrayBuffer> {
-  const ops: string[] = ['0.8 w']
-  // Coordinates below count from the top of the page; PDF counts from the bottom.
-  const line = (x1: number, y1: number, x2: number, y2: number) => ops.push(`${x1} ${PAGE.height - y1} m ${x2} ${PAGE.height - y2} l S`)
-  const text = (value: string, x: number, y: number, size = 10, font: 'F1' | 'F2' = 'F1') =>
-    ops.push(`BT /${font} ${size} Tf ${x.toFixed(2)} ${(PAGE.height - y).toFixed(2)} Td (${latin(value).replace(/[\\()]/g, '\\$&')}) Tj ET`)
-  const centered = (value: string, x1: number, x2: number, y: number, size = 10, font: 'F1' | 'F2' = 'F1') => text(value, (x1 + x2 - textWidth(latin(value), size)) / 2, y, size, font)
+export function layoutSpk(data: SpkData, image?: { width: number; height: number } | null): SpkItem[] {
+  const items: SpkItem[] = []
+  const line = (x1: number, y1: number, x2: number, y2: number) => items.push({ kind: 'line', x1, y1, x2, y2 })
+  const text = (value: string, x: number, y: number, size = 10, bold = false) =>
+    items.push({ kind: 'text', value: latin(value), x, y, size, bold, width: textWidth(latin(value), size) })
+  const centered = (value: string, x1: number, x2: number, y: number, size = 10, bold = false) => text(value, (x1 + x2 - textWidth(latin(value), size)) / 2, y, size, bold)
 
-  text('PRINTEX SALATIGA', LEFT + 6, TOP + 16, 12, 'F2')
+  text('PRINTEX SALATIGA', LEFT + 6, TOP + 16, 12, true)
   line(LEFT, TOP + 24, RIGHT, TOP + 24)
-  centered('Surat Perintah Kerja', LEFT, RIGHT, TOP + 39, 12, 'F2')
+  centered('Surat Perintah Kerja', LEFT, RIGHT, TOP + 39, 12, true)
   line(LEFT, TOP + 46, RIGHT, TOP + 46)
 
   let y = TOP + 62
@@ -116,7 +121,7 @@ export function buildSpkPdf(data: SpkData, image?: SpkImage | null): Uint8Array<
     let lines = wrapText(data.notes.trim(), 10, RIGHT - LEFT - 16)
     if (lines.length > 8) lines = [...lines.slice(0, 7), `${lines[7].slice(0, 80)}...`]
     const notesTop = signTop - 12 - lines.length * 13
-    text('Catatan:', LEFT + 8, notesTop - 4, 10, 'F2')
+    text('Catatan:', LEFT + 8, notesTop - 4, 10, true)
     lines.forEach((part, index) => text(part, LEFT + 8, notesTop + 9 + index * 13))
     imageBottom = notesTop - 24
   }
@@ -126,15 +131,23 @@ export function buildSpkPdf(data: SpkData, image?: SpkImage | null): Uint8Array<
     const scale = Math.min(maxWidth / image.width, (imageBottom - top) / image.height)
     const width = image.width * scale, height = image.height * scale
     const offset = top + (imageBottom - top - height) / 2
-    ops.push(`q ${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${((PAGE.width - width) / 2).toFixed(2)} ${(PAGE.height - offset - height).toFixed(2)} cm /Im1 Do Q`)
+    items.push({ kind: 'image', x: (SPK_PAGE.width - width) / 2, y: offset, width, height })
   }
+  return items
+}
 
-  const content = ops.join('\n')
+export function buildSpkPdf(data: SpkData, image?: SpkImage | null): Uint8Array<ArrayBuffer> {
+  // PDF counts from the bottom of the page.
+  const up = (y: number) => (SPK_PAGE.height - y).toFixed(2)
+  const content = ['0.8 w', ...layoutSpk(data, image).map(item =>
+    item.kind === 'line' ? `${item.x1} ${up(item.y1)} m ${item.x2} ${up(item.y2)} l S`
+      : item.kind === 'text' ? `BT /${item.bold ? 'F2' : 'F1'} ${item.size} Tf ${item.x.toFixed(2)} ${up(item.y)} Td (${item.value.replace(/[\\()]/g, '\\$&')}) Tj ET`
+        : `q ${item.width.toFixed(2)} 0 0 ${item.height.toFixed(2)} ${item.x.toFixed(2)} ${up(item.y + item.height)} cm /Im1 Do Q`)].join('\n')
   const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`
   const objects: Array<[string, Uint8Array?]> = [
     ['<< /Type /Catalog /Pages 2 0 R >>'],
     ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
-    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${image ? ' /XObject << /Im1 7 0 R >>' : ''} >> >>`],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${SPK_PAGE.width} ${SPK_PAGE.height}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${image ? ' /XObject << /Im1 7 0 R >>' : ''} >> >>`],
     [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`],
     [font('Helvetica')], [font('Helvetica-Bold')],
   ]

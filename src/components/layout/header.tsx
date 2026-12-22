@@ -89,6 +89,8 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
 
   const title = pathname.endsWith('/edit')
     ? 'Edit Order'
+    : pathname.endsWith('/spk')
+    ? 'Preview SPK'
     : pathname.startsWith('/orders/') && pathname !== '/orders/new'
     ? 'Detail Order'
     : pathname === '/admin' || pathname.startsWith('/admin/')
