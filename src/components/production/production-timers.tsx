@@ -98,25 +98,32 @@ export function OrderWorkTimes({id}:{id:string}) {
   const visits=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock):[],[id,orderEvents,runs,clock])
   const waiting=visits.reduce((sum,visit)=>sum+visit.waitingMilliseconds,0)
   const work=visits.reduce((sum,visit)=>sum+visit.workMilliseconds,0)
-  return <section className="rounded-xl border border-slate-200 bg-white p-5">
-    <h3 className="font-semibold text-slate-900">Waktu Tunggu dan Pengerjaan</h3>
-    <div className="mt-3 grid gap-4 sm:grid-cols-2 tabular-nums">
-      <div><p className="text-sm text-slate-500">Total waktu tunggu</p><p className="mt-1 text-lg font-bold text-brand-600">{visits.length?formatDuration(waiting):'Belum tercatat'}</p></div>
-      <div><p className="text-sm text-slate-500">Total waktu pengerjaan</p><p className="mt-1 text-lg font-bold text-brand-600">{visits.length?formatDuration(work):'Belum tercatat'}</p></div>
-    </div>
-    {state?.error&&<p className="mt-2 text-xs text-amber-700">{state.error}</p>}
-    <div className="mt-4 divide-y divide-slate-100">{WORK_STAGES.map(stage=>{
-      const rows=visits.filter(visit=>visit.stage===stage)
-      const running=rows.some(visit=>visit.exitedAt===null)
-      const notStarted=rows.length>0&&rows.every(visit=>visit.startedAt===null)
-      return <div key={stage} className="grid grid-cols-[1fr_auto_auto] gap-x-4 py-3 text-sm">
-        <span className="text-slate-600">{BOARD_STAGE_META[stage].name}{running?' (berjalan)':''}</span>
-        {rows.length?<>
-          <span className="text-right text-slate-900"><span className="block text-[11px] text-slate-400">Tunggu</span>{formatDuration(rows.reduce((sum,visit)=>sum+visit.waitingMilliseconds,0))}</span>
-          <span className="text-right font-medium text-slate-900"><span className="block text-[11px] font-normal text-slate-400">Pengerjaan</span>{notStarted?'Belum dimulai':formatDuration(rows.reduce((sum,visit)=>sum+visit.workMilliseconds,0))}</span>
-        </>:<span className="col-span-2 text-right text-slate-400">Tidak dilalui / belum tercatat</span>}
-      </div>
-    })}</div>
+  return <section aria-labelledby="order-times-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h3 id="order-times-title" className="text-sm font-semibold text-slate-900">Waktu Tunggu dan Pengerjaan</h3>
+    {state?.error&&<p className="mt-2 text-xs text-slate-500">{state.error}</p>}
+    <table className="mt-4 w-full text-sm tabular-nums">
+      <thead><tr className="text-xs text-slate-500">
+        <th scope="col" className="pb-2 text-left font-normal">Tahap</th>
+        <th scope="col" className="pb-2 pl-4 text-right font-normal">Tunggu</th>
+        <th scope="col" className="pb-2 pl-4 text-right font-normal">Pengerjaan</th>
+      </tr></thead>
+      <tbody>{WORK_STAGES.map(stage=>{
+        const rows=visits.filter(visit=>visit.stage===stage)
+        const running=rows.some(visit=>visit.exitedAt===null)
+        const notStarted=rows.length>0&&rows.every(visit=>visit.startedAt===null)
+        return <tr key={stage} className="border-t border-slate-100 align-top">
+          <th scope="row" className="py-3 text-left font-normal text-slate-700">{BOARD_STAGE_META[stage].name}{running&&<span className="text-slate-500"> (berjalan)</span>}</th>
+          {rows.length?<>
+            <td className="py-3 pl-4 text-right font-medium text-slate-900">{formatDuration(rows.reduce((sum,visit)=>sum+visit.waitingMilliseconds,0))}</td>
+            <td className={cn('py-3 pl-4 text-right',notStarted?'text-slate-400':'font-medium text-slate-900')}>{notStarted?'Belum dimulai':formatDuration(rows.reduce((sum,visit)=>sum+visit.workMilliseconds,0))}</td>
+          </>:<td colSpan={2} className="py-3 pl-4 text-right text-slate-400">Belum tercatat</td>}
+        </tr>
+      })}</tbody>
+      <tfoot><tr className="border-t border-slate-200 align-top font-semibold text-slate-900">
+        <th scope="row" className="pt-3 text-left">Total</th>
+        {visits.length?<><td className="pt-3 pl-4 text-right">{formatDuration(waiting)}</td><td className="pt-3 pl-4 text-right">{formatDuration(work)}</td></>:<td colSpan={2} className="pt-3 pl-4 text-right font-normal text-slate-400">Belum tercatat</td>}
+      </tr></tfoot>
+    </table>
   </section>
 }
 const emptyRuns:WorkRun[]=[]

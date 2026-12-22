@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { History } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { activityEntries, type ActivityEntry, type ActivityRow } from '@/lib/order-activity'
 
@@ -25,13 +24,13 @@ export default function OrderActivity({ orderId, version }: { orderId: string; v
   }, [orderId, version])
 
   return <section aria-labelledby="order-activity-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-    <h3 id="order-activity-title" className="flex items-center gap-2 text-sm font-semibold text-slate-900"><History aria-hidden="true" className="h-4 w-4 text-slate-400" />Riwayat aktivitas</h3>
+    <h3 id="order-activity-title" className="text-sm font-semibold text-slate-900">Riwayat Aktivitas</h3>
     {state.loading ? <p role="status" className="mt-3 text-sm text-slate-500">Memuat riwayat...</p>
       : state.error ? <p className="mt-3 text-sm text-slate-500">{state.error}</p>
       : state.entries.length === 0 ? <p className="mt-3 text-sm text-slate-500">Belum ada aktivitas tercatat. Perubahan baru akan muncul di sini.</p>
       : <ol className="mt-4 space-y-4 border-l border-slate-200 pl-4">
         {state.entries.map((entry, index) => <li key={`${entry.occurredAt}-${index}`} className="relative">
-          <span aria-hidden="true" className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-500" />
+          <span aria-hidden="true" className={`absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white ${index === 0 ? 'bg-brand-600' : 'bg-slate-300'}`} />
           <p className="text-sm font-medium text-slate-900">{entry.title}</p>
           <p className="text-xs text-slate-500">{entry.actor} · {time(entry.occurredAt)}</p>
           {entry.details.length > 0 && <ul className="mt-1 space-y-0.5 text-xs text-slate-600">{entry.details.map(detail => <li key={detail} className="break-words">{detail}</li>)}</ul>}

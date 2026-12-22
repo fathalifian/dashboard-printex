@@ -78,7 +78,7 @@ export default function OrderPhoto({ orderId, spkCode, path, editable, card = fa
   const loadError = photo.path === path ? photo.error : ''
 
   if (!path && !editable) return null
-  return <div ref={container} className={card ? 'flex h-64 flex-col justify-center' : `mt-3 border-t border-slate-100 pt-3 ${editable ? 'rounded-xl border-2 border-dashed p-4' : ''} ${dragging ? 'border-brand-500 bg-brand-50' : ''}`} draggable={card ? undefined : false} onDragStart={card ? undefined : event => { event.preventDefault(); event.stopPropagation() }} onPointerDown={card ? undefined : event => event.stopPropagation()}
+  return <div ref={container} className={card ? 'flex h-64 flex-col justify-center' : `${editable ? 'mt-3 rounded-xl border-2 border-dashed border-slate-100 p-4' : 'mt-4'} ${dragging ? 'border-brand-500 bg-brand-50' : ''}`} draggable={card ? undefined : false} onDragStart={card ? undefined : event => { event.preventDefault(); event.stopPropagation() }} onPointerDown={card ? undefined : event => event.stopPropagation()}
     onDragOver={event => {
       if (!editable || !Array.from(event.dataTransfer.types).includes('Files')) return
       event.preventDefault(); event.stopPropagation()

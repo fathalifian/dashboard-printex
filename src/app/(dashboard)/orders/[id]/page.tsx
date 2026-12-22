@@ -5,16 +5,15 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { OrderWorkTimes } from '@/components/production/production-timers'
 import OrderPhoto from '@/components/orders/order-photo'
-import CopyTrackingLink from '@/components/orders/copy-tracking-link'
+import CopyTrackingLink, { ACTION } from '@/components/orders/copy-tracking-link'
 import OrderActivity from '@/components/orders/order-activity'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
-import { AlertTriangle, FileText, Pencil, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react'
 import { canManageOrders, homePath } from '@/lib/access-control'
 import { deleteOrder, errorMessage, useAllOrders, useOnlineConnection } from '@/lib/production-board'
-import { StatusBadge, CustomerTypeBadge } from '@/components/ui/badges'
-import { formatDate, formatDueDate, isOverdue } from '@/lib/utils'
-import { cn } from '@/lib/utils'
+import { cn, formatDate, formatDueDate, isOverdue } from '@/lib/utils'
 
+const BADGE = 'inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700'
 
 export default function OrderDetailPage() {
   return <Suspense fallback={<p className="text-sm text-slate-500">Memuat detail order...</p>}><OrderDetail /></Suspense>
@@ -55,91 +54,76 @@ function OrderDetail() {
     finally { deletePending.current = false; setDeleting(false) }
   }
 
+  const facts: Array<[label: string, value: string | null | undefined, late?: boolean]> = [
+    ['Jenis Produksi', order.production_type],
+    ['Jumlah Meter', `${order.meter} m`],
+    ['Jenis Kain', order.fabric_type],
+    ['Lebar Kertas', order.production_type === 'DTF' ? 'Kertas DTF 0,6 m' : order.paper_width && order.paper_width.replace('.', ',') + ' m'],
+    ['Customer', order.customer.name],
+    ['Kode SPK', order.spk_code],
+    ['Tanggal Order', formatDate(order.order_date)],
+    ['Tenggat', formatDueDate(order.due_at, order.order_state), overdue],
+  ]
+
+  // One red button for the main action; red text only for what needs attention. Everything else stays neutral.
   return (
     <div className="flex flex-1 flex-col gap-5">
-      {/* Back + Header */}
-      <div className="flex items-center gap-3">
-        <Link href={backHref} className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 transition-colors">
-          Kembali
-        </Link>
-        <span className="text-slate-300">/</span>
-        <code className="font-mono text-sm font-semibold text-slate-700">{order.spk_code}</code>
-      </div>
+      <Link href={backHref} className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-slate-500 transition-colors hover:text-slate-700">
+        <ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali
+      </Link>
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <h2 className="page-title break-words">{order.customer.name}</h2>
-          <CustomerTypeBadge customerType={order.customer_type} />
-          {overdue && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
-              <AlertTriangle className="h-3.5 w-3.5" /> Terlambat
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/orders/${order.id}/spk?from=${backHref.slice(1)}`} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700"><FileText aria-hidden="true" className="h-3.5 w-3.5" /> Lihat SPK</Link>
-          {manageOrders && <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />}
-          {manageOrders && order.board_stage !== 'archive' && <><Link href={`/orders/${order.id}/edit`} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"><Pencil className="h-3.5 w-3.5" /> Edit Order</Link>
-          <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5" /> Hapus Order</button></>}
-          <StatusBadge stepName={order.current_step.name} />
-        </div>
-      </div>
-
-      <div className="grid flex-1 items-stretch gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {/* Left: order information */}
-        <div className="min-w-0 space-y-5">
-          {/* Info Cards */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-sm font-semibold text-slate-900 mb-4">Informasi Order</h3>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 2xl:grid-cols-4">
-              <div>
-                <p className="text-xs text-slate-400">Kode SPK</p>
-                <code className="font-mono text-sm font-bold text-slate-900">{order.spk_code}</code>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400">Jenis Produksi</p>
-                <p className="text-sm font-medium text-slate-900">{order.production_type}</p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400">Jenis Kain</p>
-                <p className="text-sm font-medium text-slate-900">{order.fabric_type || 'Belum diisi'}</p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400">Jumlah Meter</p>
-                <p className="text-sm font-medium text-slate-900">{order.meter} m</p>
-              </div>
-              {<div><p className="text-xs text-slate-400">Lebar Kertas</p><p className="text-sm font-medium text-slate-900">{order.production_type === 'DTF' ? 'Kertas DTF 0,6 m' : order.paper_width ? order.paper_width.replace('.', ',') + ' m' : 'Belum diisi'}</p></div>}
-              <div>
-                <p className="text-xs text-slate-400">Tanggal Order</p>
-                <p className="text-sm font-medium text-slate-900">{formatDate(order.order_date)}</p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-400">Tenggat</p>
-                <p className={cn('text-sm font-medium', overdue ? 'text-red-600' : 'text-slate-900')}>
-                  {formatDueDate(order.due_at, order.order_state)}
-                </p>
-              </div>
-              <div className="col-span-full">
-                <p className="text-xs text-slate-400">Judul File</p>
-                <p className="break-words text-sm font-medium text-slate-900">{order.file_title || 'Belum diisi'}</p>
-              </div>
-              {order.notes && (
-                <div className="col-span-full">
-                  <p className="text-xs text-slate-400">Catatan</p>
-                  <p className="text-sm text-slate-700">{order.notes}</p>
-                </div>
-              )}
-            </div>
+      <header className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div className="min-w-0">
+          {/* Like the board cards: the file title leads, an order without one shows its customer. */}
+          <h2 className="break-words text-2xl font-bold text-slate-900">{order.file_title || order.customer.name}</h2>
+          <p className="mt-1 break-words text-sm text-slate-500">{order.file_title && <>{order.customer.name} · </>}{order.spk_code}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className={BADGE}>{order.current_step.name}</span>
+            <span className={BADGE}>{order.customer_type === 'priority' ? 'Customer Prioritas' : 'Customer Biasa'}</span>
+            {overdue && <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />Terlambat</span>}
           </div>
+        </div>
+        <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+          {manageOrders && <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />}
+          {manageOrders && order.board_stage !== 'archive' && <>
+            <Link href={`/orders/${order.id}/edit`} className={ACTION}><Pencil aria-hidden="true" className="h-3.5 w-3.5 text-slate-500" />Edit</Link>
+            <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className={ACTION}><Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-slate-500" />Hapus</button>
+          </>}
+          <Link href={`/orders/${order.id}/spk?from=${backHref.slice(1)}`} className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-600 bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700"><FileText aria-hidden="true" className="h-3.5 w-3.5" />Lihat SPK</Link>
+        </div>
+      </header>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="min-w-0 space-y-5">
+          <section aria-labelledby="order-info-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 id="order-info-title" className="text-sm font-semibold text-slate-900">Informasi Order</h3>
+            <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-5 xl:grid-cols-4">
+              {facts.map(([label, value, late]) => <div key={label} className="min-w-0">
+                <dt className="text-xs text-slate-500">{label}</dt>
+                <dd className={cn('mt-0.5 break-words text-sm', late ? 'font-medium text-red-600' : value ? 'font-medium text-slate-900' : 'text-slate-400')}>{value || 'Belum diisi'}</dd>
+              </div>)}
+            </dl>
+            <dl className="mt-5 space-y-5 border-t border-slate-100 pt-5">
+              <div>
+                <dt className="text-xs text-slate-500">Judul File</dt>
+                <dd className={cn('mt-0.5 break-words text-sm', order.file_title ? 'font-medium text-slate-900' : 'text-slate-400')}>{order.file_title || 'Belum diisi'}</dd>
+              </div>
+              {order.notes && <div>
+                <dt className="text-xs text-slate-500">Catatan</dt>
+                <dd className="mt-0.5 whitespace-pre-line break-words text-sm font-medium text-slate-900">{order.notes}</dd>
+              </div>}
+            </dl>
+          </section>
           <OrderWorkTimes id={order.id} />
+        </div>
+        <div className="min-w-0 space-y-5">
+          <section aria-labelledby="order-photo-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 id="order-photo-title" className="text-sm font-semibold text-slate-900">Foto Order</h3>
+            {order.photo_path ? <OrderPhoto orderId={order.id} spkCode={order.spk_code} path={order.photo_path} editable={false} />
+              : <p className="mt-4 flex h-48 items-center justify-center rounded-lg border border-dashed border-slate-200 p-5 text-sm text-slate-400">Belum ada foto order</p>}
+          </section>
           {manageOrders && <OrderActivity orderId={order.id} version={order.version} />}
         </div>
-        {/* The photo column stretches to the height of the information column. */}
-        <section className="flex min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm" aria-label="Foto order">
-          <h3 className="text-sm font-semibold text-slate-900">Foto Order</h3>
-          {order.photo_path ? <OrderPhoto orderId={order.id} spkCode={order.spk_code} path={order.photo_path} editable={false} />
-            : <p className="mt-4 flex flex-1 items-center justify-center rounded-xl border border-dashed border-slate-200 p-8 text-sm text-slate-500">Belum ada foto order.</p>}
-        </section>
       </div>
       {confirmDelete && <DeleteConfirmation title="Hapus order?" message={`Order ${order.spk_code} akan dihapus dari seluruh halaman. Tindakan ini tidak dapat dibatalkan.`} busy={deleting} error={deleteError} onCancel={() => setConfirmDelete(false)} onConfirm={() => void handleDelete()} />}
     </div>
