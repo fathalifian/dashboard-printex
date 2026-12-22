@@ -15,6 +15,16 @@ export function printMachinesFor(machines: readonly Machine[], productionType: s
   return machines.filter(machine => machine.kind === kind)
 }
 
+/** Print machines keep a list of their own on the board; orders do not record a press machine. */
+export const printMachines = (machines: readonly Machine[]) => machines.filter(machine => machine.kind !== 'press')
+
+const BEFORE_MACHINE: readonly string[] = ['incoming', 'design', 'design_done', 'printing']
+/** A machine's list: its own orders, plus orders still waiting for a machine that it can print. */
+export function inMachineList(machine: Machine, order: { printMachineId?: string | null; productionType: string; stage: string }) {
+  if (order.printMachineId) return order.printMachineId === machine.id
+  return BEFORE_MACHINE.includes(order.stage) && printMachineKind(order.productionType) === machine.kind
+}
+
 export function validateMachineName(name: unknown, existing: readonly Machine[] = [], ignoreId?: string) {
   if (typeof name !== 'string') throw new Error('Nama mesin wajib diisi.')
   const value = name.trim().replace(/\s+/g, ' ')

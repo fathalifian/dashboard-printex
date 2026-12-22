@@ -9,8 +9,8 @@ import { formatDueDate, isOverdue, cn } from '@/lib/utils'
 import { canDragStage, canManageOrders, canMoveBetweenStages, showsLocks } from '@/lib/access-control'
 import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
-import { useMachines } from '@/lib/machines-store'
-import { MACHINE_KIND_LABEL, isDtf, printMachineKind, printMachinesFor } from '@/lib/production-machines'
+import { useBoardMachine, useMachines } from '@/lib/machines-store'
+import { MACHINE_KIND_LABEL, inMachineList, isDtf, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
 import { useRecentRuns } from '@/lib/production-records'
 
 type StageId = BoardStageId
@@ -45,6 +45,10 @@ function ProductionBoard() {
   const { profile, busy, state: connectionState } = useOnlineConnection()
   const machineState = useMachines()
   const machineNames = new Map(machineState.machines.map(machine => [machine.id, machine.name]))
+  const machineOptions = useMemo(() => printMachines(machineState.machines), [machineState.machines])
+  const [boardMachineId, setBoardMachine] = useBoardMachine()
+  // A removed machine falls back to every order.
+  const boardMachine = useMemo(() => machineOptions.find(machine => machine.id === boardMachineId), [machineOptions, boardMachineId])
   // Mulai records when work starts in Desain, Sublim and Press; it ends when the card moves on.
   const recentRuns = useRecentRuns(true)
   const role = profile?.role
@@ -94,7 +98,8 @@ function ProductionBoard() {
   // Search narrows every column to the matching SPK or customer; drag and drop keep working on the results.
   const [search, setSearch] = useState('')
   const query = search.trim().toLowerCase()
-  const matches = useMemo(() => query ? orders.filter(order => order.spkCode.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query) || order.fileTitle.toLowerCase().includes(query)) : orders, [orders, query])
+  const listed = useMemo(() => boardMachine ? orders.filter(order => inMachineList(boardMachine, order)) : orders, [orders, boardMachine])
+  const matches = useMemo(() => query ? listed.filter(order => order.spkCode.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query) || order.fileTitle.toLowerCase().includes(query)) : listed, [listed, query])
   const ordersByStage = useMemo(() => Object.fromEntries(STAGES.map((stage) => [stage.id, matches.filter((order) => order.stage === stage.id)])) as Record<StageId, BoardOrder[]>, [matches])
   useEffect(() => {
     if (!query) return
@@ -126,7 +131,7 @@ function ProductionBoard() {
     // A single eligible machine (e.g. one DTF) needs no choice.
     if (move && candidates.length === 1) { await assignPrintMachine(order, candidates[0].id, true); return }
     setPrintError('')
-    setPendingPrint({ order, move, machineId: candidates.find(machine => machine.id === order.printMachineId)?.id ?? candidates[0].id })
+    setPendingPrint({ order, move, machineId: (candidates.find(machine => machine.id === order.printMachineId) ?? candidates.find(machine => machine.id === boardMachine?.id) ?? candidates[0]).id })
   }
 
   async function assignPrintMachine(order: BoardOrder, machineId: string, move: boolean) {
@@ -183,8 +188,8 @@ function ProductionBoard() {
     <div className="flex flex-1 flex-col gap-4"
       onDragOver={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); event.dataTransfer.dropEffect = 'none' } }}
       onDrop={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); setPhotoDropTarget(null); setNotice('Letakkan foto tepat pada kartu order yang dituju.') } }}>
-      <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
-        <div role="search" className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="search" className="flex min-w-0 flex-1 md:min-w-72 items-center gap-2">
           <div className="relative min-w-0 flex-1 max-w-sm">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input suppressHydrationWarning type="search" value={search} onChange={event => changeSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') changeSearch('') }}
@@ -193,14 +198,20 @@ function ProductionBoard() {
           </div>
           {query && <span role="status" className={cn('whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold', matches.length ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600')}>{matches.length ? `${matches.length} ditemukan` : 'Tidak ada'}</span>}
         </div>
+        {machineOptions.length > 0 && <label className="relative shrink-0">
+          <span className="sr-only">Tampilkan order per mesin</span>
+          <Printer aria-hidden="true" className={cn('pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2', boardMachine ? 'text-brand-700' : 'text-slate-400')} />
+          <select value={boardMachine?.id ?? ''} onChange={event => { setBoardMachine(event.target.value); setStagePages({}) }} className={cn('rounded-xl border py-2.5 pl-9 pr-3 text-sm font-semibold focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500', boardMachine ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700')}>
+            <option value="">Semua mesin</option>
+            {machineOptions.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
+          </select>
+        </label>}
         <StockShortcuts />
         {manageOrders && <div className="ml-auto flex shrink-0 flex-nowrap items-stretch gap-2 whitespace-nowrap">
           <Link href="/archives" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"><Archive className="h-4 w-4" /> Laporan Arsip</Link>
           <Link href="/orders/new" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"><PlusCircle className="h-4 w-4" /> Tambah Order</Link>
         </div>}
-        {locks && <button type="button" disabled title="Tambah Order terkunci untuk role Anda" className="ml-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-500"><Lock aria-hidden="true" className="h-4 w-4" /> Tambah Order</button>}
       </div>
-      {locks && <p role="note" className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><Lock aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>Bagian dengan ikon kunci tidak dapat dioperasikan oleh Operator: kolom Order Masuk dan Proses Desain, serta detail, tambah, edit, hapus, dan arsip order.</span></p>}
       {notice && <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">{notice}</p>}
       <div ref={boardViewport} data-board-viewport tabIndex={0} aria-label="Board produksi, geser untuk melihat seluruh tahap" className="min-w-0 overflow-x-auto pb-3">
         <div data-board-canvas className="grid grid-cols-6 gap-2.5" style={{ zoom, width: Math.max(1380, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>

@@ -81,9 +81,6 @@ button:disabled { cursor: not-allowed; }
 .workspace-nav-link { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 6px; padding: 9px 12px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color 150ms ease, color 150ms ease; }
 .workspace-nav-link:hover { background: var(--panel-soft); color: var(--foreground); }
 .workspace-nav-link[aria-current="page"] { background: #bb2026; color: white; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); font-weight: 600; }
-.workspace-nav-locked, .workspace-nav-locked:hover { position: relative; background: transparent; color: var(--muted); cursor: not-allowed; }
-.workspace-nav-locked :is(.workspace-nav-icon, .workspace-nav-label) { opacity: .6; }
-.workspace-nav-lock { width: 13px; height: 13px; flex-shrink: 0; margin-left: auto; }
 .workspace-support { padding: 12px; border-top: 1px solid var(--line); }
 .customer-service-link { display: flex; align-items: center; gap: 10px; min-height: 44px; border-radius: 8px; padding: 10px 8px; color: var(--foreground); }
 a.customer-service-link:hover { background: var(--panel-soft); }
@@ -106,7 +103,6 @@ a.customer-service-link:hover { background: var(--panel-soft); }
   .workspace-sidebar[data-collapsed="true"] .workspace-brand-copy { display: none; }
   .workspace-sidebar[data-collapsed="true"] .workspace-nav-icon { display: block; }
   .workspace-sidebar[data-collapsed="true"] .workspace-nav-link { justify-content: center; }
-  .workspace-sidebar[data-collapsed="true"] .workspace-nav-lock { position: absolute; top: 5px; right: 7px; width: 11px; height: 11px; }
   .workspace-sidebar[data-collapsed="true"] .workspace-nav-group { visibility: hidden; height: 0; margin: 8px 0; }
   .workspace-sidebar[data-collapsed="true"] :is(.workspace-nav-label, .customer-service-link span) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .workspace-sidebar[data-collapsed="true"] .customer-service-link { justify-content: center; }
@@ -261,7 +257,6 @@ a.customer-service-link:hover { background: var(--panel-soft); }
   .workspace-sidebar nav { display: grid; flex: 1; min-width: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; overflow: visible; padding: 6px 8px 6px 4px; }
   .workspace-nav-link { flex-direction: column; justify-content: center; gap: 3px; margin: 0; min-height: 50px; padding: 6px 2px; font-size: 11px; line-height: 1.1; }
   .workspace-nav-label { overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
-  .workspace-sidebar:not(.workspace-sidebar-compact) .workspace-nav-lock { position: absolute; top: 5px; right: 8px; width: 11px; height: 11px; }
   /* Pusat Admin has more menus: they scroll sideways as one row without group headings. */
   .workspace-sidebar-compact nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   .workspace-sidebar-compact nav > div { display: contents; }

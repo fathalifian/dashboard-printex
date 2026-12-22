@@ -20,6 +20,24 @@ async function load() {
   return request
 }
 
+const BOARD_MACHINE_KEY = 'printex-board-machine'
+let boardMachine: string | null = null
+const boardListeners = new Set<() => void>()
+function readBoardMachine() {
+  try { boardMachine ??= localStorage.getItem(BOARD_MACHINE_KEY) } catch { /* The choice still works when storage is unavailable. */ }
+  return boardMachine ?? ''
+}
+function chooseBoardMachine(id: string) {
+  boardMachine = id
+  try { localStorage.setItem(BOARD_MACHINE_KEY, id) } catch { /* As above. */ }
+  boardListeners.forEach(listener => listener())
+}
+/** The machine whose orders the board shows ('' for all), remembered on this device. */
+export function useBoardMachine() {
+  const id = useSyncExternalStore(listener => { boardListeners.add(listener); return () => { boardListeners.delete(listener) } }, readBoardMachine, () => '')
+  return [id, chooseBoardMachine] as const
+}
+
 /** Reloads the machine list, e.g. after a machine is added, renamed or removed. */
 export async function reloadMachines() { await load() }
 

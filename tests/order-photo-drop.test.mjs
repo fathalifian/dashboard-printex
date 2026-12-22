@@ -16,7 +16,7 @@ const machineLib = compile('src/lib/production-machines.ts')
 const image = { type: 'image/jpeg', size: 1024, name: 'photo.jpg' }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF' } = {}) {
+function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF', boardMachine = '', orders = null } = {}) {
   const state = [], uploads = [], moves = [], assignments = []
   let cursor = 0
   const jsx = (type, props) => ({ type, props })
@@ -32,10 +32,10 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
     // Print runs (migration 0014) are not part of these drop and machine tests.
     '@/lib/production-records': { useRecentRuns: () => ({ loaded: true, runs: [], available: false }) },
     '@/lib/order-photo-drop': drop, '@/lib/access-control': access, '@/lib/production-machines': machineLib,
-    '@/lib/machines-store': { useMachines: () => machines ? { machines, loaded: true, available: true } : { machines: [], loaded: true, available: false } },
+    '@/lib/machines-store': { useBoardMachine: () => [boardMachine, id => { boardMachine = id }], useMachines: () => machines ? { machines, loaded: true, available: true } : { machines: [], loaded: true, available: false } },
     '@/lib/utils': { formatDueDate: () => 'Hari ini', isOverdue: () => false, cn: (...values) => values.filter(Boolean).join(' ') },
     '@/lib/production-board': {
-      useProductionOrders: () => [{ id: 'order1', spk_code: 'SPK-1', customer: { name: 'Customer' }, production_type: productionType, meter: 3, customer_type: 'regular', board_stage: stage }],
+      useProductionOrders: () => orders ?? [{ id: 'order1', spk_code: 'SPK-1', customer: { name: 'Customer' }, production_type: productionType, meter: 3, customer_type: 'regular', board_stage: stage }],
       useOnlineConnection: () => ({ profile: { role }, state: 'ready', busy }),
       setPrintMachine: async (id, machineId, move) => { assignments.push({ id, machineId, move }); return true },
       saveOrderPhoto: async (id, file) => { uploads.push({ id, file }); if (fail) throw new Error('Gagal menyimpan foto') },
@@ -155,15 +155,33 @@ test('without an eligible machine the board explains how to add one', async () =
   assert.match(board.notice(), /Belum ada mesin DTF/)
 })
 
-test('the board shows Operator which stages and actions are locked', () => {
+test('the board locks stages for Operator and hides Tambah Order', () => {
   const locked = (role, stage) => {
     const board = harness({ role, stage }), tree = board.render()
     return { card: board.card().props.draggable, column: !!board.find(tree, node => /terkunci untuk role Anda/.test(node.props?.title ?? '') && node.type === 'span'),
-      add: !!board.find(tree, node => node.type === 'button' && node.props.disabled && /Tambah Order terkunci/.test(node.props.title ?? '')), note: !!board.find(tree, node => node.props?.role === 'note') }
+      add: !!board.find(tree, node => node.props?.href === '/orders/new') }
   }
-  assert.deepEqual(locked('operator', 'incoming'), { card: false, column: true, add: true, note: true })
+  assert.deepEqual(locked('operator', 'incoming'), { card: false, column: true, add: false })
   assert.equal(locked('operator', 'printing').card, true)
-  for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: false, note: false })
+  for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: true })
+})
+
+test('the machine dropdown lists one machine for every role: its orders and the ones still waiting for a machine', () => {
+  const row = (id, board_stage, production_type, print_machine_id = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, customer_type: 'regular', board_stage, print_machine_id })
+  const orders = [row('own', 'press', 'Sublim', 'f2'), row('other', 'printing', 'Sublim', 'f1'), row('waiting', 'design_done', 'Jersey'), row('waiting-dtf', 'design_done', 'DTF'), row('unknown', 'done', 'Sublim'), row('unassigned', 'printing', 'Jersey')]
+  for (const role of ['operator', 'manager', 'customer_service', 'designer']) {
+    const board = harness({ role, orders, machines: productionMachines })
+    const shown = () => { const ids = []; board.find(board.render(), node => { if (node.type === 'article') ids.push(node.key ?? board.find(node, child => /board-spk/.test(child.props?.className ?? '')).props.children); return false }); return ids.sort() }
+    const select = () => board.find(board.render(), node => node.type === 'select' && board.find(node, child => child.type === 'option' && child.props.children === 'Semua mesin'))
+    assert.equal(shown().length, 6)
+    assert.deepEqual(select().props.children.flat().map(option => option.props.children), ['Semua mesin', 'Fedar 1', 'Fedar 2', 'DTF 1'])
+    select().props.onChange({ target: { value: 'f2' } })
+    assert.deepEqual(shown(), ['own', 'unassigned', 'waiting'])
+    select().props.onChange({ target: { value: 'removed' } })
+    assert.equal(shown().length, 6, 'A removed machine shows every order')
+  }
+  const none = harness({ orders })
+  assert.equal(none.find(none.render(), node => node.type === 'option' && node.props.children === 'Semua mesin'), null)
 })
 
 test('board times keep the two largest units on one line', () => {
