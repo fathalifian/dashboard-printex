@@ -27,8 +27,9 @@ const listeners = new Set<() => void>()
 let request: Promise<void> | null = null
 async function loadRecentRuns() {
   const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString()
-  const { data, error } = await createClient().from('print_runs').select('order_id,stage,started_at,ended_at').or(`ended_at.is.null,started_at.gte.${since}`).order('started_at')
-  recentRuns = { loaded: true, available: !error, runs: (data ?? []).map(toRun) }
+  const { data, error } = await createClient().from('print_runs').select('order_id,stage,started_at,ended_at').or(`ended_at.is.null,started_at.gte.${since}`).order('started_at', { ascending: false }) // Newest first: the server caps the number of rows.
+  // A failed refresh keeps the last known runs, so started orders do not look unstarted.
+  if (!error || !recentRuns.available) recentRuns = { loaded: true, available: !error, runs: (data ?? []).map(toRun) }
   listeners.forEach(listener => listener())
 }
 export async function reloadRecentRuns() {

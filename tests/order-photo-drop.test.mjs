@@ -13,11 +13,12 @@ const photo = compile('src/lib/order-photo.ts')
 const drop = compile('src/lib/order-photo-drop.ts', { './order-photo': photo })
 const access = compile('src/lib/access-control.ts')
 const machineLib = compile('src/lib/production-machines.ts')
+const timing = compile('src/lib/process-timing.ts')
 const image = { type: 'image/jpeg', size: 1024, name: 'photo.jpg' }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF', boardMachine = '', orders = null, designBoard = false } = {}) {
-  const state = [], uploads = [], moves = [], assignments = []
+function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF', boardMachine = '', orders = null, designBoard = false, runs = null, history = [] } = {}) {
+  const state = [], uploads = [], moves = [], starts = [], assignments = []
   let cursor = 0
   const jsx = (type, props) => ({ type, props })
   const react = {
@@ -31,12 +32,14 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
     '@/components/orders/order-photo': { default: 'OrderPhoto' },
     '@/components/production/stock-shortcuts': { default: 'StockShortcuts' },
     // Print runs (migration 0014) are not part of these drop and machine tests.
-    '@/lib/production-records': { useRecentRuns: () => ({ loaded: true, runs: [], available: false }) },
+    '@/lib/production-records': { useRecentRuns: () => ({ loaded: true, runs: runs ?? [], available: !!runs }), startRun: async id => { starts.push(id) } },
+    '@/lib/process-timing': timing,
     '@/lib/order-photo-drop': drop, '@/lib/access-control': access, '@/lib/production-machines': machineLib,
     '@/lib/machines-store': { useBoardMachine: () => [boardMachine, id => { boardMachine = id }], useMachines: () => machines ? { machines, loaded: true, available: true } : { machines: [], loaded: true, available: false } },
     '@/lib/utils': { formatDueDate: () => 'Hari ini', isOverdue: () => false, cn: (...values) => values.filter(Boolean).join(' ') },
     '@/lib/production-board': {
       useProductionOrders: () => orders ?? [{ id: 'order1', spk_code: 'SPK-1', customer: { name: 'Customer' }, production_type: productionType, meter: 3, customer_type: 'regular', board_stage: stage }],
+      useProcessHistory: () => history,
       useOnlineConnection: () => ({ profile: { role }, state: 'ready', busy }),
       setPrintMachine: async (id, machineId, move) => { assignments.push({ id, machineId, move }); return true },
       saveOrderPhoto: async (id, file) => { uploads.push({ id, file }); if (fail) throw new Error('Gagal menyimpan foto') },
@@ -60,7 +63,7 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
   }
   const card = () => find(render(), node => node.type === 'article')
   const notice = () => find(render(), node => node.props?.role === 'status')?.props.children
-  return { render, find, card, notice, uploads, moves, assignments }
+  return { render, find, card, notice, uploads, moves, starts, assignments }
 }
 function event(files = [image], types = ['Files']) {
   return { dataTransfer: { files, types, getData: () => 'order1' }, prevented: false, stopped: false,
@@ -167,20 +170,36 @@ test('the board locks stages for Operator and hides Tambah Order', () => {
   for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: true })
 })
 
-test('the design board shows three design stages with photos; dropping on Selesai moves the order to Menunggu Pembayaran', async () => {
+test('the design board splits Proses Desain by Mulai; Selesai moves the order to Menunggu Pembayaran', async () => {
   const row = (id, board_stage, photo_path = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type: 'Jersey', meter: 1, customer_type: 'regular', board_stage, photo_path })
-  const orders = [row('order1', 'design', 'x/a.webp'), row('b', 'incoming'), row('c', 'design_done'), row('d', 'printing', 'x/d.webp'), row('e', 'done')]
-  const board = harness({ role: 'designer', designBoard: true, orders, machines: productionMachines, boardMachine: 'f2' })
+  const orders = [row('order1', 'design', 'x/a.webp'), row('b', 'incoming'), row('c', 'design_done'), row('d', 'printing', 'x/d.webp'), row('e', 'done'), row('f', 'design'), row('g', 'design')]
+  const at = minute => new Date(Date.UTC(2026, 0, 1, 8, minute)).toISOString()
+  const entered = (orderId, stage, minute) => ({ orderId, stage, kind: 'entered', occurredAt: at(minute) })
+  // g was started on an earlier visit, then sent back: it waits again.
+  const history = [entered('order1', 'design', 0), entered('f', 'design', 0), entered('g', 'design', 0), entered('g', 'design_done', 9), entered('g', 'design', 20)]
+  const run = (orderId, start, end = null) => ({ orderId, stage: 'design', startedAt: at(start), endedAt: end && at(end) })
+  const runs = [run('order1', 5), run('g', 5, 9)]
+  const board = harness({ role: 'designer', designBoard: true, runs, history, orders, machines: productionMachines, boardMachine: 'f2' })
   const all = predicate => { const found = []; board.find(board.render(), node => { if (predicate(node)) found.push(node); return false }); return found }
   const columns = all(node => node.props?.['data-board-stage'])
-  assert.deepEqual(columns.map(node => node.props['data-board-stage']), ['incoming', 'design', 'design_done'])
+  assert.deepEqual(columns.map(node => node.props['data-board-stage']), ['design_waiting', 'design', 'design_done'])
+  const cards = node => { const found = []; board.find(node, child => { if (child.type === 'article') found.push(child.props.children.flat().length && board.find(child, item => /board-spk/.test(item.props?.className ?? '')).props.children); return false }); return found }
+  assert.deepEqual(columns.map(cards), [['f', 'g'], ['order1'], ['c']], 'Order Masuk, Sublim and later are not on the design board')
   assert.deepEqual(columns.map(node => board.find(node, child => child.type === 'h3').props.children), ['Menunggu Desain', 'Proses Desain', 'Selesai'])
-  assert.equal(all(node => node.type === 'article').length, 3, 'Orders in Sublim and later leave the design board')
   assert.deepEqual(all(node => node.type === 'OrderPhoto').map(node => node.props.path), ['x/a.webp'])
   assert.equal(all(node => node.type === 'option' && node.props.children === 'Semua mesin').length, 0)
-  board.find(columns[2], node => node.type === 'div' && node.props?.onDrop).props.onDrop(event([], ['text/plain'])); await tick()
+  const dropOn = async (index, id) => { board.find(columns[index], node => node.type === 'div' && node.props?.onDrop).props.onDrop({ ...event([], ['text/plain']), dataTransfer: { types: ['text/plain'], files: [], getData: () => id } }); await tick() }
+  await dropOn(0, 'order1')
+  assert.match(board.notice(), /sudah dimulai/); assert.deepEqual([board.moves, board.starts], [[], []])
+  await dropOn(1, 'f')
+  assert.deepEqual([board.moves, board.starts], [[], ['f']], 'Dropping a waiting order on Proses Desain presses Mulai')
+  await dropOn(2, 'order1')
   assert.deepEqual(board.moves, [{ id: 'order1', stage: 'design_done' }])
-  assert.match(board.notice(), /Selesai \(Menunggu Pembayaran\)/)
+  assert.match(board.notice(), /Selesai \(Menunggu Pembayaran\)\. Waktu pengerjaan berhenti/)
+  await dropOn(0, 'c')
+  assert.deepEqual([board.moves.at(-1), board.starts.length], [{ id: 'c', stage: 'design' }, 1])
+  await dropOn(1, 'c')
+  assert.deepEqual([board.moves.at(-1), board.starts.at(-1)], [{ id: 'c', stage: 'design' }, 'c'])
   const links = (role, design) => { const main = harness({ role, orders, designBoard: design }), found = []; main.find(main.render(), node => { if (/^\/schedule/.test(node.props?.href ?? '')) found.push(node.props.href); return false }); return found }
   assert.deepEqual(links('designer', true), ['/schedule'])
   assert.deepEqual(links('designer', false), ['/schedule/desain'], 'The main board stays the first view, with a button to the design board')

@@ -70,6 +70,13 @@ export type WorkRun = { orderId: string; stage: string; startedAt: string; ended
 export type WorkVisit = { stage: WorkStage; enteredAt: number; exitedAt: number | null; startedAt: number | null; waitingMilliseconds: number; workMilliseconds: number }
 const isWorkStage = (stage: string): stage is WorkStage => WORK_STAGES.some(item => item === stage)
 
+/** True when Mulai was pressed during the order's current visit to this stage. */
+export function workStarted(orderId: string, stage: WorkStage, history: ProcessEvent[], runs: WorkRun[]) {
+  const visit = workVisits(orderId, history, runs, Infinity).filter(item => item.stage === stage && item.exitedAt === null).at(-1)
+  // Without a recorded entry, an open run is enough: the database closes it when the order leaves the stage.
+  return visit ? visit.startedAt !== null : runs.some(run => run.orderId === orderId && run.stage === stage && run.endedAt === null)
+}
+
 export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkRun[], now: number): WorkVisit[] {
   const events = history.filter(e => e.orderId === orderId && Number.isFinite(Date.parse(e.occurredAt)))
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || (a.kind === 'entered' ? 1 : 0) - (b.kind === 'entered' ? 1 : 0))
