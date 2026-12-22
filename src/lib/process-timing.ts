@@ -55,6 +55,12 @@ export function formatDuration(milliseconds:number|null) {
   const days=Math.floor(seconds/86400), hours=Math.floor(seconds%86400/3600), minutes=Math.floor(seconds%3600/60)
   return [days?`${days} hari`:'',hours?`${hours} jam`:'',minutes?`${minutes} mnt`:'',`${seconds%60} dtk`].filter(Boolean).join(' ')
 }
+/** Two largest units only, so a board card keeps its time on one line: "1 hari 4 jam", "3 jam 47 mnt", "2 mnt 33 dtk". */
+export function formatDurationShort(milliseconds:number) {
+  const [first='',second]=formatDuration(milliseconds).match(/\d+ \S+/g)??[]
+  // Seconds only belong next to minutes: '1 hari', not '1 hari 5 dtk'.
+  return second&&(!second.endsWith('dtk')||first.endsWith('mnt'))?first+' '+second:first
+}
 
 // Waktu tunggu dan waktu pengerjaan: only Design, Sublim and Press are timed.
 // Waiting runs from entering the stage until Mulai; work runs from Mulai until the order leaves the stage.

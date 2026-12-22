@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import Link from 'next/link'
 import { WorkTimer } from '@/components/production/production-timers'
-import { AlertTriangle, Archive, Eye, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Archive, CalendarClock, Eye, Lock, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
-import { canDragStage, canManageOrders, canMoveBetweenStages } from '@/lib/access-control'
+import { canDragStage, canManageOrders, canMoveBetweenStages, showsLocks } from '@/lib/access-control'
 import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useMachines } from '@/lib/machines-store'
@@ -49,6 +49,7 @@ function ProductionBoard() {
   const recentRuns = useRecentRuns(true)
   const role = profile?.role
   const manageOrders = canManageOrders(role)
+  const locks = showsLocks(role)
   const boardViewport = useRef<HTMLDivElement>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
   // The board always fits the screen width: no zoom controls and no sideways scrolling (phones keep 100%).
@@ -179,7 +180,7 @@ function ProductionBoard() {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-5"
+    <div className="flex flex-1 flex-col gap-4"
       onDragOver={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); event.dataTransfer.dropEffect = 'none' } }}
       onDrop={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); setPhotoDropTarget(null); setNotice('Letakkan foto tepat pada kartu order yang dituju.') } }}>
       <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
@@ -197,10 +198,12 @@ function ProductionBoard() {
           <Link href="/archives" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700"><Archive className="h-4 w-4" /> Laporan Arsip</Link>
           <Link href="/orders/new" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"><PlusCircle className="h-4 w-4" /> Tambah Order</Link>
         </div>}
+        {locks && <button type="button" disabled title="Tambah Order terkunci untuk role Anda" className="ml-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 text-sm font-semibold text-slate-500"><Lock aria-hidden="true" className="h-4 w-4" /> Tambah Order</button>}
       </div>
+      {locks && <p role="note" className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600"><Lock aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>Bagian dengan ikon kunci tidak dapat dioperasikan oleh Operator: kolom Order Masuk dan Proses Desain, serta detail, tambah, edit, hapus, dan arsip order.</span></p>}
       {notice && <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">{notice}</p>}
       <div ref={boardViewport} data-board-viewport tabIndex={0} aria-label="Board produksi, geser untuk melihat seluruh tahap" className="min-w-0 overflow-x-auto pb-3">
-        <div data-board-canvas className="grid grid-cols-6 gap-3" style={{ zoom, width: Math.max(1380, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>
+        <div data-board-canvas className="grid grid-cols-6 gap-2.5" style={{ zoom, width: Math.max(1380, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>
           {STAGES.map((stage) => {
             const stageOrders = ordersByStage[stage.id]
             const totalPages = Math.max(1, Math.ceil(stageOrders.length / pageSize))
@@ -208,11 +211,13 @@ function ProductionBoard() {
             const visibleOrders = stageOrders.slice((page - 1) * pageSize, page * pageSize)
             const isTarget = dragOverStage === stage.id
             const movable = canDragStage(role, stage.id)
+            const locked = locks && !movable
             return (
               <section key={stage.id} data-board-stage={stage.id} data-movable={movable} className={cn('board-column flex min-h-[560px] flex-col overflow-hidden rounded-2xl border shadow-sm transition-all',  isTarget && 'ring-2 ring-brand-400 ring-offset-2')}>
-                <header className="board-column-header flex h-12 items-center justify-between border-b px-3.5">
+                <header className="board-column-header flex h-10 items-center justify-between border-b px-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <h3 className="truncate text-xs font-bold text-slate-800">{stage.label}</h3>
+                    {locked && <span title={`${stage.label} terkunci untuk role Anda`} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"><Lock aria-hidden="true" className="h-3 w-3" />Terkunci</span>}
                   </div>
                   <span className="ml-2 flex h-6 min-w-6 items-center justify-center rounded-full border border-black/5 bg-white px-1.5 text-xs font-semibold text-slate-600 shadow-sm">{stageOrders.length}</span>
                 </header>
@@ -221,7 +226,7 @@ function ProductionBoard() {
                   onDragOver={(event) => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); event.dataTransfer.dropEffect = 'none'; return }; if (!allowedDrop(orders.find(order => order.id === draggedId), stage.id)) { event.dataTransfer.dropEffect = 'none'; return }; event.preventDefault(); event.dataTransfer.dropEffect = 'move'; setDragOverStage(stage.id) }}
                   onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragOverStage(null) }}
                   onDrop={(event) => handleDrop(event, stage.id)}
-                  className="flex flex-1 flex-col gap-3 p-3"
+                  className="flex flex-1 flex-col gap-2 p-2"
                 >
                   {visibleOrders.map((order, index) => {
                     const completed = stage.id === 'done' || stage.id === 'archive'
@@ -230,7 +235,7 @@ function ProductionBoard() {
                       <article
                         key={order.id}
                         data-search-hit={query && index === 0 ? true : undefined}
-                        title={manageOrders && stage.id !== 'archive' ? `Seret foto ke kartu ${order.spkCode} untuk menambah atau mengganti foto order` : undefined}
+                        title={locked ? `${stage.label} terkunci untuk role Anda` : manageOrders && stage.id !== 'archive' ? `Seret foto ke kartu ${order.spkCode} untuk menambah atau mengganti foto order` : undefined}
                         draggable={movable && !order.archived}
                         onDragOver={event => {
                           if (!isFileDrop(event.dataTransfer)) return
@@ -243,24 +248,26 @@ function ProductionBoard() {
                         onDrop={event => { void dropPhoto(event, order) }}
                         onDragStart={(event) => { if (!movable) { event.preventDefault(); return }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', order.id); setDraggedId(order.id) }}
                         onDragEnd={() => { setDraggedId(null); setDragOverStage(null) }}
-                        className={cn('group relative select-none rounded-2xl border p-3.5 shadow-sm transition-shadow hover:shadow-md', movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default', 'board-card', overdue && 'board-card-overdue', query && 'ring-2 ring-brand-400', draggedId === order.id && 'scale-95 ring-2 ring-brand-500', photoDropTarget === order.id && 'ring-2 ring-brand-500 ring-offset-2')}
+                        className={cn('group relative select-none rounded-2xl border p-2.5 shadow-sm transition-shadow hover:shadow-md', movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default', 'board-card', overdue && 'board-card-overdue', query && 'ring-2 ring-brand-400', draggedId === order.id && 'scale-95 ring-2 ring-brand-500', photoDropTarget === order.id && 'ring-2 ring-brand-500 ring-offset-2')}
                       >
                         {photoDropTarget === order.id && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/90 p-3 text-center text-xs font-semibold text-brand-700">Lepaskan untuk menyimpan foto</div>}
-                        <div className="flex items-start gap-3">
+                        <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
-                            <span data-priority={order.customerType === 'priority'} title={order.customerType === 'priority' ? `${order.spkCode} · Customer prioritas` : order.spkCode} className="board-spk block break-all font-mono text-xs font-bold">{order.spkCode}</span>
-                            <p title={order.customer} className="mt-2 break-words text-sm font-bold leading-5 text-slate-900">{order.customer}</p>
-                            <div className="mt-2 flex min-h-5 flex-wrap items-center gap-1.5 text-xs text-slate-400">
-                              <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-0.5 font-medium">{order.productionType}</span><span>{order.meter} m</span>
+                            <span data-priority={order.customerType === 'priority'} title={order.customerType === 'priority' ? `${order.spkCode} · Customer prioritas` : order.spkCode} className="board-spk block break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
+                            <p title={order.customer} className="mt-0.5 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.customer}</p>
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
+                              <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-medium">{order.productionType}</span><span>{order.meter} m</span>
                             </div>
-                            <p className={cn('mt-2 text-[11px] font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}>Tenggat: {formatDueDate(order.dueAt, completed ? 'completed' : 'active')}</p>
+                            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-4">
+                            <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{formatDueDate(order.dueAt, completed ? 'completed' : 'active')}</span>
                             {machineState.available && (stage.id === 'printing'
-                              ? <button type="button" draggable={false} disabled={busy || connectionState !== 'ready'} onPointerDown={event => event.stopPropagation()} onClick={() => void choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('mt-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200')}><Printer aria-hidden="true" className="h-3 w-3" />{order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : 'Pilih mesin'}</button>
-                              : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineNames.get(order.printMachineId) ?? 'Mesin dihapus'}</span>)}
+                              ? <button type="button" draggable={false} disabled={busy || connectionState !== 'ready'} onPointerDown={event => event.stopPropagation()} onClick={() => void choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-px font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200')}><Printer aria-hidden="true" className="h-3 w-3" />{order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : 'Pilih mesin'}</button>
+                              : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineNames.get(order.printMachineId) ?? 'Mesin dihapus'}</span>)}
+                            </div>
                             {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
                             {movable && !order.archived && <MoveSelect stages={STAGES.filter(item => item.id !== stage.id && allowedDrop(order, item.id))} disabled={busy || connectionState !== 'ready'} onMove={target => void moveOrder(order.id, target)} spkCode={order.spkCode} />}
                           </div>
-                          {manageOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1.5">
+                          {manageOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
                             <Link href={`/orders/${order.id}?from=schedule`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></Link>
                             {!order.archived && <Link href={`/orders/${order.id}/edit`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></Link>}
                             {!order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5 text-red-600" /></button>}
@@ -269,7 +276,7 @@ function ProductionBoard() {
 
                         </div>
                         {recentRuns.available && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id}
-                          runs={recentRuns.runs} disabled={busy || connectionState !== 'ready'} onError={setNotice}
+                          runs={recentRuns.runs} locked={locked} disabled={busy || connectionState !== 'ready'} onError={setNotice}
                           blockedReason={stage.id === 'printing' && machineState.available && !order.printMachineId ? 'Pilih mesin print dulu' : undefined} />}
                       </article>
                     )

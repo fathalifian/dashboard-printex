@@ -1,10 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { Play } from 'lucide-react'
+import { Lock, Play } from 'lucide-react'
 import { BOARD_STAGE_META, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
 import { jakartaDate, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
-import { formatDuration, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
+import { formatDuration, formatDurationShort, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
 import { loadOrderRuns, startRun } from '@/lib/production-records'
 import { cn } from '@/lib/utils'
 import StoredTimingReport from './stored-timing-report'
@@ -52,8 +52,8 @@ const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) =>
  * Waktu tunggu runs from entering the stage until Mulai; Waktu pengerjaan runs from Mulai
  * until the card is moved to another stage (there is no stop button).
  */
-export function WorkTimer({id,stage,runs,blockedReason,disabled,onError}:{
-  id:string;stage:WorkStage;runs:WorkRun[];blockedReason?:string;disabled:boolean;onError:(message:string)=>void
+export function WorkTimer({id,stage,runs,blockedReason,locked,disabled,onError}:{
+  id:string;stage:WorkStage;runs:WorkRun[];blockedReason?:string;locked?:boolean;disabled:boolean;onError:(message:string)=>void
 }) {
   const history=useProcessHistory()
   const orderEvents=historyIndex(history).get(id) ?? emptyEvents
@@ -66,17 +66,20 @@ export function WorkTimer({id,stage,runs,blockedReason,disabled,onError}:{
     try { await startRun(id) } catch(error) { onError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.') } finally { setBusy(false) }
   }
   if(!clock)return null
-  if(!current)return <p className="mt-3 text-xs text-slate-500">Waktu tahap ini belum tercatat</p>
+  if(!current)return <p className="mt-2 text-[11px] text-slate-500">Waktu tahap ini belum tercatat</p>
   const started=current.startedAt!==null
-  // Before Mulai: waiting time with the start button beside it. After Mulai: work time on a faint red background.
-  return <div className={cn('board-timer mt-3 flex items-center gap-2 rounded-xl border px-3 py-2.5 tabular-nums',started&&'board-timer-running')}>
-    <dl className="min-w-0 flex-1">
-      <dt className="board-timer-label text-[11px] font-medium">{started?'Waktu proses':'Waktu tunggu'}</dt>
-      <dd className="board-timer-value mt-0.5 text-xs font-bold leading-5">{formatDuration(started?current.workMilliseconds:current.waitingMilliseconds)}</dd>
+  const elapsed=started?current.workMilliseconds:current.waitingMilliseconds
+  const label=started?'Waktu proses':'Waktu tunggu'
+  // One line. Before Mulai: waiting time with the red start button. After Mulai: work time on a faint red background.
+  return <div title={`${label}: ${formatDuration(elapsed)}`} className={cn('board-timer mt-2 flex h-7 items-center gap-1.5 rounded-lg border pl-2 pr-0.5 tabular-nums',started&&'board-timer-running')}>
+    <dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
+      <dt className="board-timer-label font-medium"><span className="sr-only">Waktu </span>{started?'Proses':'Tunggu'}</dt>
+      <dd className="board-timer-value truncate font-bold">{formatDurationShort(elapsed)}</dd>
     </dl>
-    {!started&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
+    {!started&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="mr-1.5 h-3 w-3 shrink-0 text-slate-400" />}
+    {!started&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
       title={blockedReason ?? 'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
-      className="board-edit-button text-emerald-600 hover:text-emerald-700 disabled:opacity-40"><Play aria-hidden="true" className="h-3.5 w-3.5" /></button>}
+      className="board-start-button"><Play aria-hidden="true" fill="currentColor" className="h-3 w-3" /></button>}
   </div>
 }
 

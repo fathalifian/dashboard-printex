@@ -154,3 +154,20 @@ test('without an eligible machine the board explains how to add one', async () =
   assert.equal(board.assignments.length + board.moves.length, 0)
   assert.match(board.notice(), /Belum ada mesin DTF/)
 })
+
+test('the board shows Operator which stages and actions are locked', () => {
+  const locked = (role, stage) => {
+    const board = harness({ role, stage }), tree = board.render()
+    return { card: board.card().props.draggable, column: !!board.find(tree, node => /terkunci untuk role Anda/.test(node.props?.title ?? '') && node.type === 'span'),
+      add: !!board.find(tree, node => node.type === 'button' && node.props.disabled && /Tambah Order terkunci/.test(node.props.title ?? '')), note: !!board.find(tree, node => node.props?.role === 'note') }
+  }
+  assert.deepEqual(locked('operator', 'incoming'), { card: false, column: true, add: true, note: true })
+  assert.equal(locked('operator', 'printing').card, true)
+  for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: false, note: false })
+})
+
+test('board times keep the two largest units on one line', () => {
+  const { formatDurationShort } = compile('src/lib/process-timing.ts', { './process-metrics': {} })
+  const s = 1000, m = 60 * s, h = 60 * m
+  for (const [ms, text] of [[0, '0 dtk'], [4 * s, '4 dtk'], [2 * m + 33 * s, '2 mnt 33 dtk'], [3 * h + 47 * m + 55 * s, '3 jam 47 mnt'], [28 * h + 49 * m, '1 hari 4 jam'], [24 * h + 5 * s, '1 hari']]) assert.equal(formatDurationShort(ms), text)
+})

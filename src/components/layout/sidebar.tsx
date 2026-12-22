@@ -2,10 +2,10 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive } from 'lucide-react'
+import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive, Lock } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canAccessPage, homePath } from '@/lib/access-control'
+import { canAccessPage, homePath, showsLocks } from '@/lib/access-control'
 import CustomerServiceLink from './customer-service-link'
 
 const navigation = [
@@ -28,9 +28,10 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
         </span>
       </Link>
       <nav id="workspace-navigation" aria-label="Navigasi utama">
-        {navigation.filter(item => canAccessPage(profile?.role, item.href)).map(item => {
+        {navigation.filter(item => canAccessPage(profile?.role, item.href) || showsLocks(profile?.role)).map(item => {
           const active = pathname === item.href || pathname.startsWith(item.href + '/')
           const Icon = item.icon
+          if (!canAccessPage(profile?.role, item.href)) return <span key={item.href} role="link" aria-disabled="true" title={`${item.name} terkunci untuk role Anda`} aria-label={`${item.name}, terkunci`} className="workspace-nav-link workspace-nav-locked"><Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label"><span className="md:hidden">{item.short}</span><span className="hidden md:inline">{item.name}</span></span><Lock className="workspace-nav-lock" aria-hidden="true" /></span>
           return <Link key={item.href} href={item.href} title={item.name} aria-label={item.name} aria-current={active ? 'page' : undefined} className="workspace-nav-link"><Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label"><span className="md:hidden">{item.short}</span><span className="hidden md:inline">{item.name}</span></span></Link>
         })}
       </nav>

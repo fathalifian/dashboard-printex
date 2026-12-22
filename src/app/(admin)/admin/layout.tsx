@@ -4,20 +4,20 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Lock } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
 import Header from '@/components/layout/header'
 import OnlineStatus from '@/components/layout/online-status'
 import CustomerServiceProvider from '@/components/layout/customer-service-provider'
 import styles from '@/components/layout/workspace.module.css'
-import { homePath } from '@/lib/access-control'
+import { homePath, showsLocks } from '@/lib/access-control'
 import { ADMIN_SECTIONS, adminHomePath, canOpenSection } from '@/components/admin/admin-sections'
 
 // Mirrors the dashboard sidebar markup so both areas share one theme.
 function AdminSidebar({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname()
   const { profile } = useOnlineConnection()
-  const visible = ADMIN_SECTIONS.filter(section => canOpenSection(section, profile?.role))
+  const visible = ADMIN_SECTIONS.filter(section => canOpenSection(section, profile?.role) || showsLocks(profile?.role))
   const groups = [...new Set(visible.map(section => section.group))]
   const nav = useRef<HTMLElement>(null)
   // On phones the menu is one sideways row: keep the open page visible.
@@ -35,6 +35,7 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
         <p className="workspace-nav-group">{group}</p>
         {visible.filter(section => section.group === group).map(section => {
           const Icon = section.icon
+          if (!canOpenSection(section, profile?.role)) return <span key={section.id} role="link" aria-disabled="true" title={`${section.label} terkunci untuk role Anda`} aria-label={`${section.label}, terkunci`} className="workspace-nav-link workspace-nav-locked"><Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label">{section.label}</span><Lock className="workspace-nav-lock" aria-hidden="true" /></span>
           const active = pathname === section.href || pathname.startsWith(section.href + '/')
           return <Link key={section.id} href={section.href} title={section.label} aria-label={section.label} aria-current={active ? 'page' : undefined} className="workspace-nav-link">
             <Icon className="workspace-nav-icon" size={20} aria-hidden="true" /><span className="workspace-nav-label">{section.label}</span>

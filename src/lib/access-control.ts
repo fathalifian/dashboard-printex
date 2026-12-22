@@ -48,5 +48,7 @@ export function canAccessPage(role: unknown, pathname: string) {
   if (within(path, '/admin/mesin') || within(path, '/admin/waktu-kerja')) return canManageProduction(normalized)
   return true
 }
+/** Operator sees closed menus and stages with a lock icon instead of not seeing them at all. */
+export function showsLocks(role: unknown) { return normalizeRole(role) === 'operator' }
 /** The first page after login, and where a closed page sends the user back to. */
 export function homePath(role: unknown) { return normalizeRole(role) === 'operator' ? '/schedule' : '/dashboard' }

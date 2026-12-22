@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { Lock } from 'lucide-react'
 import { useCustomerService } from '@/components/layout/customer-service-provider'
 import { getCustomerContact, saveCustomerContact, saveCustomerService } from '@/app/(admin)/admin/_actions/customer-service'
 import { whatsappUrl } from '@/lib/customer-service'
@@ -10,7 +11,7 @@ import { canManageOrders } from '@/lib/access-control'
 export default function CustomerServiceSettings() {
   const canEdit = canManageOrders(useOnlineConnection().profile?.role)
   return <div className="space-y-5">
-    {!canEdit && <p className="text-sm text-slate-600">Role Anda hanya dapat melihat nomor ini.</p>}
+    {!canEdit && <p className="flex items-center gap-2 text-sm text-slate-600"><Lock aria-hidden="true" className="h-4 w-4 shrink-0" />Terkunci. Role Anda hanya dapat melihat nomor ini.</p>}
     <InternalHelpNumber canEdit={canEdit} /><CustomerTrackingNumber canEdit={canEdit} />
   </div>
 }
