@@ -28,6 +28,7 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
   const Page = compile('src/app/(dashboard)/schedule/page.tsx', {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, 'lucide-react': {},
     '@/components/production/production-timers': { WorkTimer: 'WorkTimer' },
+    '@/components/orders/order-photo': { default: 'OrderPhoto' },
     '@/components/production/stock-shortcuts': { default: 'StockShortcuts' },
     // Print runs (migration 0014) are not part of these drop and machine tests.
     '@/lib/production-records': { useRecentRuns: () => ({ loaded: true, runs: [], available: false }) },
@@ -166,6 +167,23 @@ test('the board locks stages for Operator and hides Tambah Order', () => {
   for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'incoming'), { card: true, column: false, add: true })
 })
 
+test('Designer sees three design stages with photos; dropping on Selesai moves the order to Menunggu Pembayaran', async () => {
+  const row = (id, board_stage, photo_path = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type: 'Jersey', meter: 1, customer_type: 'regular', board_stage, photo_path })
+  const orders = [row('order1', 'design', 'x/a.webp'), row('b', 'incoming'), row('c', 'design_done'), row('d', 'printing', 'x/d.webp'), row('e', 'done')]
+  const board = harness({ role: 'designer', orders, machines: productionMachines, boardMachine: 'f2' })
+  const all = predicate => { const found = []; board.find(board.render(), node => { if (predicate(node)) found.push(node); return false }); return found }
+  const columns = all(node => node.props?.['data-board-stage'])
+  assert.deepEqual(columns.map(node => node.props['data-board-stage']), ['incoming', 'design', 'design_done'])
+  assert.deepEqual(columns.map(node => board.find(node, child => child.type === 'h3').props.children), ['Menunggu Desain', 'Proses Desain', 'Selesai'])
+  assert.equal(all(node => node.type === 'article').length, 3, 'Orders in Sublim and later leave the design board')
+  assert.deepEqual(all(node => node.type === 'OrderPhoto').map(node => node.props.path), ['x/a.webp'])
+  assert.equal(all(node => node.type === 'option' && node.props.children === 'Semua mesin').length, 0)
+  board.find(columns[2], node => node.type === 'div' && node.props?.onDrop).props.onDrop(event([], ['text/plain'])); await tick()
+  assert.deepEqual(board.moves, [{ id: 'order1', stage: 'design_done' }])
+  assert.match(board.notice(), /Selesai \(Menunggu Pembayaran\)/)
+  assert.equal(harness({ role: 'manager', orders }).find(harness({ role: 'manager', orders }).render(), node => node.type === 'OrderPhoto'), null)
+})
+
 test('Operator opens an order from its card but gets no edit, delete or archive action', () => {
   const actions = role => {
     const board = harness({ role, stage: 'done' }), labels = []
@@ -173,13 +191,13 @@ test('Operator opens an order from its card but gets no edit, delete or archive 
     return labels
   }
   assert.deepEqual(actions('operator'), ['Lihat detail order'])
-  assert.deepEqual(actions('designer'), ['Lihat detail order', 'Edit order', 'Hapus order', 'Masukkan ke arsip'])
+  assert.deepEqual(actions('customer_service'), ['Lihat detail order', 'Edit order', 'Hapus order', 'Masukkan ke arsip'])
 })
 
 test('the machine dropdown lists one machine for every role: its orders and the ones still waiting for a machine', () => {
   const row = (id, board_stage, production_type, print_machine_id = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, customer_type: 'regular', board_stage, print_machine_id })
   const orders = [row('own', 'press', 'Sublim', 'f2'), row('other', 'printing', 'Sublim', 'f1'), row('waiting', 'design_done', 'Jersey'), row('waiting-dtf', 'design_done', 'DTF'), row('unknown', 'done', 'Sublim'), row('unassigned', 'printing', 'Jersey')]
-  for (const role of ['operator', 'manager', 'customer_service', 'designer']) {
+  for (const role of ['operator', 'manager', 'customer_service']) {
     const board = harness({ role, orders, machines: productionMachines })
     const shown = () => { const ids = []; board.find(board.render(), node => { if (node.type === 'article') ids.push(node.key ?? board.find(node, child => /board-spk/.test(child.props?.className ?? '')).props.children); return false }); return ids.sort() }
     const select = () => board.find(board.render(), node => node.type === 'select' && board.find(node, child => child.type === 'option' && child.props.children === 'Semua mesin'))
