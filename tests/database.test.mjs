@@ -307,12 +307,12 @@ test('operator permissions are enforced by RPC and RLS across every board stage'
   await db.exec('RESET ROLE')
 })
 
-test('only the Owner, Admin and Operator roles exist',async()=>{
+test('removed roles stay invalid',async()=>{
   await db.exec('RESET ROLE')
   for(const role of ['superadmin','staff','central_owner']) await assert.rejects(()=>db.query('UPDATE profiles SET role=$2 WHERE id=$1',[admin,role]),/profiles_role_check/)
 })
 
-test('customer service contact is shared, admin-managed and protected by RLS', async () => {
+test('customer service contact is shared, read-only for Operator and protected by RLS', async () => {
   await db.exec('RESET ROLE')
   const csOwner = '77777777-0000-4000-8000-000000000001'
   const csAdmin = '77777777-0000-4000-8000-000000000002'
@@ -379,7 +379,7 @@ test('optional photos enforce private storage, ownership roles, concurrency, and
   await assert.rejects(() => link(replacement, 1), /perangkat lain/)
   await user(operator)
   assert.equal((await db.query('SELECT name FROM storage.objects WHERE name=$1', [path])).rows.length, 1)
-  await assert.rejects(() => link(null, 2), /Owner\/Admin/)
+  await assert.rejects(() => link(null, 2), /tidak dapat mengubah foto/)
   await assert.rejects(() => upload(`${orderId}/aaaaaaaa-3333-4000-8000-000000000003.jpg`), /row-level security/)
   await user(owner)
   await link(replacement, 2)

@@ -24,7 +24,7 @@ const HINTS: Record<Kind, string> = {
 }
 const ADD_LABEL: Record<Kind, string> = { type: 'Tambah jenis', paper: 'Tambah lebar', fabric: 'Tambah kain' }
 
-/** Jenis pesanan, lebar kertas, dan jenis kain: tambah, ganti nama atau angka, dan hapus (nonaktifkan) untuk Owner/Admin. */
+/** Jenis pesanan, lebar kertas, dan jenis kain: tambah, ganti nama atau angka, dan hapus (nonaktifkan) untuk semua role selain Operator. */
 export default function ProductSettings() {
   const { profile } = useOnlineConnection()
   const canEdit = canManageOrders(profile?.role)
@@ -130,6 +130,6 @@ export default function ProductSettings() {
       </div>
     </div>}
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-    {!canEdit && <p className="text-xs text-slate-500">Hanya Admin dan Owner yang dapat mengubah pengaturan produk.</p>}
+    {!canEdit && <p className="text-xs text-slate-500">Role Anda tidak dapat mengubah pengaturan produk.</p>}
   </div>
 }

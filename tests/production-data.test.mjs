@@ -116,7 +116,7 @@ test('efficiency inputs: run meters, standard crew x effective hours, day overri
   assert.deepEqual(crew((await inputs()).shifts).dtf, [7, 1], 'NULL returns the day to the standard crew')
   await assert.rejects(db.query(`SELECT printex_set_operator_shift(((now() AT TIME ZONE 'Asia/Jakarta')::date + 1),'press',1,1)`), /Tanggal tidak valid/)
   await as(operator)
-  await assert.rejects(db.query('SELECT printex_set_operator_shift($1,$2,$3,$4)', [today, 'press', 1, 1]), /Hanya admin/)
+  await assert.rejects(db.query('SELECT printex_set_operator_shift($1,$2,$3,$4)', [today, 'press', 1, 1]), /dapat mengisi jam operator/)
   await db.exec('RESET ROLE')
   await assert.rejects(db.query(`INSERT INTO operator_shifts(work_date,stage,people,hours) VALUES($1,'design',51,1)`, [today]), /check/)
 })

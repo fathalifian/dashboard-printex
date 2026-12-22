@@ -11,7 +11,7 @@ const sameValues = (a: CapacitySettings, b: CapacitySettings) =>
 /** Saves working time and the standard crew; the database derives effective hours. */
 export async function saveCapacitySettings(input: CapacitySettings) {
   try {
-    const { client } = await authorizeSettings(true)
+    const { client } = await authorizeSettings('production')
     const settings = validateCapacitySettings(input)
     const values = { shifts: settings.shifts, shift_hours: settings.shift_hours, planned_downtime_minutes: settings.planned_downtime_minutes, design_orders_per_hour: settings.design_orders_per_hour ?? null,
       operators_printing: settings.crew?.printing, operators_dtf: settings.crew?.dtf, operators_press: settings.crew?.press, operators_design: settings.crew?.design }

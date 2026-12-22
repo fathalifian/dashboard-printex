@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canManageOrders } from '@/lib/access-control'
+import { canManageProduction } from '@/lib/access-control'
 import { createClient } from '@/lib/supabase/client'
 import { CREW_STAGES, DEFAULT_CREW, parseCapacityRow, validateCapacitySettings, type CapacitySettings, type CrewStage } from '@/lib/production-capacity'
 import { saveCapacitySettings } from '@/app/(admin)/admin/_actions/capacity'
@@ -20,7 +20,7 @@ const draftOf = (settings: CapacitySettings): Draft => ({
 /** Working time: available hours, planned downtime, effective hours (T), standard crew and design speed. */
 export default function WorkingHoursSettings({ onSaved }: { onSaved?: () => void }) {
   const { profile } = useOnlineConnection()
-  const canEdit = canManageOrders(profile?.role)
+  const canEdit = canManageProduction(profile?.role)
   const [state, setState] = useState<{ settings: CapacitySettings | null; error: string } | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)

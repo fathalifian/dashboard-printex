@@ -3,14 +3,14 @@
 import { useState, type FormEvent } from 'react'
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canManageOrders } from '@/lib/access-control'
+import { canManageProduction } from '@/lib/access-control'
 import { reloadMachines, useMachines } from '@/lib/machines-store'
 import { MACHINE_KINDS, MACHINE_KIND_LABEL, canRemoveMachine, nextMachineName, type Machine, type MachineKind } from '@/lib/production-machines'
 import { addMachine, removeMachine, renameMachine } from '@/app/(admin)/admin/_actions/machines'
 
 export default function MachineSettings({ framed = true }: { framed?: boolean }) {
   const { profile } = useOnlineConnection()
-  const canEdit = canManageOrders(profile?.role)
+  const canEdit = canManageProduction(profile?.role)
   const { machines, loaded, available } = useMachines()
   const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   const [removing, setRemoving] = useState<Machine | null>(null)
@@ -68,7 +68,7 @@ export default function MachineSettings({ framed = true }: { framed?: boolean })
         </div>
       </div>}
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {!canEdit && <p className="text-xs text-slate-500">Hanya Admin dan Owner yang dapat mengubah daftar mesin.</p>}
+      {!canEdit && <p className="text-xs text-slate-500">Role Anda tidak dapat mengubah daftar mesin.</p>}
     </div>
 
   if (!framed) return body

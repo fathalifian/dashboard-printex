@@ -11,7 +11,7 @@ import {
 } from '@/lib/production-capacity'
 import type { RunTotal } from '@/lib/production-metrics'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canManageOrders } from '@/lib/access-control'
+import { canManageProduction } from '@/lib/access-control'
 import { createClient } from '@/lib/supabase/client'
 import { useMachines } from '@/lib/machines-store'
 import { EmptyState, Tip } from './fit'
@@ -120,7 +120,7 @@ export function useCapacity({ orders, history, start, end, paperWidth = 'all', r
     result,
     settings: capacitySettings.settings,
     days,
-    canEdit: canManageOrders(connection.profile?.role) && capacitySettings.available,
+    canEdit: canManageProduction(connection.profile?.role) && capacitySettings.available,
     reloadSettings: capacitySettings.reload,
   }
 }

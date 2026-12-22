@@ -49,8 +49,8 @@ function actions(role, { active = true, signedIn = true, conflict = false } = {}
   return { ...compile('src/app/(dashboard)/schedule/shortcut-actions.ts', { '@/lib/settings-auth': compile('src/lib/settings-auth.ts', { '@/lib/supabase/server': { createClient: async () => client }, '@/lib/access-control': access }), '@/lib/stock-shortcuts': shortcuts }), writes: () => writes }
 }
 
-test('active Owner and Admin can persist names and links; Operator cannot save', async () => {
-  for (const role of ['owner', 'admin']) {
+test('every active role except Operator can persist names and links', async () => {
+  for (const role of ['owner', 'manager', 'admin', 'customer_service', 'designer']) {
     const api = actions(role)
     const result = await api.saveStockShortcut(input)
     assert.equal(result.error, '')
@@ -59,7 +59,7 @@ test('active Owner and Admin can persist names and links; Operator cannot save',
   }
   for (const role of ['operator']) {
     const api = actions(role)
-    assert.match((await api.saveStockShortcut(input)).error, /Admin/)
+    assert.match((await api.saveStockShortcut(input)).error, /Role Anda tidak dapat/)
     assert.equal(api.writes(), 0)
   }
   for (const api of [actions('owner', { active: false }), actions('owner', { signedIn: false }), actions('admin', { active: false }), actions('admin', { signedIn: false }), actions('unknown'), actions('central_owner')]) {

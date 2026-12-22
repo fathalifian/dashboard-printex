@@ -4,7 +4,7 @@ import { authorizeSettings } from '@/lib/settings-auth'
 import { MACHINE_KINDS, MACHINE_KIND_LABEL, canRemoveMachine, parseMachineRow, validateMachineName, type Machine, type MachineKind } from '@/lib/production-machines'
 
 async function activeMachines() {
-  const { client } = await authorizeSettings(true)
+  const { client } = await authorizeSettings('production')
   const { data, error } = await client.from('production_machines').select('id,kind,name').is('removed_at', null)
   if (error) throw new Error('Daftar mesin belum tersedia. Jalankan supabase/SETUP.sql di Supabase.')
   return { client, machines: (data ?? []).map(row => parseMachineRow(row)).filter((row): row is Machine => !!row) }

@@ -17,7 +17,8 @@ export async function readReport(request: ReportRequest) {
   const { data: profile, error: profileError } = await client.from('profiles').select('role,is_active').eq('id', user.id).single()
   const role = normalizeRole(profile?.role)
   if (profileError || !profile?.is_active || !role) throw new ReportError('Akun tidak memiliki akses.', 403)
-  if (request.rpc === 'printex_report_details' && !canAccessPage(role, '/reports')) throw new ReportError('Akun tidak memiliki akses laporan.', 403)
+  // Archive details belong to Laporan Arsip; every other detail belongs to Laporan Proses.
+  if (request.rpc === 'printex_report_details' && !canAccessPage(role, request.args.p_metric === 'archive' ? '/archives' : '/reports')) throw new ReportError('Akun tidak memiliki akses laporan.', 403)
   const { p_start, p_end } = request.args
   const args = request.rpc === 'printex_daily_report' ? { p_start, p_end } : request.args
   const load = () => queryGate(async () => {

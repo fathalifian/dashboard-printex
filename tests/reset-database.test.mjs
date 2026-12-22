@@ -19,6 +19,7 @@ async function supabase() {
 }
 const rows = async (db, sql) => (await db.query(sql)).rows
 const owner = '00000000-0000-4000-8000-0000000000a1', operator = '00000000-0000-4000-8000-0000000000a2'
+const newRoles = [['00000000-0000-4000-8000-0000000000a3', 'manager'], ['00000000-0000-4000-8000-0000000000a4', 'customer_service'], ['00000000-0000-4000-8000-0000000000a5', 'designer']]
 
 test('reset builds an empty project and keeps accounts, settings and machines while removing orders', async () => {
   const db = await supabase()
@@ -29,6 +30,10 @@ test('reset builds an empty project and keeps accounts, settings and machines wh
   await db.query(`INSERT INTO auth.users(id,email) VALUES($1,'rowi@x.test'),($2,'op@x.test')`, [owner, operator])
   await db.query(`UPDATE profiles SET role='owner',is_active=true,full_name='Pak Rowi' WHERE id=$1`, [owner])
   await db.query(`UPDATE profiles SET role='operator',is_active=true WHERE id=$1`, [operator])
+  for (const [id, role] of newRoles) {
+    await db.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [id, role + '@x.test'])
+    await db.query('UPDATE profiles SET role=$2,is_active=true WHERE id=$1', [id, role])
+  }
   await db.exec(`UPDATE production_settings SET shift_hours=8.5, operators_press=4;
    UPDATE production_machines SET name='Fedar Besar' WHERE name='Fedar 1';
    UPDATE stock_shortcuts SET url='' WHERE id='fabric';
@@ -41,13 +46,13 @@ test('reset builds an empty project and keeps accounts, settings and machines wh
   await db.exec(reset)
   await db.exec(reset)
   assert.deepEqual(await rows(db, 'SELECT p.full_name,p.role,p.is_active FROM profiles p ORDER BY role'),
-    [{ full_name: 'op@x.test', role: 'operator', is_active: true }, { full_name: 'Pak Rowi', role: 'owner', is_active: true }])
+    [...['customer_service', 'designer', 'manager'].map(role => ({ full_name: role + '@x.test', role, is_active: true })), { full_name: 'op@x.test', role: 'operator', is_active: true }, { full_name: 'Pak Rowi', role: 'owner', is_active: true }])
   assert.deepEqual(await rows(db, 'SELECT shift_hours::float h,effective_hours::float e,operators_press p FROM production_settings'), [{ h: 8.5, e: 6.5, p: 4 }])
   assert.equal((await rows(db, "SELECT string_agg(name,', ' ORDER BY name) m FROM production_machines"))[0].m, 'DTF 1, Fedar 2, Fedar Besar, Press 1')
   assert.equal((await rows(db, "SELECT url FROM stock_shortcuts WHERE id='fabric'"))[0].url, '')
   assert.equal((await rows(db, 'SELECT whatsapp_number FROM customer_service_settings'))[0].whatsapp_number, '6281234567890')
   assert.equal((await rows(db, 'SELECT count(*)::int n FROM orders'))[0].n, 0)
-  assert.equal((await rows(db, 'SELECT count(*)::int n FROM auth.users'))[0].n, 2, 'Logins are kept')
+  assert.equal((await rows(db, 'SELECT count(*)::int n FROM auth.users'))[0].n, 5, 'Logins are kept')
 })
 
 test('an interrupted reset resumes from its saved backup', async () => {

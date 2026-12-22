@@ -4,12 +4,18 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useCustomerService } from '@/components/layout/customer-service-provider'
 import { getCustomerContact, saveCustomerContact, saveCustomerService } from '@/app/(admin)/admin/_actions/customer-service'
 import { whatsappUrl } from '@/lib/customer-service'
+import { useOnlineConnection } from '@/lib/production-board'
+import { canManageOrders } from '@/lib/access-control'
 
 export default function CustomerServiceSettings() {
-  return <div className="space-y-5"><InternalHelpNumber /><CustomerTrackingNumber /></div>
+  const canEdit = canManageOrders(useOnlineConnection().profile?.role)
+  return <div className="space-y-5">
+    {!canEdit && <p className="text-sm text-slate-600">Role Anda hanya dapat melihat nomor ini.</p>}
+    <InternalHelpNumber canEdit={canEdit} /><CustomerTrackingNumber canEdit={canEdit} />
+  </div>
 }
 
-function InternalHelpNumber() {
+function InternalHelpNumber({ canEdit }: { canEdit: boolean }) {
   const contact = useCustomerService()
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -30,12 +36,12 @@ function InternalHelpNumber() {
   }
   return <section id="customer-service" className="scroll-mt-20 rounded-xl border border-slate-200 bg-white p-5">
     <h2 className="text-sm font-semibold text-slate-900">Nomor bantuan untuk pengguna</h2>
-    <p className="mt-1 text-xs text-slate-500">Dipakai tombol &quot;Hubungi Kami&quot; di dalam website (Admin dan Operator).</p>
+    <p className="mt-1 text-xs text-slate-500">Dipakai tombol &quot;Hubungi Kami&quot; di dalam website (semua role).</p>
     <form onSubmit={submit} className="mt-5 space-y-3">
       <label htmlFor="customer-service-phone" className="block text-sm font-medium text-slate-700">Nomor WhatsApp</label>
       <div className="flex flex-col gap-3 sm:flex-row">
-        <input id="customer-service-phone" name="whatsapp" type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={draft ?? contact.number} disabled={contact.loading || saving || !!contact.error} onChange={event => { setDraft(event.target.value); setMessage(''); setError('') }} placeholder="Contoh: 081234567890" aria-describedby="customer-service-help" className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-900 disabled:opacity-50" />
-        <button type="submit" disabled={contact.loading || saving || !!contact.error} className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan nomor'}</button>
+        <input id="customer-service-phone" name="whatsapp" type="tel" autoComplete="tel" inputMode="tel" maxLength={40} value={draft ?? contact.number} disabled={!canEdit || contact.loading || saving || !!contact.error} onChange={event => { setDraft(event.target.value); setMessage(''); setError('') }} placeholder="Contoh: 081234567890" aria-describedby="customer-service-help" className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-900 disabled:opacity-50" />
+        {canEdit && <button type="submit" disabled={contact.loading || saving || !!contact.error} className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan nomor'}</button>}
       </div>
       <p id="customer-service-help" className="text-xs text-slate-500">Awalan 08 atau +62. Kosongkan untuk menonaktifkan.</p>
       {(error || contact.error) && <p role="alert" className="text-sm text-red-600">{error || contact.error}</p>}
@@ -46,7 +52,7 @@ function InternalHelpNumber() {
 }
 
 // Shown to customers on the public /lacak page; separate from the internal help number above.
-function CustomerTrackingNumber() {
+function CustomerTrackingNumber({ canEdit }: { canEdit: boolean }) {
   const [saved, setSaved] = useState<{ number: string; error: string } | null>(null)
   const [draft, setDraft] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -72,7 +78,7 @@ function CustomerTrackingNumber() {
     } catch { setError('Nomor belum tersimpan. Periksa koneksi lalu coba lagi.') }
     finally { setSaving(false) }
   }
-  const unavailable = loading || saving || !!saved?.error
+  const unavailable = !canEdit || loading || saving || !!saved?.error
   return <section className="rounded-xl border border-slate-200 bg-white p-5">
     <h2 className="text-sm font-semibold text-slate-900">Nomor WhatsApp untuk pelanggan</h2>
     <p className="mt-1 text-xs text-slate-500">Tampil sebagai tombol &quot;Chat WhatsApp Printex&quot; di halaman Lacak Order (/lacak).</p>
@@ -80,7 +86,7 @@ function CustomerTrackingNumber() {
       <label htmlFor="customer-contact-phone" className="block text-sm font-medium text-slate-700">Nomor WhatsApp</label>
       <div className="flex flex-col gap-3 sm:flex-row">
         <input id="customer-contact-phone" name="customer-whatsapp" type="tel" inputMode="tel" maxLength={40} value={draft ?? number} disabled={unavailable} onChange={event => { setDraft(event.target.value); setMessage(''); setError('') }} placeholder="Contoh: 081234567890" className="min-w-0 flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-900 disabled:opacity-50" />
-        <button type="submit" disabled={unavailable} className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan nomor'}</button>
+        {canEdit && <button type="submit" disabled={unavailable} className="rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan nomor'}</button>}
       </div>
       <p className="text-xs text-slate-500">Awalan 08 atau +62. Kosongkan untuk menyembunyikan tombol.</p>
       {(error || saved?.error) && <p role="alert" className="text-sm text-red-600">{error || saved?.error}</p>}

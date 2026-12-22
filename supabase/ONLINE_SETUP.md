@@ -26,27 +26,22 @@ Aplikasi memeriksa `printex_online_status().schema_version` (saat ini 9). Databa
 | `08_pengaturan_bersama.sql` | Link stok dan nomor WhatsApp Customer Service |
 | `09_pembersihan_foto_terjadwal.sql` | Pembersihan foto lewat pg_net dan Vault |
 | `10_hak_akses.sql` | `printex_online_status` dan seluruh hak akses |
+| `16_role_akun.sql` | Role Manager Branch, Customer Service, dan Designer; batas akses tiap role (menggantikan sebagian fungsi dan aturan di file sebelumnya) |
 
 ### Aturan hak akses
 
 - `anon` tidak mendapat akses apa pun.
 - Karyawan aktif hanya bisa **membaca** tabel lewat RLS.
 - Order, riwayat, catatan mesin, dan akun diubah lewat fungsi RPC yang memeriksa peran pemanggil.
-- Owner/Admin bisa mengubah langsung sebagian kolom pengaturan: mesin, waktu kerja, link stok, dan nomor CS.
+- Beberapa kolom pengaturan diubah langsung lewat RLS: mesin dan waktu kerja (Owner, Manager Branch, Admin), link stok dan nomor CS (semua role selain Operator).
 
 ## Peran
 
-| Hak akses | Owner | Admin | Operator |
-|---|---|---|---|
-| Dashboard dan seluruh kolom board | Ya | Ya | Ya |
-| Laporan, arsip, detail order, pengaturan | Ya | Ya | Tidak |
-| Tambah, edit, hapus, arsip order | Ya | Ya | Tidak |
-| Kelola akun dan role | Ya | Tidak | Tidak |
-| Pindahkan order | Alur yang berlaku | Alur yang berlaku | Hanya antara Menunggu Pembayaran, Sublim, Press, Order Selesai |
+Tabel hak akses keenam role ada di [manual/README.md](manual/README.md#role-akun).
 
 ### Login baru dan menghapus akun
 
-- Login baru selalu menjadi Operator nonaktif sampai diaktifkan Owner.
+- Login baru selalu menjadi Operator nonaktif sampai diaktifkan Owner atau Manager Branch.
 - Menghapus akun dilakukan dalam dua tahap: akses dicabut lebih dulu, lalu login dihapus lewat Auth Admin API. Order dan riwayat tetap tersimpan.
 - Bila penghapusan login gagal, akun tetap nonaktif dan tombol Hapus bisa dicoba lagi.
 
@@ -73,7 +68,7 @@ Press DTF memakai lini sendiri. Catatannya tidak dibuat dan tidak dihitung di st
 
 ### Unggah dan tampilan
 
-- Owner/Admin menyeret foto ke kartu order di board.
+- Semua role selain Operator dapat menyeret foto ke kartu order di board.
 - Foto diperkecil di browser sebelum diunggah: WebP, sisi terpanjang maks. 1.600 piksel, target 200–400 KB.
 - File pengganti memakai lokasi baru.
 - Foto ditampilkan dengan tautan sementara.
@@ -82,7 +77,7 @@ Press DTF memakai lini sendiri. Catatannya tidak dibuat dan tidak dihitung di st
 
 - Foto lama yang diganti, dilepas saat Simpan ke Laporan Arsip, atau milik order yang dihapus masuk antrean pembersihan.
 - Server menandai (mengklaim) file dulu, lalu menghapusnya lewat Storage API. File yang sudah diklaim tidak bisa ditautkan lagi.
-- Selama aplikasi Owner/Admin terbuka, antrean diproses kira-kira setiap 5 menit. Job terjadwal (langkah 4) memprosesnya walaupun aplikasi tertutup.
+- Selama aplikasi terbuka oleh role selain Operator, antrean diproses kira-kira setiap 5 menit. Job terjadwal (langkah 4) memprosesnya walaupun aplikasi tertutup.
 
 ## Pemeriksaan lokal
 

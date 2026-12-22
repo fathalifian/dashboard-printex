@@ -455,7 +455,7 @@ export async function cleanupOrderPhotos(path: string | null = null) {
 
 export async function saveOrderPhoto(id: string, file: File | null) {
   if (connection.state !== 'ready' || connection.busy) throw new Error('Tunggu sinkronisasi selesai sebelum mengubah foto.')
-  if (!canManageOrders(connection.profile?.role)) throw new Error('Hanya Owner/Admin yang dapat mengubah foto order.')
+  if (!canManageOrders(connection.profile?.role)) throw new Error('Role Anda tidak dapat mengubah foto order.')
   const order = orders.find(item => item.id === id)
   if (!order || order.board_stage === 'archive') throw new Error('Order tidak tersedia untuk perubahan foto.')
   let path: string | null = null

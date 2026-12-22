@@ -99,15 +99,17 @@ test('cached reports recheck identity, account activity and role', async () => {
   state.user = null; await assert.rejects(api.readReport(input), error => error.status === 401)
 })
 
-test('operator summary reads work but detail requests are forbidden; pending results are never cached', async () => {
+test('operators read summaries and archive details but no other details; pending results are never cached', async () => {
   const { api, state } = service()
   state.role = 'operator'; state.pending = true
   await api.readReport(request()); await api.readReport(request()); assert.equal(state.reads, 2)
   state.pending = false; await api.readReport(request()); await api.readReport(request()); assert.equal(state.reads, 3)
   await api.readReport(request({ bypassCache: true })); assert.equal(state.reads, 4)
-  const details = request({ rpc: 'printex_report_details', args: { ...request().args, p_metric: 'archive' } })
-  await assert.rejects(api.readReport(details), error => error.status === 403)
-  state.role = 'admin'; await api.readReport(details); await api.readReport(details); assert.equal(state.reads, 6)
+  const details = p_metric => request({ rpc: 'printex_report_details', args: { ...request().args, p_metric } })
+  for (const metric of ['process', 'timing', 'production']) await assert.rejects(api.readReport(details(metric)), error => error.status === 403)
+  await api.readReport(details('archive')); assert.equal(state.reads, 5)
+  for (const role of ['admin', 'manager', 'customer_service', 'designer']) { state.role = role; await api.readReport(details('process')) }
+  assert.equal(state.reads, 9)
 })
 
 test('report transport handles session redirects and passes refresh bypass explicitly', async () => {

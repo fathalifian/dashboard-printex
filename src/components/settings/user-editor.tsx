@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { normalizeRole, ROLE_LABELS } from '@/lib/access-control'
+import { normalizeRole, ROLE_LABELS, type Role } from '@/lib/access-control'
 import { updateManagedUser } from '@/app/(admin)/admin/_actions/users'
 
-export default function ManagedUserEditor({ account, onClose, onSaved }: {
+export default function ManagedUserEditor({ account, roles, onClose, onSaved }: {
   account: { id: string; full_name: string; email: string; role: string; is_active: boolean }
+  roles: readonly Role[]
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
@@ -36,7 +37,7 @@ export default function ManagedUserEditor({ account, onClose, onSaved }: {
     <form onSubmit={submit} className="mt-5">
       <fieldset disabled={busy} className="space-y-4">
         <label className="block text-sm text-slate-700">Nama<input autoFocus required maxLength={100} className={input} value={form.fullName} onChange={event => setForm({ ...form, fullName: event.target.value })}/></label>
-        <label className="block text-sm text-slate-700">Role<select className={input} value={form.role} onChange={event => setForm({ ...form, role: normalizeRole(event.target.value) ?? 'operator' })}>{Object.entries(ROLE_LABELS).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></label>
+        <label className="block text-sm text-slate-700">Role<select className={input} value={form.role} onChange={event => setForm({ ...form, role: normalizeRole(event.target.value) ?? 'operator' })}>{roles.map(role => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}</select></label>
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.active} onChange={event => setForm({ ...form, active: event.target.checked })}/>Akun aktif</label>
         {message && <p role="alert" className="text-sm text-red-600">{message}</p>}
         <div className="flex justify-end gap-4 pt-2"><button type="button" onClick={close} className="text-sm text-slate-600">Batal</button><button type="submit" className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Menyimpan...' : 'Simpan Perubahan'}</button></div>

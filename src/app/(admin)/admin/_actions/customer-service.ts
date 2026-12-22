@@ -5,13 +5,14 @@ import { createClient } from '@/lib/supabase/server'
 import { canManageOrders, normalizeRole } from '@/lib/access-control'
 import { normalizeWhatsAppNumber } from '@/lib/customer-service'
 
+// Every active role may read these numbers; Operator cannot change them.
 async function authorize(write = false) {
   const client = await createClient()
   const { data: { user }, error } = await client.auth.getUser()
   if (error || !user) throw new Error('Silakan login kembali.')
   const { data: profile, error: profileError } = await client.from('profiles').select('role,is_active').eq('id', user.id).single()
   if (profileError || !profile?.is_active || !normalizeRole(profile.role)) throw new Error('Akun tidak memiliki akses.')
-  if (write && !canManageOrders(profile.role)) throw new Error('Hanya Admin dan Owner yang dapat mengubah nomor Customer Service.')
+  if (write && !canManageOrders(profile.role)) throw new Error('Role Anda hanya dapat melihat nomor WhatsApp CS.')
   return client
 }
 

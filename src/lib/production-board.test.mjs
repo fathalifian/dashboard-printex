@@ -246,7 +246,7 @@ test('photo upload, replacement and removal synchronize while failure preserves 
   assert.equal(api.photos.size, 0)
   api.state.profiles[0].role = 'operator'; api.emit()
   await waitFor(() => a.board.useOnlineConnection().profile.role === 'operator')
-  await assert.rejects(() => a.board.saveOrderPhoto('photo-order', { type: 'image/png', size: 100 }), /Owner\/Admin/)
+  await assert.rejects(() => a.board.saveOrderPhoto('photo-order', { type: 'image/png', size: 100 }), /tidak dapat mengubah foto/)
 })
 
 test('failed photo links clean orphan uploads, lost responses preserve committed photos, and deletion removes files', async () => {

@@ -10,7 +10,8 @@ import Header from '@/components/layout/header'
 import OnlineStatus from '@/components/layout/online-status'
 import CustomerServiceProvider from '@/components/layout/customer-service-provider'
 import styles from '@/components/layout/workspace.module.css'
-import { ADMIN_SECTIONS, canOpenSection } from '@/components/admin/admin-sections'
+import { homePath } from '@/lib/access-control'
+import { ADMIN_SECTIONS, adminHomePath, canOpenSection } from '@/components/admin/admin-sections'
 
 // Mirrors the dashboard sidebar markup so both areas share one theme.
 function AdminSidebar({ collapsed }: { collapsed: boolean }) {
@@ -22,7 +23,7 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
   // On phones the menu is one sideways row: keep the open page visible.
   useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pathname, visible.length])
   return <aside className="workspace-sidebar workspace-sidebar-compact" data-collapsed={collapsed}>
-    <Link href="/admin/mesin" className="workspace-brand" aria-label="Pusat Admin">
+    <Link href={adminHomePath(profile?.role)} className="workspace-brand" aria-label="Pusat Admin">
       <Image src="/printex-brand.jpeg" alt="Logo Printex" width={44} height={44} sizes="44px" loading="eager" className="workspace-brand-logo" />
       <span className="workspace-brand-copy">
         <span className="workspace-brand-name">PRINTEX</span>
@@ -52,7 +53,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <a href="#main-content" className={styles.skipLink}>Langsung ke konten</a>
       <AdminSidebar collapsed={sidebarCollapsed} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} actions={<Link href="/dashboard" title="Kembali ke Dashboard" aria-label="Kembali ke Dashboard" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><ArrowLeft aria-hidden="true" className="h-[18px] w-[18px]" /></Link>} />
+        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} actions={<Link href={homePath(profile?.role)} title="Keluar dari Pusat Admin" aria-label="Keluar dari Pusat Admin" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><ArrowLeft aria-hidden="true" className="h-[18px] w-[18px]" /></Link>} />
         <main id="main-content" tabIndex={-1} className={`${styles.main} flex-1 overflow-y-auto p-4 sm:p-6`}>
           <div className="w-full"><OnlineStatus>{children}</OnlineStatus></div>
         </main>

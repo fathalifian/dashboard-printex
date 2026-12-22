@@ -42,9 +42,9 @@ test('defaults: jenis Sublim, DTF, Umbul-umbul, Batik, Jersey; kertas 1,2, 1,6, 
   assert.equal((await one('SELECT printex_online_status() AS s')).s.schema_version, 11)
 })
 
-test('only Owner/Admin manage product settings; operators are refused', async () => {
+test('operators cannot manage product settings', async () => {
   await as(operator)
-  await assert.rejects(manage('add_type', null, 'Kaos'), /Hanya Admin dan Owner/)
+  await assert.rejects(manage('add_type', null, 'Kaos'), /tidak dapat mengubah pengaturan produk/)
   await assert.rejects(db.query(`INSERT INTO production_types(name) VALUES('Kaos')`), /row-level security|permission denied/)
   await as(owner)
 })
@@ -121,7 +121,7 @@ test('jenis kain: seven defaults; owner adds, duplicates refused; operator refus
   assert.deepEqual((await db.query('SELECT name FROM fabric_types WHERE removed_at IS NULL ORDER BY name')).rows.map(row => row.name),
     ['Adidas Deluxe', 'Embos Topo', 'Jacquard Hexa', 'Milano Deluxe', 'Milanopremium', 'Nike Deluxe', 'Nike Premium'])
   await as(operator)
-  await assert.rejects(manage('add_fabric', null, 'Kain Baru'), /Hanya Admin dan Owner/)
+  await assert.rejects(manage('add_fabric', null, 'Kain Baru'), /tidak dapat mengubah pengaturan produk/)
   await as(owner)
   await manage('add_fabric', null, 'Kain   Baru')
   await assert.rejects(manage('add_fabric', null, 'kain baru'), /sudah ada/)

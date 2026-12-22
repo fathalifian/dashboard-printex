@@ -5,7 +5,7 @@ import { authorizeSettings } from '@/lib/settings-auth'
 // Every change goes through printex_manage_product_setting, which checks the role again and keeps old orders intact.
 async function manage(action: string, id: string | null, value: string | null) {
   try {
-    const { client } = await authorizeSettings(true)
+    const { client } = await authorizeSettings('shared')
     const { error } = await client.rpc('printex_manage_product_setting', { p_action: action, p_id: id, p_value: value })
     if (error) {
       // Messages raised by the database are already in Indonesian; anything else gets a generic text.

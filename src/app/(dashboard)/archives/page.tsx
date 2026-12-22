@@ -6,13 +6,16 @@ import { useDailySummary, useReportDetails, total, exportArchiveOrders } from '@
 import DateRangeFilter, { todayRange, type DateRange } from '@/components/ui/date-range-filter'
 import Link from 'next/link'
 import { Download, Search } from 'lucide-react'
-import { loadOrderHistories, useAllOrders } from '@/lib/production-board'
+import { loadOrderHistories, useAllOrders, useOnlineConnection } from '@/lib/production-board'
+import { canManageOrders } from '@/lib/access-control'
 import { archiveRecords } from '@/lib/archive-export'
 import { buildArchiveWorkbook } from '@/lib/archive-xlsx'
 import { jakartaDate } from '@/lib/process-metrics'
 
 function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChange: (r: DateRange) => void }) {
   const allOrders = useAllOrders()
+  // Operators read the archive but have no order detail page.
+  const canOpenOrder = canManageOrders(useOnlineConnection().profile?.role)
   const orders = useMemo(() => allOrders.filter(order => order.board_stage === 'archive' && order.archive?.finalizedAt), [allOrders])
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
@@ -95,7 +98,7 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
         <div className="overflow-x-auto">
           <table className="w-full whitespace-nowrap text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
-              <tr>{['Order', 'Customer', 'Produksi', 'Tanggal order', 'Selesai dari arsip', 'Penyerahan', 'Detail'].map(title => <th key={title} className="px-4 py-3 font-medium">{title}</th>)}</tr>
+              <tr>{['Order', 'Customer', 'Produksi', 'Tanggal order', 'Selesai dari arsip', 'Penyerahan', ...(canOpenOrder ? ['Detail'] : [])].map(title => <th key={title} className="px-4 py-3 font-medium">{title}</th>)}</tr>
             </thead>
             <tbody>
               {pagedOrders.map(order => (
@@ -106,7 +109,7 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
                   <td className="px-4 py-4">{order.order_date}</td>
                   <td className="px-4 py-4">{order.archive ? new Date(order.archive.finalizedAt!).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : 'Belum tercatat'}</td>
                   <td className="px-4 py-4"><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-600">Order diterima customer</span></td>
-                  <td className="px-4 py-4"><Link href={`/orders/${order.id}?from=archives`} className="font-medium text-brand-600">Lihat order</Link></td>
+                  {canOpenOrder && <td className="px-4 py-4"><Link href={`/orders/${order.id}?from=archives`} className="font-medium text-brand-600">Lihat order</Link></td>}
                 </tr>
               ))}
               {!resultCount && <tr><td colSpan={8} className="px-4 py-14 text-center text-slate-400">Tidak ada arsip ditemukan.</td></tr>}

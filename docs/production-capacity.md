@@ -53,11 +53,11 @@ Status untuk utilisasi dan efisiensi: Rendah < 70%, Cukup 70–80%, Ideal 80–8
 
 | Data | Siapa | Di mana |
 |---|---|---|
-| Shift, jam per shift, istirahat & setup | Admin / Owner | Pusat Admin → Waktu kerja |
+| Shift, jam per shift, istirahat & setup | Owner / Manager Branch / Admin | Pusat Admin → Waktu kerja |
 | Tombol Mulai (waktu tunggu → waktu pengerjaan; berhenti saat kartu digeser) | Operator | Kartu di Board Produksi (Proses Desain, Proses Sublim, Proses Press) |
-| Operator standar per tahap | Admin / Owner | Pusat Admin → Waktu kerja |
-| Hari dengan operator berbeda (opsional) | Admin / Owner | Pusat Admin → Jam operator |
-| Kecepatan desain (order/jam), opsional | Admin / Owner | Pusat Admin → Waktu kerja |
+| Operator standar per tahap | Owner / Manager Branch / Admin | Pusat Admin → Waktu kerja |
+| Hari dengan operator berbeda (opsional) | Owner / Manager Branch / Admin | Pusat Admin → Jam operator |
+| Kecepatan desain (order/jam), opsional | Owner / Manager Branch / Admin | Pusat Admin → Waktu kerja |
 
 Satu mesin hanya dapat mengerjakan satu order sekaligus. Memindahkan kartu ke tahap lain otomatis menutup catatan cetak yang masih terbuka.
 

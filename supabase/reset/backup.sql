@@ -40,7 +40,7 @@ BEGIN
   ELSIF had_profiles THEN
    -- Database tanpa cabang (lama atau satu lokasi): semua akun ikut; nama role lama dikonversi.
    EXECUTE 'INSERT INTO printex_keep.profiles SELECT p.id,p.full_name,CASE p.role WHEN ''superadmin'' THEN ''owner'' WHEN ''staff'' THEN ''operator'' ELSE p.role END,p.is_active
-    FROM public.profiles p JOIN auth.users u ON u.id=p.id WHERE p.role IN (''owner'',''admin'',''operator'',''superadmin'',''staff'') AND u.deleted_at IS NULL';
+    FROM public.profiles p JOIN auth.users u ON u.id=p.id WHERE p.role IN (''owner'',''manager'',''admin'',''customer_service'',''designer'',''operator'',''superadmin'',''staff'') AND u.deleted_at IS NULL';
    IF to_regclass('public.production_settings') IS NOT NULL THEN
     EXECUTE 'INSERT INTO printex_keep.settings SELECT shifts,shift_hours,planned_downtime_minutes,operators_printing,operators_dtf,operators_press,operators_design,design_orders_per_hour FROM public.production_settings';
    END IF;

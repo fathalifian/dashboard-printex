@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canManageUsers, ROLE_LABELS, normalizeRole } from '@/lib/access-control'
+import { canManageUsers, manageableRoles, roleLabel, ROLE_LABELS, normalizeRole } from '@/lib/access-control'
 import { addManagedUser, deleteManagedUser, listManagedUsers } from '@/app/(admin)/admin/_actions/users'
 
 const ManagedUserEditor = dynamic(() => import('@/components/settings/user-editor'))
@@ -11,7 +11,6 @@ const AccountEditor = dynamic(() => import('@/components/layout/account-editor')
 
 type Account = { id: string; email: string; full_name: string; role: string; is_active: boolean }
 const empty = { fullName: '', email: '', password: '', role: 'operator', active: true }
-const roles: Record<string,string> = ROLE_LABELS
 export default function UserManagement() {
   const connection = useOnlineConnection()
   const [editingSelf, setEditingSelf] = useState(false)
@@ -24,6 +23,7 @@ export default function UserManagement() {
   const [form,setForm] = useState(empty)
   const [removing,setRemoving] = useState<Account|null>(null)
   const allowed = canManageUsers(connection.profile?.role)
+  const roles = manageableRoles(connection.profile?.role)
   const refresh = useCallback(async()=>{
     try {
       const result=await listManagedUsers()
@@ -75,29 +75,26 @@ export default function UserManagement() {
           <label className="text-sm text-slate-700">Nama<input required maxLength={100} className={input} value={form.fullName} onChange={e=>setForm({...form,fullName:e.target.value})}/></label>
           <label className="text-sm text-slate-700">Email<input required type="email" autoComplete="off" className={input} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
           <label className="text-sm text-slate-700">Password awal<input required type="password" autoComplete="new-password" minLength={8} maxLength={128} className={input} value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/><span className="text-xs text-slate-500">Minimal 8 karakter.</span></label>
-          <label className="text-sm text-slate-700">Role<select className={input} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{Object.entries(roles).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="text-sm text-slate-700">Role<select className={input} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}>{roles.map(value=><option key={value} value={value}>{ROLE_LABELS[value]}</option>)}</select></label>
           <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox"  checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/>Akun aktif</label>
           <div className="flex items-center gap-3"><button type="submit" className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy?'Menyimpan...':'Tambah Akun'}</button></div>
         </fieldset>
       </form>}
-      {Object.entries(roles).filter(([role]) => {
-        const order = Object.keys(roles)
-        const viewer = normalizeRole(connection.profile?.role)
-        return viewer !== null && order.indexOf(role) >= order.indexOf(viewer)
-      }).map(([role, label]) => {
+      {roles.map(role => {
+        const label = ROLE_LABELS[role]
         const accounts = users.filter(user => normalizeRole(user.role) === role)
         return <section key={role} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <h3 className="border-b border-slate-200 p-4 font-semibold text-slate-900">{label} <span className="text-sm font-normal text-slate-500">({accounts.length})</span></h3>
         <table className="w-full min-w-[640px] table-fixed text-left text-sm">
           <colgroup><col className="w-[35%]"/><col className="w-[25%]"/><col className="w-[15%]"/><col className="w-[25%]"/></colgroup>
           <thead className="bg-slate-50 text-slate-500"><tr>{['Pengguna','Role','Status','Aksi'].map(label=><th key={label} className="p-4">{label}</th>)}</tr></thead><tbody>
-          {accounts.map(user=><tr key={user.id} className="border-t border-slate-100 align-middle text-slate-700"><td className="p-4"><p className="break-words font-semibold">{user.full_name}{user.id===currentId?' (Anda)':''}</p><p className="break-words text-xs text-slate-500">{user.email}</p></td><td className="p-4">{roles[user.role]||user.role}</td><td className="p-4">{user.is_active?'Aktif':'Nonaktif'}</td><td className="p-4"><div className="flex gap-4"><button disabled={busy} onClick={()=>{if(user.id===currentId){setEditingSelf(true);return}setEditing(user);setMessage('')}} className="text-brand-600">Edit</button><button disabled={busy||user.id===currentId} onClick={()=>setRemoving(user)} className="text-red-600 disabled:opacity-30">Hapus</button></div></td></tr>)}
+          {accounts.map(user=><tr key={user.id} className="border-t border-slate-100 align-middle text-slate-700"><td className="p-4"><p className="break-words font-semibold">{user.full_name}{user.id===currentId?' (Anda)':''}</p><p className="break-words text-xs text-slate-500">{user.email}</p></td><td className="p-4">{roleLabel(user.role)}</td><td className="p-4">{user.is_active?'Aktif':'Nonaktif'}</td><td className="p-4"><div className="flex gap-4"><button disabled={busy} onClick={()=>{if(user.id===currentId){setEditingSelf(true);return}setEditing(user);setMessage('')}} className="text-brand-600">Edit</button><button disabled={busy||user.id===currentId} onClick={()=>setRemoving(user)} className="text-red-600 disabled:opacity-30">Hapus</button></div></td></tr>)}
           {!accounts.length&&<tr><td colSpan={4} className="p-8 text-center text-slate-500">{loading?'Memuat akun...':`Belum ada akun ${label}.`}</td></tr>}
         </tbody></table>
       </section>
       })}
       {removing&&<div role="dialog" aria-modal="true" aria-labelledby="delete-user-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"><div className="max-w-md rounded-xl border border-slate-200 bg-white p-6"><h3 id="delete-user-title" className="font-semibold text-slate-900">Hapus akun {removing.full_name}?</h3><p className="mt-2 text-sm text-slate-600">Pengguna tidak dapat mengakses website lagi. Riwayat order tetap tersimpan.</p>{message&&<p role="alert" className="mt-3 text-sm text-red-600">{message}</p>}<div className="mt-5 flex justify-end gap-4"><button disabled={busy} onClick={()=>setRemoving(null)} className="text-slate-600">Batal</button><button disabled={busy} onClick={()=>void remove()} className="rounded-xl bg-red-600 px-4 py-2 text-white">{busy?'Menghapus...':'Hapus Akun'}</button></div></div></div>}
-    {editing && <ManagedUserEditor account={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setMessage('Akun berhasil diperbarui.'); await refresh() }} />}
+    {editing && <ManagedUserEditor account={editing} roles={roles} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setMessage('Akun berhasil diperbarui.'); await refresh() }} />}
     {editingSelf && connection.profile && <AccountEditor profile={connection.profile} onClose={() => { setEditingSelf(false); void refresh() }} />}
   </div>
 }

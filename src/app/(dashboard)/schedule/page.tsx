@@ -160,7 +160,7 @@ function ProductionBoard() {
   async function dropPhoto(event: DragEvent<HTMLElement>, order: BoardOrder) {
     if (!isFileDrop(event.dataTransfer)) return // Card movement still bubbles to its stage.
     event.preventDefault(); event.stopPropagation(); setPhotoDropTarget(null)
-    if (!manageOrders) { setNotice('Hanya Owner/Admin yang dapat mengunggah foto order.'); return }
+    if (!manageOrders) { setNotice('Role Anda tidak dapat mengunggah foto order.'); return }
     if (order.stage === 'archive') { setNotice('Foto order arsip tidak dapat diubah.'); return }
     if (!canUploadPhoto(order)) { setNotice('Tunggu sinkronisasi selesai sebelum mengunggah foto.'); return }
     try {

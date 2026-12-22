@@ -5,7 +5,7 @@ import { validateStockShortcut, type StockShortcut } from '@/lib/stock-shortcuts
 
 export async function saveStockShortcut(input: StockShortcut) {
   try {
-    const { client } = await authorizeSettings(true)
+    const { client } = await authorizeSettings('shared')
     const shortcut = validateStockShortcut(input)
     const { data, error } = await client.from('stock_shortcuts')
       .update({ label: shortcut.label, url: shortcut.url, version: shortcut.version + 1 })

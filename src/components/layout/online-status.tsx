@@ -4,7 +4,7 @@ import { refreshOnlineData, useOnlineConnection } from '@/lib/production-board'
 import { createClient } from '@/lib/supabase/client'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { canAccessPage } from '@/lib/access-control'
+import { canAccessPage, homePath } from '@/lib/access-control'
 import { LoaderCircle } from 'lucide-react'
 
 // `className` styles the content wrapper (the dashboard uses it to fill the screen height).
@@ -33,7 +33,7 @@ export default function OnlineStatus({children,className}:{children:ReactNode;cl
     } finally { setRetrying(false) }
   }
   if (status.state === 'ready' && !canAccessPage(status.profile?.role, pathname)) {
-    return <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600"><p>Halaman ini tidak tersedia untuk role Anda.</p><Link href="/dashboard" className="mt-3 inline-block font-medium text-brand-600">Kembali ke Dashboard</Link></div>
+    return <div className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600"><p>Halaman ini tidak tersedia untuk role Anda.</p><Link href={homePath(status.profile?.role)} className="mt-3 inline-block font-medium text-brand-600">Kembali ke halaman utama</Link></div>
   }
   return <>
     {status.busy && <p role="status" className="fixed bottom-5 right-5 z-[60] rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">Menyimpan perubahan...</p>}

@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { supabaseConfig } from './config'
-import { canAccessPage } from '@/lib/access-control'
+import { canAccessPage, homePath, normalizeRole } from '@/lib/access-control'
 
 export async function updateSession(request: NextRequest) {
   const {url:projectUrl,key}=supabaseConfig()
@@ -64,8 +64,8 @@ export async function updateSession(request: NextRequest) {
   if (!publicPage) {
     if (!user) return redirectTo('/login')
     const { data: profile, error } = await supabase.from('profiles').select('role,is_active').eq('id', user.id).single()
-    if (error || !profile?.is_active || !canAccessPage(profile.role, '/dashboard')) return redirectTo('/login', 'access')
-    if (!canAccessPage(profile.role, pathname)) return redirectTo('/dashboard')
+    if (error || !profile?.is_active || !normalizeRole(profile.role)) return redirectTo('/login', 'access')
+    if (!canAccessPage(profile.role, pathname)) return redirectTo(homePath(profile.role))
   }
 
   return supabaseResponse

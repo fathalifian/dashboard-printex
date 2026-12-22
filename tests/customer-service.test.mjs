@@ -43,8 +43,8 @@ function actions(role, active = true, signedIn = true) {
   return { ...api, writes: () => writes, revalidated }
 }
 
-test('server actions allow Admin/Owner writes and deny operator, inactive and unsigned requests', async () => {
-  for (const role of ['owner', 'admin']) {
+test('every active role except Operator may change the help number; inactive, unknown and unsigned requests are denied', async () => {
+  for (const role of access.ROLES.filter(role => role !== 'operator')) {
     const api = actions(role)
     assert.deepEqual(await api.saveCustomerService('081234567890'), { number: '6281234567890', error: '' })
     assert.equal((await api.getCustomerService()).number, '6281234567890')
@@ -62,29 +62,33 @@ test('server actions allow Admin/Owner writes and deny operator, inactive and un
   assert.ok((await actions('operator', false).getCustomerService()).error)
 })
 
-test('the customer number for /lacak is separate, Admin/Owner only, and refreshes the public page', async () => {
+test('the customer number for /lacak is separate, closed to Operator, and refreshes the public page', async () => {
   const api = actions('admin')
   assert.deepEqual(await api.saveCustomerContact('0812 1111 2222'), { number: '6281211112222', error: '' })
   assert.equal((await api.getCustomerContact()).number, '6281211112222')
   assert.equal((await api.getCustomerService()).number, '', 'The internal help number is unchanged')
   assert.deepEqual(api.revalidated, ['/lacak'])
   const operator = actions('operator')
-  assert.ok((await operator.saveCustomerContact('081211112222')).error)
+  assert.match((await operator.saveCustomerContact('081211112222')).error, /hanya dapat melihat/)
   assert.equal(operator.writes(), 0)
+  assert.equal((await operator.getCustomerContact()).error, '')
 })
 
-test('settings authorization requires an active signed-in account; writes need Owner or Admin', async () => {
+test('settings authorization requires an active signed-in account; writes follow the role', async () => {
  let role='owner', active=true, signedIn=true
  const client={
   auth:{getUser:async()=>({data:{user:signedIn?{id:'user'}:null}})},
   from:()=>({select:()=>({eq:()=>({single:async()=>({data:{role,is_active:active}})})})}),
  }
  const api=compile('src/lib/settings-auth.ts',{'@/lib/supabase/server':{createClient:async()=>client},'@/lib/access-control':access})
- assert.equal((await api.authorizeSettings(true)).client,client)
- role='admin'; assert.equal((await api.authorizeSettings(true)).client,client)
+ for(role of ['owner','manager','admin']) for(const level of ['shared','production']) assert.equal((await api.authorizeSettings(level)).client,client)
+ for(role of ['customer_service','designer']) {
+  assert.equal((await api.authorizeSettings('shared')).client,client)
+  await assert.rejects(()=>api.authorizeSettings('production'),/Role Anda/,'Machines and working hours are closed')
+ }
  role='operator'
  assert.equal((await api.authorizeSettings()).client,client,'Operators may read settings')
- await assert.rejects(()=>api.authorizeSettings(true),/Admin dan Owner/)
+ for(const level of ['shared','production']) await assert.rejects(()=>api.authorizeSettings(level),/Role Anda/)
  role='central_owner'; await assert.rejects(()=>api.authorizeSettings(),/tidak memiliki akses/)
  role='owner'; active=false; await assert.rejects(()=>api.authorizeSettings(),/tidak memiliki akses/)
  active=true; signedIn=false; await assert.rejects(()=>api.authorizeSettings(),/login/)

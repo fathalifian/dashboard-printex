@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canAccessPage } from '@/lib/access-control'
+import { canAccessPage, homePath } from '@/lib/access-control'
 import CustomerServiceLink from './customer-service-link'
 
 const navigation = [
@@ -20,7 +20,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname()
   return (
     <aside className="workspace-sidebar" data-collapsed={collapsed}>
-      <Link href="/dashboard" className="workspace-brand" aria-label="Printex - beranda">
+      <Link href={homePath(profile?.role)} className="workspace-brand" aria-label="Printex - beranda">
         <Image src="/printex-brand.jpeg" alt="Logo Printex" width={44} height={44} sizes="44px" loading="eager" className="workspace-brand-logo" />
         <span className="workspace-brand-copy">
           <span className="workspace-brand-name">PRINTEX</span>
