@@ -322,8 +322,9 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
                             <span data-priority={order.customerType === 'priority'} title={order.customerType === 'priority' ? `${order.spkCode} · Customer prioritas` : order.spkCode} className="board-spk block break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
-                            <p title={order.customer} className="mt-0.5 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.customer}</p>
-                            {order.fileTitle && <p title={`Judul file: ${order.fileTitle}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Judul file: </span>{order.fileTitle}</p>}
+                            {/* The file title leads; an order without one shows its customer there. */}
+                            <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
+                            {order.fileTitle && <p title={`Customer: ${order.customer}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Customer: </span>{order.customer}</p>}
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
                               <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-medium">{order.productionType}</span><span>{order.meter} m</span>
                             </div>
