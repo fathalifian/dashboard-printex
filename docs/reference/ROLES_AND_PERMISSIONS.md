@@ -1,6 +1,6 @@
 # Roles & Permissions
 
-> Dokumen ini adalah desain awal. Role yang berlaku sekarang (Owner, Manager Branch, Admin, Customer Service, Designer, Operator) dan hak aksesnya ada di [supabase/manual/README.md](../../supabase/manual/README.md#role-akun).
+> Dokumen ini adalah desain awal. Role yang berlaku sekarang (Manager Branch, Customer Service, Designer, Operator) dan hak aksesnya ada di [supabase/manual/README.md](../../supabase/manual/README.md#role-akun).
 
 ## 1. Roles
 

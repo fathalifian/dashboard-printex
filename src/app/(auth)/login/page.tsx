@@ -26,7 +26,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{er
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Masuk ke Printex</h1>
         </div>
-        {error && <p role="alert" className="text-sm text-red-600">{error === 'access' ? 'Akun belum aktif atau akses tidak tersedia. Hubungi Owner.' : 'Login gagal. Periksa email, password, dan koneksi lalu coba lagi.'}</p>}
+        {error && <p role="alert" className="text-sm text-red-600">{error === 'access' ? 'Akun belum aktif atau akses tidak tersedia. Hubungi Manager Branch.' : 'Login gagal. Periksa email, password, dan koneksi lalu coba lagi.'}</p>}
         <LoginForm>
           <div className="gap-5 flex flex-col">
             <div>

@@ -21,7 +21,7 @@ await db.exec(readFileSync('supabase/SETUP.sql', 'utf8').replace(/CREATE EXTENSI
 
 const owner = '00000000-0000-4000-8000-0000000000b1', operator = '00000000-0000-4000-8000-0000000000b2'
 await db.query(`INSERT INTO auth.users(id,email) VALUES($1,'owner-produk@example.test'),($2,'operator-produk@example.test')`, [owner, operator])
-await db.query(`UPDATE profiles SET role='owner',is_active=true WHERE id=$1`, [owner])
+await db.query(`UPDATE profiles SET role='manager',is_active=true WHERE id=$1`, [owner])
 await db.query(`UPDATE profiles SET role='operator',is_active=true WHERE id=$1`, [operator])
 const as = async user => { await db.exec('RESET ROLE'); await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`, [user]); await db.exec('SET ROLE authenticated') }
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0]

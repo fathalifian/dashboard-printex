@@ -35,7 +35,7 @@ function setup(role, { duplicate = false, active = true, rpcError = null } = {})
 }
 
 test('account managers see their own account once, even when the RPC omits or repeats it', async () => {
-  for (const role of ['owner', 'manager']) {
+  for (const role of ['manager']) {
     for (const duplicate of [true, false]) {
       const api = setup(role, { duplicate })
       const result = await api.listManagedUsers()
@@ -50,7 +50,7 @@ test('account managers see their own account once, even when the RPC omits or re
 })
 
 test('other roles cannot list managed accounts, including through a direct server action', async () => {
-  for (const role of ['admin', 'customer_service', 'designer', 'operator', 'staff', 'central_owner']) {
+  for (const role of ['customer_service', 'designer', 'operator', 'staff', 'central_owner']) {
     const api = setup(role)
     const result = await api.listManagedUsers()
     assert.ok(result.error)
@@ -60,30 +60,30 @@ test('other roles cannot list managed accounts, including through a direct serve
 })
 
 test('other roles cannot change accounts and inactive accounts cannot list', async () => {
-  for (const role of ['admin', 'customer_service', 'designer', 'operator']) {
+  for (const role of ['customer_service', 'designer', 'operator']) {
     const api = setup(role)
     assert.ok((await api.addManagedUser({})).error)
     assert.ok((await api.updateManagedUser('other', {})).error)
     assert.ok((await api.deleteManagedUser('other')).error)
     assert.equal(api.lists(), 0)
   }
-  const result = await setup('owner', { active: false }).listManagedUsers()
+  const result = await setup('manager', { active: false }).listManagedUsers()
   assert.ok(result.error)
   assert.deepEqual(result.users, [])
 })
 
-test('every role can be given to a new account; only an Owner gives the Owner role', async () => {
+test('every role can be given to a new account; removed roles are refused', async () => {
   const input = role => ({ fullName: 'Baru', email: 'baru@example.com', password: 'contoh-uji-123', role, active: true })
-  for (const role of access.ROLES) assert.equal((await setup('owner').addManagedUser(input(role))).error, '', role)
+  for (const role of access.ROLES) assert.equal((await setup('manager').addManagedUser(input(role))).error, '', role)
   const manager = setup('manager')
-  assert.match((await manager.addManagedUser(input('owner'))).error, /Hanya Owner/)
+  for (const role of ['owner', 'admin']) assert.ok((await manager.addManagedUser(input(role))).error, role)
   assert.equal(manager.created(), 0, 'Refused before a login is created')
   assert.equal((await manager.addManagedUser(input('designer'))).error, '')
 })
 
 test('a database without the new roles gives a clear instruction and leaves no half-made login', async () => {
-  const api = setup('owner', { rpcError: { message: 'Nama, role, atau status akun tidak valid' } })
+  const api = setup('manager', { rpcError: { message: 'Nama, role, atau status akun tidak valid' } })
   const result = await api.addManagedUser({ fullName: 'Baru', email: 'baru@example.com', password: 'contoh-uji-123', role: 'designer', active: true })
-  assert.match(result.error, /16_role_akun\.sql/)
+  assert.match(result.error, /17_hapus_owner_admin\.sql/)
   assert.equal(api.removed(), 1)
 })

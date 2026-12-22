@@ -50,7 +50,7 @@ function actions(role, { active = true, signedIn = true, conflict = false } = {}
 }
 
 test('every active role except Operator can persist names and links', async () => {
-  for (const role of ['owner', 'manager', 'admin', 'customer_service', 'designer']) {
+  for (const role of ['manager', 'customer_service', 'designer']) {
     const api = actions(role)
     const result = await api.saveStockShortcut(input)
     assert.equal(result.error, '')
@@ -62,26 +62,26 @@ test('every active role except Operator can persist names and links', async () =
     assert.match((await api.saveStockShortcut(input)).error, /Role Anda tidak dapat/)
     assert.equal(api.writes(), 0)
   }
-  for (const api of [actions('owner', { active: false }), actions('owner', { signedIn: false }), actions('admin', { active: false }), actions('admin', { signedIn: false }), actions('unknown'), actions('central_owner')]) {
+  for (const api of [actions('manager', { active: false }), actions('manager', { signedIn: false }), actions('customer_service', { active: false }), actions('customer_service', { signedIn: false }), actions('unknown'), actions('central_owner')]) {
     assert.ok((await api.saveStockShortcut(input)).error)
     assert.equal(api.writes(), 0)
   }
 })
 
 test('invalid inputs and concurrent edits cannot silently overwrite saved shortcuts', async () => {
-  const admin = actions('admin')
+  const admin = actions('customer_service')
   assert.ok((await admin.saveStockShortcut({ ...input, url: 'javascript:alert(1)' })).error)
   assert.equal(admin.writes(), 0)
-  assert.match((await actions('admin', { conflict: true }).saveStockShortcut(input)).error, /diubah/)
+  assert.match((await actions('customer_service', { conflict: true }).saveStockShortcut(input)).error, /diubah/)
 })
 
-test('all roles get arrow-free links; Owner and Admin see edit buttons', () => {
+test('all roles get arrow-free links; every role except Operator sees edit buttons', () => {
   const jsx = (type, props) => ({ type, props })
   function all(node, predicate) {
     if (!node || typeof node !== 'object') return []
     return [...(predicate(node) ? [node] : []), ...[node.props?.children].flat(Infinity).flatMap(child => all(child, predicate))]
   }
-  for (const role of ['owner', 'admin', 'operator']) {
+  for (const role of ['manager', 'customer_service', 'designer', 'operator']) {
     const { default: Shortcuts } = compile('src/components/production/stock-shortcuts.tsx', {
       react: { useState: value => [Array.isArray(value) ? shortcuts.DEFAULT_STOCK_SHORTCUTS : value, () => {}], useRef: value => ({ current: value }), useEffect() {} },
       'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': { Sheet: 'Sheet', Pencil: 'Pencil', X: 'X' },
@@ -93,7 +93,7 @@ test('all roles get arrow-free links; Owner and Admin see edit buttons', () => {
     const links = all(tree, node => node.type === 'a')
     assert.equal(links.length, 2)
     assert.ok(links.every(link => link.props.target === '_blank' && link.props.rel.includes('noopener')))
-    assert.equal(all(tree, node => node.type === 'button').length, role === 'admin' || role === 'owner' ? 2 : 0)
+    assert.equal(all(tree, node => node.type === 'button').length, role !== 'operator' ? 2 : 0)
     assert.equal(all(tree, node => node.type === 'ExternalLink').length, 0)
   }
 })
@@ -110,7 +110,7 @@ test('stock loads through one direct read without server action requests', async
       react: { useState: value => [value, value => updates.push(value)], useRef: value => ({ current: value }), useEffect: fn => effects.push(fn) },
       'react/jsx-runtime': { jsx: () => null, jsxs: () => null },
       'lucide-react': {},
-      '@/lib/production-board': { useOnlineConnection: () => ({ profile: { id: 'user', role: 'owner' } }) },
+      '@/lib/production-board': { useOnlineConnection: () => ({ profile: { id: 'user', role: 'manager' } }) },
       '@/lib/access-control': access, '@/lib/stock-shortcuts': shortcuts,
       '@/app/(dashboard)/schedule/shortcut-actions': {},
       '@/lib/supabase/client': { createClient: () => ({ from(table) {

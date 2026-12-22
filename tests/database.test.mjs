@@ -23,7 +23,7 @@ for(const file of readdirSync('supabase/schema').filter(file=>file.endsWith('.sq
 const admin='00000000-0000-4000-8000-000000000001'
 const staff='00000000-0000-4000-8000-000000000002'
 await db.query(`INSERT INTO auth.users(id,email) VALUES($1,'admin@example.test'),($2,'staff@example.test')`,[admin,staff])
-await db.query(`UPDATE public.profiles SET role='owner',is_active=true WHERE id=$1`,[admin])
+await db.query(`UPDATE public.profiles SET role='manager',is_active=true WHERE id=$1`,[admin])
 await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[admin])
 await db.exec('SET ROLE authenticated')
 const input={customerName:'Test Customer',productionType:'DTF',meter:20,customerType:'regular',orderDate:'2026-09-07',dueDate:'2026-09-09',notes:''}
@@ -181,7 +181,7 @@ test('bundled setup equals the schema files and refuses a database that already 
   await db.exec(activate)
   await db.exec(activate)
   const profile=(await db.query("SELECT role,is_active FROM profiles WHERE id='99999999-0000-4000-8000-000000000001'")).rows[0]
-  assert.deepEqual(profile,{role:'owner',is_active:true})
+  assert.deepEqual(profile,{role:'manager',is_active:true})
 })
 
 test('optional design and DTF Press skips create no events for skipped stages',async()=>{
@@ -215,8 +215,8 @@ test('user management restricts access, protects self, and disables deleted acco
   await assert.rejects(()=>manage(admin,null,null,false,true),/akun sendiri/)
   await assert.rejects(()=>manage(staff,'Staf','invalid-role',true),/tidak valid/)
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[staff])
-  await assert.rejects(()=>db.query('SELECT * FROM public.printex_list_users()'),/Owner/)
-  await assert.rejects(()=>manage(staff,'Staf','owner',true),/Owner/)
+  await assert.rejects(()=>db.query('SELECT * FROM public.printex_list_users()'),/Manager Branch/)
+  await assert.rejects(()=>manage(staff,'Staf','manager',true),/Manager Branch/)
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[admin])
   const count=(await db.query('SELECT count(*)::int AS n FROM process_history')).rows[0].n
   await manage(staff,null,null,false,true)
@@ -232,7 +232,7 @@ test('hard deletion removes Auth and profile while preserving finalized orders a
   const owner='dddddddd-0000-4000-8000-000000000001'
   const key='eeeeeeee-0000-4000-8000-000000000001'
   await db.query("INSERT INTO auth.users(id,email) VALUES($1,'removed@example.test')",[owner])
-  await db.query("UPDATE profiles SET role='admin',is_active=true WHERE id=$1",[owner])
+  await db.query("UPDATE profiles SET role='customer_service',is_active=true WHERE id=$1",[owner])
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[owner])
   await db.exec('SET ROLE authenticated')
   await mutate('create',input,null,key)
@@ -274,7 +274,7 @@ test('operator permissions are enforced by RPC and RLS across every board stage'
     await assert.rejects(()=>mutate(action,{...input,spkCode:'FORGED',role:'owner'},rows[0].version,rows[0].id),error=>error.code==='42501')
   }
   await assert.rejects(()=>db.query('SELECT * FROM public.printex_list_users()'),error=>error.code==='42501')
-  await assert.rejects(()=>db.query("SELECT public.printex_manage_user($1,'Forged','owner',true,false)",[operator]),error=>error.code==='42501')
+  await assert.rejects(()=>db.query("SELECT public.printex_manage_user($1,'Forged','manager',true,false)",[operator]),error=>error.code==='42501')
   for(const statement of ["UPDATE orders SET notes='forged'", "INSERT INTO customers(name) VALUES('forged')", "UPDATE profiles SET role='owner'", 'DELETE FROM process_history']) {
     await assert.rejects(()=>db.query(statement),error=>error.code==='42501')
   }
@@ -309,7 +309,7 @@ test('operator permissions are enforced by RPC and RLS across every board stage'
 
 test('removed roles stay invalid',async()=>{
   await db.exec('RESET ROLE')
-  for(const role of ['superadmin','staff','central_owner']) await assert.rejects(()=>db.query('UPDATE profiles SET role=$2 WHERE id=$1',[admin,role]),/profiles_role_check/)
+  for(const role of ['owner','admin','superadmin','staff','central_owner']) await assert.rejects(()=>db.query('UPDATE profiles SET role=$2 WHERE id=$1',[admin,role]),/profiles_role_check/)
 })
 
 test('customer service contact is shared, read-only for Operator and protected by RLS', async () => {
@@ -317,7 +317,7 @@ test('customer service contact is shared, read-only for Operator and protected b
   const csOwner = '77777777-0000-4000-8000-000000000001'
   const csAdmin = '77777777-0000-4000-8000-000000000002'
   const csOperator = '77777777-0000-4000-8000-000000000003'
-  for (const [uid, role] of [[csOwner, 'owner'], [csAdmin, 'admin'], [csOperator, 'operator']]) {
+  for (const [uid, role] of [[csOwner, 'manager'], [csAdmin, 'customer_service'],[csOperator, 'operator']]) {
     await db.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [uid, role+'-cs@example.test'])
     await db.query('UPDATE profiles SET role=$2,is_active=true WHERE id=$1', [uid, role])
   }
@@ -357,7 +357,7 @@ test('optional photos enforce private storage, ownership roles, concurrency, and
   const path = `${orderId}/aaaaaaaa-3333-4000-8000-000000000001.jpg`
   const replacement = `${orderId}/aaaaaaaa-3333-4000-8000-000000000002.png`
   await db.query("INSERT INTO auth.users(id,email) VALUES($1,'photo-owner@test.local'),($2,'photo-operator@test.local')", [owner, operator])
-  await db.query("UPDATE profiles SET role=CASE WHEN id=$1 THEN 'owner' ELSE 'operator' END,is_active=true WHERE id IN ($1,$2)", [owner, operator])
+  await db.query("UPDATE profiles SET role=CASE WHEN id=$1 THEN 'manager' ELSE 'operator' END,is_active=true WHERE id IN ($1,$2)", [owner, operator])
   const user = id => db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [id])
   const row = async () => (await db.query('SELECT * FROM orders WHERE id=$1', [orderId])).rows[0]
   const link = (path, version) => db.query('SELECT printex_set_order_photo($1,$2,$3)', [orderId, version, path])
@@ -459,7 +459,7 @@ test('shared stock shortcuts persist Owner/Admin edits while RLS denies Operator
   const shortcutAdmin = 'dddddddd-1111-4000-8000-000000000001'
   const shortcutOwner = 'dddddddd-1111-4000-8000-000000000002'
   const shortcutOperator = 'dddddddd-1111-4000-8000-000000000003'
-  for (const [id, role] of [[shortcutAdmin, 'admin'], [shortcutOwner, 'owner'], [shortcutOperator, 'operator']]) {
+  for (const [id, role] of [[shortcutAdmin, 'customer_service'], [shortcutOwner, 'manager'],[shortcutOperator, 'operator']]) {
     await db.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [id, `${role}-shortcut@test.local`])
     await db.query('UPDATE profiles SET role=$2,is_active=true WHERE id=$1', [id, role])
   }
@@ -519,7 +519,7 @@ test('optional WhatsApp persists, supports empty values, and survives edits from
 test('incremental cursor records deletes, denies anonymous reads and rolls back with failed transactions',async()=>{
  await db.exec('RESET ROLE')
  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)",[admin])
- await db.query("UPDATE profiles SET role='owner',is_active=true WHERE id=$1",[admin])
+ await db.query("UPDATE profiles SET role='manager',is_active=true WHERE id=$1",[admin])
  await db.exec('SET ROLE authenticated')
  const start=(await db.query('SELECT printex_sync_changes(NULL) AS s')).rows[0].s
  await db.exec('RESET ROLE')

@@ -31,7 +31,7 @@ ${setup}`,
 -- DIHAPUS PERMANEN: semua order, customer, riwayat, laporan, catatan Mulai/Selesai, jam operator, serta
 --   seluruh tabel, fungsi dan aturan lama di skema public.
 -- Aman dijalankan ulang, juga bila percobaan sebelumnya terhenti di tengah. Dibatalkan tanpa perubahan bila
--- tidak ada akun Owner aktif yang ikut dipertahankan. Setelah selesai, semua pengguna perlu me-refresh halaman.
+-- tidak ada akun Manager Branch (dulu Owner) aktif yang ikut dipertahankan. Setelah selesai, semua pengguna perlu me-refresh halaman.
 
 ${read('supabase/reset/backup.sql')}
 -- ===== Bagian 2: bangun seluruh struktur database =====

@@ -1,6 +1,6 @@
 # SQL yang dijalankan manual di Supabase
 
-Printex memakai **satu lokasi produksi: Salatiga** (tanpa cabang, tanpa Owner Pusat). Role akun: Owner, Manager Branch, Admin, Customer Service, Designer, Operator ([rincian](#role-akun)).
+Printex memakai **satu lokasi produksi: Salatiga** (tanpa cabang, tanpa Owner Pusat). Role akun: Manager Branch, Customer Service, Designer, Operator ([rincian](#role-akun)).
 
 Jalankan di **Supabase → SQL Editor → New query**. Buka file di VS Code, tekan Ctrl+A lalu Ctrl+C, tempel di SQL Editor, lalu klik **Run**. Tunggu sampai muncul hasil sebelum lanjut ke langkah berikutnya.
 
@@ -10,7 +10,7 @@ Jalankan di **Supabase → SQL Editor → New query**. Buka file di VS Code, tek
 | 2 | [`2_DATA_UJI_7_HARI.sql`](2_DATA_UJI_7_HARI.sql) | Opsional: membuat data simulasi 7 hari terakhir. Boleh diulang kapan saja. |
 | 3 | [`3_RESET_GO_LIVE.sql`](3_RESET_GO_LIVE.sql) | Nanti, sekali, sebelum dipakai sungguhan: mengosongkan semua order. Akun dan pengaturan tetap ada. |
 
-Dari database cabang lama hanya akun dan pengaturan **Salatiga** yang dipertahankan; akun Owner Pusat dan akun cabang lain dihapus. Langkah 1 dibatalkan tanpa perubahan bila tidak ada akun **Owner** aktif yang ikut dipertahankan, agar tidak ada yang terkunci di luar sistem. Setelah langkah 1 atau 2, semua pengguna perlu me-refresh halaman (F5).
+Dari database cabang lama hanya akun dan pengaturan **Salatiga** yang dipertahankan; akun Owner Pusat dan akun cabang lain dihapus. Langkah 1 dibatalkan tanpa perubahan bila tidak ada akun **Manager Branch** (dulu Owner) aktif yang ikut dipertahankan, agar tidak ada yang terkunci di luar sistem. Setelah langkah 1 atau 2, semua pengguna perlu me-refresh halaman (F5).
 
 ## Pembaruan database yang sudah berjalan
 
@@ -20,26 +20,27 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 |---|---|
 | [`../schema/14_riwayat_dan_lacak.sql`](../schema/14_riwayat_dan_lacak.sql) | Riwayat aktivitas order (siapa mengubah apa dan kapan), nomor WhatsApp untuk pelanggan di halaman Lacak, dan pembatasan pencarian Lacak lewat server. |
 | [`../schema/15_waktu_tunggu_pengerjaan.sql`](../schema/15_waktu_tunggu_pengerjaan.sql) | Tombol **Mulai** di Proses Desain, Sublim, dan Press untuk waktu tunggu dan waktu pengerjaan. Waktu pengerjaan berhenti saat order digeser ke tahap berikutnya. |
-| [`../schema/16_role_akun.sql`](../schema/16_role_akun.sql) | Role **Manager Branch**, **Customer Service**, dan **Designer**, serta batas akses Operator. Akun yang sudah ada tidak berubah. |
+| [`../schema/16_role_akun.sql`](../schema/16_role_akun.sql) | Role **Manager Branch**, **Customer Service**, dan **Designer**, serta batas akses Operator. |
+| [`../schema/17_hapus_owner_admin.sql`](../schema/17_hapus_owner_admin.sql) | Menghapus role Owner dan Admin. Akun Owner otomatis menjadi **Manager Branch**, akun Admin menjadi **Customer Service**. Login dan password tetap. |
 
-Jalankan berurutan. Bila file 05, 06, 07, 12, atau 13 pernah dijalankan ulang, jalankan lagi file 16 sesudahnya karena file 16 memperbarui fungsi yang sama.
+Jalankan berurutan. Bila file 05, 06, 07, 12, atau 13 pernah dijalankan ulang, jalankan lagi file 16 lalu 17 sesudahnya karena keduanya memperbarui fungsi yang sama. File 17 selalu yang terakhir.
 
 ## Role akun
 
-| Fitur | Owner | Manager Branch | Admin | Customer Service | Designer | Operator |
-|---|---|---|---|---|---|---|
-| Board Produksi | Ya | Ya | Ya | Ya | Ya | Ya, pindah antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai |
-| Laporan Arsip | Ya | Ya | Ya | Ya | Ya | Ya, tanpa detail order |
-| Dashboard, Laporan Proses, tambah/edit/hapus order | Ya | Ya | Ya | Ya | Ya | Tidak |
-| Pengaturan produk, link stok | Ya | Ya | Ya | Ya | Ya | Tidak |
-| Mesin produksi, waktu kerja | Ya | Ya | Ya | Tidak | Tidak | Tidak |
-| Akun pengguna | Ya | Ya, kecuali akun Owner | Tidak | Tidak | Tidak | Tidak |
-| Akun saya | Ya | Ya | Ya | Ya | Ya | Ya |
-| WhatsApp CS | Ya | Ya | Ya | Ya | Ya | Hanya melihat |
+| Fitur | Manager Branch | Customer Service | Designer | Operator |
+|---|---|---|---|---|
+| Board Produksi | Ya | Ya | Ya | Ya, pindah antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai |
+| Laporan Arsip | Ya | Ya | Ya | Ya, tanpa detail order |
+| Dashboard, Laporan Proses, tambah/edit/hapus order | Ya | Ya | Ya | Tidak |
+| Pengaturan produk, link stok | Ya | Ya | Ya | Tidak |
+| Mesin produksi, waktu kerja | Ya | Tidak | Tidak | Tidak |
+| Akun pengguna | Ya | Tidak | Tidak | Tidak |
+| Akun saya | Ya | Ya | Ya | Ya |
+| WhatsApp CS | Ya | Ya | Ya | Hanya melihat |
 
 Batas ini diperiksa di menu, di server, dan di database. Operator tetap dapat membaca data order di database karena board membutuhkannya.
 
-Membuat akun: masuk sebagai Owner → **Pusat Admin → Akun pengguna → Tambah Pengguna**, isi nama, email, password awal, dan role. Pakai alamat email yang benar-benar dimiliki perusahaan: siapa pun yang memegang kotak masuknya dapat mengganti password lewat **Lupa kata sandi**.
+Membuat akun: masuk sebagai Manager Branch → **Pusat Admin → Akun pengguna → Tambah Pengguna**, isi nama, email, password awal, dan role. Pakai alamat email yang benar-benar dimiliki perusahaan: siapa pun yang memegang kotak masuknya dapat mengganti password lewat **Lupa kata sandi**.
 
 ## Lupa kata sandi (sekali atur di Supabase)
 
@@ -51,7 +52,7 @@ Membuat akun: masuk sebagai Owner → **Pusat Admin → Akun pengguna → Tambah
 ## Project Supabase baru (kosong)
 
 1. Jalankan [`1_RESET_STRUKTUR_DATABASE.sql`](1_RESET_STRUKTUR_DATABASE.sql) (atau [`../SETUP.sql`](../SETUP.sql)).
-2. Buat akun Owner di Authentication → Users, lalu jalankan [`../ACTIVATE_ADMIN.sql`](../ACTIVATE_ADMIN.sql).
+2. Buat akun Manager Branch di Authentication → Users, lalu jalankan [`../ACTIVATE_ADMIN.sql`](../ACTIVATE_ADMIN.sql).
 
 ## Sumber file
 

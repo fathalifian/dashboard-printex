@@ -16,7 +16,7 @@ const machineLib = compile('src/lib/production-machines.ts')
 const image = { type: 'image/jpeg', size: 1024, name: 'photo.jpg' }
 const tick = () => new Promise(resolve => setTimeout(resolve, 0))
 
-function harness({ role = 'owner', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF' } = {}) {
+function harness({ role = 'manager', stage = 'done', busy = false, fail = false, machines = null, productionType = 'DTF' } = {}) {
   const state = [], uploads = [], moves = [], assignments = []
   let cursor = 0
   const jsx = (type, props) => ({ type, props })

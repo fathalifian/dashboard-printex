@@ -71,7 +71,7 @@ test('optional Redis failures fall back and activate a short circuit breaker', a
 })
 
 function service() {
-  const state = { user: 'owner-a', role: 'owner', active: true, reads: 0, pending: false }
+  const state = { user: 'owner-a', role: 'manager', active: true, reads: 0, pending: false }
   const client = {
     auth: { getUser: async () => ({ data: { user: state.user ? { id: state.user } : null } }) },
     from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { role: state.role, is_active: state.active } }) }) }) }),
@@ -95,7 +95,7 @@ test('cached reports recheck identity, account activity and role', async () => {
   await api.readReport(input); await api.readReport(input); assert.equal(state.reads, 1)
   state.active = false; await assert.rejects(api.readReport(input), error => error.status === 403)
   state.active = true; state.role = 'central_owner'; await assert.rejects(api.readReport(input), error => error.status === 403)
-  state.role = 'owner'; state.user = 'owner-b'; await api.readReport(input); assert.equal(state.reads, 2)
+  state.role = 'manager'; state.user = 'owner-b'; await api.readReport(input); assert.equal(state.reads, 2)
   state.user = null; await assert.rejects(api.readReport(input), error => error.status === 401)
 })
 
@@ -108,8 +108,8 @@ test('operators read summaries and archive details but no other details; pending
   const details = p_metric => request({ rpc: 'printex_report_details', args: { ...request().args, p_metric } })
   for (const metric of ['process', 'timing', 'production']) await assert.rejects(api.readReport(details(metric)), error => error.status === 403)
   await api.readReport(details('archive')); assert.equal(state.reads, 5)
-  for (const role of ['admin', 'manager', 'customer_service', 'designer']) { state.role = role; await api.readReport(details('process')) }
-  assert.equal(state.reads, 9)
+  for (const role of ['manager', 'customer_service', 'designer']) { state.role = role; await api.readReport(details('process')) }
+  assert.equal(state.reads, 8)
 })
 
 test('report transport handles session redirects and passes refresh bypass explicitly', async () => {

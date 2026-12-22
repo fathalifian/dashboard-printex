@@ -2,7 +2,7 @@
 -- Bekerja dari kondisi apa pun: database cabang lama (hanya Salatiga dipertahankan), database lama
 -- tanpa cabang, database satu lokasi yang sudah ada, atau reset sebelumnya yang terhenti di tengah.
 DO $$
-DECLARE salatiga uuid; owners integer; had_profiles boolean;
+DECLARE salatiga uuid; managers integer; had_profiles boolean;
 BEGIN
  had_profiles := to_regclass('public.profiles') IS NOT NULL;
  IF NOT had_profiles AND to_regnamespace('printex_keep') IS NOT NULL THEN
@@ -39,7 +39,7 @@ BEGIN
    END IF;
   ELSIF had_profiles THEN
    -- Database tanpa cabang (lama atau satu lokasi): semua akun ikut; nama role lama dikonversi.
-   EXECUTE 'INSERT INTO printex_keep.profiles SELECT p.id,p.full_name,CASE p.role WHEN ''superadmin'' THEN ''owner'' WHEN ''staff'' THEN ''operator'' ELSE p.role END,p.is_active
+   EXECUTE 'INSERT INTO printex_keep.profiles SELECT p.id,p.full_name,CASE p.role WHEN ''superadmin'' THEN ''manager'' WHEN ''staff'' THEN ''operator'' ELSE p.role END,p.is_active
     FROM public.profiles p JOIN auth.users u ON u.id=p.id WHERE p.role IN (''owner'',''manager'',''admin'',''customer_service'',''designer'',''operator'',''superadmin'',''staff'') AND u.deleted_at IS NULL';
    IF to_regclass('public.production_settings') IS NOT NULL THEN
     EXECUTE 'INSERT INTO printex_keep.settings SELECT shifts,shift_hours,planned_downtime_minutes,operators_printing,operators_dtf,operators_press,operators_design,design_orders_per_hour FROM public.production_settings';
@@ -68,10 +68,10 @@ BEGIN
    END IF;
   END IF;
 
-  -- Pengaman: jangan sampai tidak ada yang bisa login sebagai Owner.
-  SELECT count(*) INTO owners FROM printex_keep.profiles WHERE role='owner' AND is_active;
-  IF had_profiles AND owners = 0 THEN
-   RAISE EXCEPTION 'Tidak ada akun Owner aktif yang ikut disimpan. Jadikan satu akun sebagai Owner (Salatiga) dulu di Pusat Admin → Akun, lalu jalankan reset lagi. Tidak ada yang diubah.';
+  -- Pengaman: jangan sampai tidak ada yang bisa login sebagai Manager Branch (role lama: Owner).
+  SELECT count(*) INTO managers FROM printex_keep.profiles WHERE role IN ('manager','owner') AND is_active;
+  IF had_profiles AND managers = 0 THEN
+   RAISE EXCEPTION 'Tidak ada akun Manager Branch aktif yang ikut disimpan. Jadikan satu akun sebagai Manager Branch dulu di Pusat Admin → Akun, lalu jalankan reset lagi. Tidak ada yang diubah.';
   END IF;
   -- Akun yang tidak ikut ke Salatiga (Owner Pusat dan akun cabang lain) dihapus loginnya.
   CREATE TABLE printex_keep.removed_users (id uuid);

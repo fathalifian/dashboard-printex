@@ -6,7 +6,7 @@ import ts from 'typescript'
 
 const codes=['ORDER_IN','DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE','ARCHIVE']
 function backend(incremental = false, scoped = false, summaries = false) {
-  const state={orders:[],customers:[],production_steps:codes.map((code,index)=>({id:String(index),code})),process_history:[],profiles:[{id:'user',full_name:'Admin',role:'owner',is_active:true}]}
+  const state={orders:[],customers:[],production_steps:codes.map((code,index)=>({id:String(index),code})),process_history:[],profiles:[{id:'user',full_name:'Admin',role:'manager',is_active:true}]}
   let revision=0
   const seen=new Map(), changes=new Map()
   const subscriptions=[], channels=[]
@@ -174,7 +174,7 @@ test('paged histories publish atomically and a failed later page can be retried 
 })
 
 test('realtime covers every business row and only the own profile, ignores unknown deletes, and keeps one channel per account',async()=>{
- const b=backend(true);b.state.profiles[0].role='admin'
+ const b=backend(true);b.state.profiles[0].role='customer_service'
  const a=device(b.client);a.board.useOnlineConnection()
  await waitFor(()=>a.board.useOnlineConnection().realtime)
  let reads=0;const rpc=b.client.rpc;b.client.rpc=async(...args)=>{if(args[0]==='printex_sync_changes')reads++;return rpc(...args)}
@@ -186,13 +186,13 @@ test('realtime covers every business row and only the own profile, ignores unkno
  const deletion=subscriptions.find(item=>item.filter.table==='profiles'&&item.filter.event==='DELETE')
  deletion.callback({old:{id:'unknown-order'}})
  await new Promise(resolve=>setTimeout(resolve,350));assert.equal(reads,0)
- b.state.profiles[0].role='owner';await a.board.refreshOnlineData()
+ b.state.profiles[0].role='manager';await a.board.refreshOnlineData()
  assert.ok(!current.removed,'A role change keeps the same channel')
  assert.equal(b.channels.length,1)
 })
 
 test('a primary-key-only delete removes a cached order through incremental sync',async()=>{
- const b=backend(true);b.state.profiles[0].role='admin'
+ const b=backend(true);b.state.profiles[0].role='customer_service'
  const a=device(b.client);a.board.useOnlineConnection()
  await waitFor(()=>a.board.useOnlineConnection().realtime)
  await a.board.addOrder({customerName:'Test',productionType:'DTF',meter:1,customerType:'regular',orderDate:'2026-10-01',dueDate:'2026-10-02',notes:''},'delete-me')

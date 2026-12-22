@@ -51,11 +51,11 @@ test('every active role except Operator may change the help number; inactive, un
     assert.equal((await api.saveCustomerService('')).error, '')
     assert.equal(api.writes(), 2)
   }
-  for (const api of [actions('operator'), actions('central_owner'), actions('owner', false), actions('admin', true, false), actions('unknown')]) {
+  for (const api of [actions('operator'), actions('central_owner'), actions('manager', false), actions('customer_service', true, false), actions('unknown')]) {
     assert.ok((await api.saveCustomerService('081234567890')).error)
     assert.equal(api.writes(), 0)
   }
-  const api = actions('admin')
+  const api = actions('customer_service')
   assert.ok((await api.saveCustomerService('not-a-number')).error)
   assert.equal(api.writes(), 0)
   assert.equal((await actions('operator').getCustomerService()).error, '')
@@ -63,7 +63,7 @@ test('every active role except Operator may change the help number; inactive, un
 })
 
 test('the customer number for /lacak is separate, closed to Operator, and refreshes the public page', async () => {
-  const api = actions('admin')
+  const api = actions('customer_service')
   assert.deepEqual(await api.saveCustomerContact('0812 1111 2222'), { number: '6281211112222', error: '' })
   assert.equal((await api.getCustomerContact()).number, '6281211112222')
   assert.equal((await api.getCustomerService()).number, '', 'The internal help number is unchanged')
@@ -75,13 +75,13 @@ test('the customer number for /lacak is separate, closed to Operator, and refres
 })
 
 test('settings authorization requires an active signed-in account; writes follow the role', async () => {
- let role='owner', active=true, signedIn=true
+ let role='manager', active=true, signedIn=true
  const client={
   auth:{getUser:async()=>({data:{user:signedIn?{id:'user'}:null}})},
   from:()=>({select:()=>({eq:()=>({single:async()=>({data:{role,is_active:active}})})})}),
  }
  const api=compile('src/lib/settings-auth.ts',{'@/lib/supabase/server':{createClient:async()=>client},'@/lib/access-control':access})
- for(role of ['owner','manager','admin']) for(const level of ['shared','production']) assert.equal((await api.authorizeSettings(level)).client,client)
+ for(role of ['manager']) for(const level of ['shared','production']) assert.equal((await api.authorizeSettings(level)).client,client)
  for(role of ['customer_service','designer']) {
   assert.equal((await api.authorizeSettings('shared')).client,client)
   await assert.rejects(()=>api.authorizeSettings('production'),/Role Anda/,'Machines and working hours are closed')
@@ -90,6 +90,6 @@ test('settings authorization requires an active signed-in account; writes follow
  assert.equal((await api.authorizeSettings()).client,client,'Operators may read settings')
  for(const level of ['shared','production']) await assert.rejects(()=>api.authorizeSettings(level),/Role Anda/)
  role='central_owner'; await assert.rejects(()=>api.authorizeSettings(),/tidak memiliki akses/)
- role='owner'; active=false; await assert.rejects(()=>api.authorizeSettings(),/tidak memiliki akses/)
+ role='manager'; active=false; await assert.rejects(()=>api.authorizeSettings(),/tidak memiliki akses/)
  active=true; signedIn=false; await assert.rejects(()=>api.authorizeSettings(),/login/)
 })

@@ -138,7 +138,7 @@ async function fetchSnapshot() {
   if(profileError)throw profileError
   if(!profile?.is_active)throw new Error('Akses akun sudah dinonaktifkan. Hubungi admin.')
   const role = normalizeRole(profile.role)
-  if (!role) throw new Error('Role akun tidak valid. Hubungi Owner.')
+  if (!role) throw new Error('Role akun tidak valid. Hubungi Manager Branch.')
   if(connection.reportSummariesEnabled && metadataView && !snapshotWindow.orderId) {
     if(revision!==dataRevision){refreshAgain=true;return}
     orders=EMPTY_ORDERS;active=EMPTY_ORDERS;production=EMPTY_ORDERS;history=EMPTY_HISTORY;rowCache={};cacheScope='';syncCursor=null
@@ -327,7 +327,7 @@ async function start() {
     if(profileError) throw profileError
     if(!profile?.is_active) throw new Error('Akun belum diaktifkan sebagai karyawan. Hubungi admin.')
     const role = normalizeRole(profile.role)
-    if (!role) throw new Error('Role akun tidak valid. Hubungi Owner.')
+    if (!role) throw new Error('Role akun tidak valid. Hubungi Manager Branch.')
     setConnection({profile:{...profile,role}})
     const {data:ready,error:setupError}=await readRequest(db().rpc('printex_online_status'))
     // An older structure (including the multi-branch one) reports another schema version.

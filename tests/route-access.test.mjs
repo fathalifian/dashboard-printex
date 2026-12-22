@@ -35,19 +35,21 @@ test('operator direct requests and prefetched RSC payloads cannot open restricte
   }
   for(const path of ['/schedule','/archives','/admin','/admin/customer-service','/admin/profil']) assert.equal((await middleware('operator')(new NextRequest('https://printex.example'+path))).status,200)
 })
-test('owner/admin access, inactive accounts, unknown roles and unauthenticated redirects',async()=>{
+test('manager, customer service and designer access, inactive accounts, unknown roles and unauthenticated redirects',async()=>{
   const request=path=>new NextRequest('https://printex.example'+path)
-  for(const role of ['owner','manager','admin','customer_service','designer']) assert.equal((await middleware(role)(request('/orders/new'))).status,200)
-  assert.equal((await middleware('owner')(request('/settings/users'))).status,200)
+  for(const role of ['manager', 'customer_service', 'designer']) assert.equal((await middleware(role)(request('/orders/new'))).status,200)
+  assert.equal((await middleware('manager')(request('/settings/users'))).status,200)
   // Pusat Admin: closed menus cannot be opened by URL.
   for (const role of ['customer_service','designer']) {
     for (const path of ['/admin/mesin','/admin/waktu-kerja','/admin/akun','/settings/users']) assert.equal((await middleware(role)(request(path))).headers.get('location'),'https://printex.example/dashboard',`${role}: ${path}`)
     for (const path of ['/admin','/admin/pengaturan-produk','/admin/link-stok','/admin/customer-service','/admin/profil']) assert.equal((await middleware(role)(request(path))).status,200,`${role}: ${path}`)
   }
   assert.equal((await middleware('manager')(request('/admin/akun'))).status,200)
-  for (const role of ['owner', 'manager', 'admin']) assert.equal((await middleware(role)(request('/admin/mesin'))).status,200)
-  assert.equal((await middleware('admin')(request('/admin/akun'))).status,307)
+  for (const role of ['manager']) assert.equal((await middleware(role)(request('/admin/mesin'))).status,200)
+  // Accounts whose row still says owner or admin work before the migration runs.
   assert.equal((await middleware('owner')(request('/admin/akun'))).status,200)
+  assert.equal((await middleware('admin')(request('/admin/akun'))).status,307)
+  assert.equal((await middleware('manager')(request('/admin/akun'))).status,200)
   assert.equal((await middleware('central_owner')(request('/admin/mesin'))).headers.get('location'),'https://printex.example/login?error=access','The removed central owner role has no access')
   for(const handler of [middleware('operator',false),middleware('unknown')]) {
     assert.equal((await handler(request('/dashboard'))).headers.get('location'),'https://printex.example/login?error=access')
@@ -64,7 +66,7 @@ test('the public order tracking page is reachable without login, other pages sti
 })
 
 test('API requests reach their authentication handler without page redirects and retain refreshed cookies',async()=>{
-  for(const handler of [middleware('operator'),middleware('operator',true,false),middleware('owner',false)]) {
+  for(const handler of [middleware('operator'),middleware('operator',true,false),middleware('manager',false)]) {
     const response=await handler(new NextRequest('https://printex.example/api/reports'))
     assert.equal(response.status,200)
     assert.equal(response.headers.get('location'),null)

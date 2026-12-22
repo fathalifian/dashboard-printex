@@ -7,7 +7,7 @@ import ts from 'typescript'
 const require=createRequire(import.meta.url)
 const codes={incoming:'ORDER_IN',design:'DESIGN',design_done:'DESIGN_DONE',printing:'PRINTING',press:'PRESS',done:'DONE'}
 function setup(){
- const status={state:'ready',profile:{id:'owner',role:'owner'},reportSummariesEnabled:true}
+ const status={state:'ready',profile:{id:'owner',role:'manager'},reportSummariesEnabled:true}
  const calls=[];const effects=[];let reply
  const exports={}
  const js=ts.transpileModule(readFileSync(new URL('./report-summaries.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
@@ -40,7 +40,7 @@ test('saved report readers deduplicate dashboard cards and keep dates and accoun
  effects.splice(0).forEach(fn=>fn())
  assert.deepEqual(calls[1].args,{p_start:'2026-09-02',p_end:'2026-09-02'})
  respond({rows:[],pending:false});await flush()
- status.profile={id:'other',role:'admin'}
+ status.profile={id:'other',role:'customer_service'}
  assert.equal(lib.useDailySummary('2026-09-01','2026-09-01').loading,true)
 })
 test('pending or failed summaries never publish partial counts as complete',async()=>{

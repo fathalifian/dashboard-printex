@@ -2,12 +2,12 @@
 DO $$
 DECLARE s record;
 BEGIN
- -- Akun: login dan password tetap; profil dibuat lagi dengan role dan status sebelumnya.
+ -- Akun: login dan password tetap; profil dibuat lagi dengan role dan status sebelumnya (Owner lama menjadi Manager Branch, Admin lama menjadi Customer Service).
  INSERT INTO public.profiles(id,full_name,role,is_active)
-  SELECT k.id,k.full_name,k.role,k.is_active FROM printex_keep.profiles k JOIN auth.users u ON u.id=k.id
+  SELECT k.id,k.full_name,CASE k.role WHEN 'owner' THEN 'manager' WHEN 'admin' THEN 'customer_service' ELSE k.role END,k.is_active FROM printex_keep.profiles k JOIN auth.users u ON u.id=k.id
  ON CONFLICT (id) DO UPDATE SET full_name=excluded.full_name,role=excluded.role,is_active=excluded.is_active,updated_at=now();
- IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE role='owner' AND is_active) THEN
-  RAISE NOTICE 'Belum ada akun Owner. Buat akun di Authentication → Users, lalu jalankan supabase/ACTIVATE_ADMIN.sql.';
+ IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE role='manager' AND is_active) THEN
+  RAISE NOTICE 'Belum ada akun Manager Branch. Buat akun di Authentication → Users, lalu jalankan supabase/ACTIVATE_ADMIN.sql.';
  END IF;
 
  -- Waktu kerja dan operator standar (tanpa cadangan: standar 9 jam, istirahat & setup 2 jam).

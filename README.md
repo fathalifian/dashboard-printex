@@ -41,7 +41,7 @@ docs/                  Dokumentasi operasional; docs/reference/ = desain awal
 
 Satu lokasi produksi (Salatiga), tanpa cabang. Untuk membangun atau membangun ulang database, jalankan `supabase/manual/1_RESET_STRUKTUR_DATABASE.sql` di Supabase SQL Editor: struktur lama dihapus dan dibangun ulang, akun dan pengaturan dipertahankan, order terhapus. File itu dan `supabase/SETUP.sql` disusun dari `supabase/reset` dan `supabase/schema` dengan `npm run db:setup` (`npm run check` memastikan keduanya selalu sesuai). Lihat [supabase/manual/README.md](supabase/manual/README.md). Perintah generator hanya menulis file lokal.
 
-Database yang sudah berjalan cukup menjalankan file skema baru, misalnya `supabase/schema/16_role_akun.sql` (role Manager Branch, Customer Service, dan Designer). Daftar file dan tabel hak akses tiap role ada di README tersebut. Fitur **Lupa kata sandi** membutuhkan Redirect URL di Supabase; langkahnya ada di README yang sama. `NEXT_PUBLIC_SITE_URL` (opsional) menentukan alamat di email reset; tanpa variabel ini dipakai alamat website yang sedang dibuka.
+Database yang sudah berjalan cukup menjalankan file skema baru, misalnya `supabase/schema/17_hapus_owner_admin.sql` (role Owner dan Admin dihapus). Daftar file dan tabel hak akses tiap role ada di README tersebut. Fitur **Lupa kata sandi** membutuhkan Redirect URL di Supabase; langkahnya ada di README yang sama. `NEXT_PUBLIC_SITE_URL` (opsional) menentukan alamat di email reset; tanpa variabel ini dipakai alamat website yang sedang dibuka.
 
 ## Pemeriksaan sebelum deploy
 

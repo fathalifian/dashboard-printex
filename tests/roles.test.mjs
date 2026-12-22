@@ -13,23 +13,25 @@ CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_s
 CREATE TABLE storage.objects(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),bucket_id text REFERENCES storage.buckets(id),name text,created_at timestamptz DEFAULT now(),UNIQUE(bucket_id,name));
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY; GRANT USAGE ON SCHEMA storage TO authenticated,anon;
 GRANT SELECT,INSERT,UPDATE,DELETE ON storage.objects TO authenticated; GRANT SELECT ON storage.buckets TO authenticated;`)
-const MIGRATION = '16_role_akun.sql'
+const MIGRATION = '17_hapus_owner_admin.sql'
 const schema = file => readFileSync('supabase/schema/' + file, 'utf8')
 for (const file of readdirSync('supabase/schema').filter(file => file.endsWith('.sql') && file < MIGRATION).sort()) await db.exec(schema(file))
 
 const uid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const users = { owner: uid(1), admin: uid(2), operator: uid(3), manager: uid(4), customer_service: uid(5), designer: uid(6) }
-const addUser = async role => {
-  await db.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [users[role], role + '@example.test'])
-  await db.query('UPDATE profiles SET role=$2,is_active=true WHERE id=$1', [users[role], role])
+// The migration turns the first account (Owner) into Manager Branch and the second (Admin) into Customer Service.
+const users = { manager: uid(1), customer_service: uid(2), operator: uid(3), designer: uid(4) }
+const otherManager = uid(5)
+const addUser = async (id, role) => {
+  await db.query('INSERT INTO auth.users(id,email) VALUES($1,$2)', [id, id + '@example.test'])
+  await db.query('UPDATE profiles SET role=$2,is_active=true WHERE id=$1', [id, role])
 }
-for (const role of ['owner', 'admin', 'operator']) await addUser(role)
+await addUser(users.manager, 'owner'); await addUser(users.customer_service, 'admin'); await addUser(users.operator, 'operator')
 const roles = async () => (await db.query('SELECT id,role,is_active FROM profiles ORDER BY id')).rows
 const before = await roles()
 await db.exec(schema(MIGRATION))
 await db.exec(schema(MIGRATION))
 const upgraded = await roles()
-for (const role of ['manager', 'customer_service', 'designer']) await addUser(role)
+await addUser(users.designer, 'designer'); await addUser(otherManager, 'manager')
 
 const as = async role => {
   await db.exec('RESET ROLE')
@@ -41,13 +43,14 @@ const input = { customerName: 'Uji', productionType: 'DTF', meter: 5, customerTy
 const mutate = (action, id, version, data = {}) => db.query('SELECT printex_mutate_order($1,$2,$3,$4)', [action, id, version, data])
 const manage = (id, role, active = true, remove = false) => db.query('SELECT printex_manage_user($1,$2,$3,$4,$5)', [id, 'Nama', role, active, remove])
 
-test('the migration runs twice on a running database without changing existing accounts', () => {
-  assert.deepEqual(upgraded, before)
+test('the migration runs twice and turns Owner into Manager Branch and Admin into Customer Service', () => {
+  assert.deepEqual(upgraded.map(row => row.role), ['manager', 'customer_service', 'operator'])
+  assert.ok(upgraded.every(row => row.is_active))
   assert.deepEqual(before.map(row => row.role), ['owner', 'admin', 'operator'])
 })
 
 test('all roles except Operator manage orders, photos, product settings and stock links', async () => {
-  for (const [index, role] of ['owner', 'manager', 'admin', 'customer_service', 'designer'].entries()) {
+  for (const [index, role] of ['manager', 'customer_service', 'designer'].entries()) {
     await as(role)
     const id = uid(100 + index)
     await mutate('create', id, null, input)
@@ -71,7 +74,7 @@ test('all roles except Operator manage orders, photos, product settings and stoc
 test('machines and working hours are closed to Customer Service, Designer and Operator', async () => {
   for (const role of Object.keys(users)) {
     await as(role)
-    const allowed = ['owner', 'manager', 'admin'].includes(role)
+    const allowed = role === 'manager'
     const insert = db.query("INSERT INTO production_machines(kind,name) VALUES('fedar',$1)", ['Mesin ' + role])
     if (allowed) await insert
     else await assert.rejects(insert, denied, role)
@@ -96,24 +99,22 @@ test('Operator reads the archive report and sees but cannot change the WhatsApp 
   }
 })
 
-test('only Owner and Manager Branch manage accounts, and only an Owner handles Owner accounts', async () => {
-  for (const role of ['admin', 'customer_service', 'designer', 'operator']) {
+test('only Manager Branch manages accounts, and one active manager always remains', async () => {
+  for (const role of ['customer_service', 'designer', 'operator']) {
     await as(role)
     await assert.rejects(db.query('SELECT * FROM printex_list_users()'), denied, role)
     await assert.rejects(manage(users[role], 'manager'), denied, role)
-    assert.equal((await db.query('SELECT id FROM profiles')).rows.length, role === 'admin' ? 6 : 1, role)
+    assert.equal((await db.query('SELECT id FROM profiles')).rows.length, 1, role)
   }
   await as('manager')
-  assert.equal((await db.query('SELECT * FROM printex_list_users()')).rows.length, 6)
-  for (const role of ['manager', 'admin', 'customer_service', 'designer', 'operator']) await manage(users.operator, role)
-  await assert.rejects(manage(users.operator, 'owner'), denied)
-  await assert.rejects(manage(users.owner, 'operator'), denied)
-  await assert.rejects(manage(users.owner, null, false, true), denied)
-  await assert.rejects(manage(users.manager, 'owner'), denied)
+  assert.equal((await db.query('SELECT * FROM printex_list_users()')).rows.length, 5)
+  for (const role of ['manager', 'customer_service', 'designer', 'operator']) await manage(users.operator, role)
+  for (const role of ['owner', 'admin']) await assert.rejects(manage(users.operator, role), /tidak valid/)
   await assert.rejects(manage(users.manager, 'designer'), /akun sendiri/)
+  await assert.rejects(manage(users.manager, 'manager', false), /akun sendiri/)
+  await assert.rejects(manage(users.manager, null, false, true), /akun sendiri/)
   await manage(users.manager, 'manager')
-  await as('owner')
-  await assert.rejects(manage(users.owner, 'manager'), /akun sendiri/)
+  await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [otherManager])
   await manage(users.manager, 'manager', false)
   await as('manager')
   await assert.rejects(db.query('SELECT * FROM printex_list_users()'), denied, 'An inactive manager has no access')

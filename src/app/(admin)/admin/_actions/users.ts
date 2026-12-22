@@ -3,7 +3,7 @@
 import { z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { ACCESS_SCHEMA_VERSION, ROLES, canManageUsers, manageableRoles } from '@/lib/access-control'
+import { ACCESS_SCHEMA_VERSION, ROLES, canManageUsers } from '@/lib/access-control'
 
 const profileSchema = z.object({
   fullName: z.string().trim().min(1).max(100),
@@ -16,14 +16,14 @@ async function authorize() {
   const { data: { user }, error } = await client.auth.getUser()
   if (error || !user) throw new Error('Silakan login kembali.')
   const { data: profile, error: profileError } = await client.from('profiles').select('full_name,role,is_active').eq('id', user.id).single()
-  if (profileError || !profile?.is_active || !canManageUsers(profile.role)) throw new Error('Hanya Owner dan Manager Branch yang dapat mengelola akun.')
+  if (profileError || !profile?.is_active || !canManageUsers(profile.role)) throw new Error('Hanya Manager Branch yang dapat mengelola akun.')
   const { data: status, error: statusError } = await client.rpc('printex_online_status')
   if (statusError || status?.schema_version !== ACCESS_SCHEMA_VERSION) throw new Error('Struktur database belum diperbarui. Jalankan supabase/schema/12_pengaturan_produk.sql lalu supabase/schema/13_jenis_kain.sql di Supabase SQL Editor.')
   return { client, user, profile }
 }
 // Input is validated before the RPC, so this refusal means the database does not know the new roles yet.
 function databaseMessage(text: string) {
-  return text.includes('role, atau status akun tidak valid') ? 'Role ini memerlukan database terbaru. Jalankan supabase/schema/16_role_akun.sql di Supabase SQL Editor.' : text
+  return text.includes('role, atau status akun tidak valid') ? 'Role ini memerlukan database terbaru. Jalankan supabase/schema/16_role_akun.sql lalu supabase/schema/17_hapus_owner_admin.sql di Supabase SQL Editor.' : text
 }
 function message(error: unknown) {
   if (error instanceof z.ZodError) return 'Data tidak valid. Isi nama, email, role, dan password minimal 8 karakter.'
@@ -42,9 +42,8 @@ export async function listManagedUsers() {
 }
 export async function addManagedUser(input: unknown) {
   try {
-    const { client, user, profile } = await authorize()
+    const { client, user } = await authorize()
     const values = createSchema.parse(input)
-    if (!manageableRoles(profile.role).includes(values.role)) throw new Error('Hanya Owner yang dapat memberi role Owner.')
     // Check the database endpoint before creating an Auth account.
     const ready = await client.rpc('printex_list_users')
     if (ready.error) throw new Error('Daftar akun belum tersedia. Jalankan supabase/SETUP.sql di Supabase.')

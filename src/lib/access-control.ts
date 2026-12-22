@@ -1,16 +1,17 @@
 import type { ProcessStage } from './process-metrics'
 
 export const ACCESS_SCHEMA_VERSION = 11
-/** From widest to narrowest access; an account manager sees and assigns only its own level and below. */
-export const ROLES = ['owner', 'manager', 'admin', 'customer_service', 'designer', 'operator'] as const
+/** From widest to narrowest access. */
+export const ROLES = ['manager', 'customer_service', 'designer', 'operator'] as const
 export type Role = typeof ROLES[number]
 export const ROLE_LABELS: Record<Role, string> = {
-  owner: 'Owner', manager: 'Manager Branch', admin: 'Admin', customer_service: 'Customer Service', designer: 'Designer', operator: 'Operator',
+  manager: 'Manager Branch', customer_service: 'Customer Service', designer: 'Designer', operator: 'Operator',
 }
 
-// Read legacy names during migration; new accounts always use canonical roles.
+// Removed roles map to their replacement, as in supabase/schema/17_hapus_owner_admin.sql, so nobody is locked out before it runs.
 export function normalizeRole(role: unknown): Role | null {
-  if (role === 'superadmin') return 'owner'
+  if (role === 'owner' || role === 'superadmin') return 'manager'
+  if (role === 'admin') return 'customer_service'
   if (role === 'staff') return 'operator'
   return ROLES.find(item => item === role) ?? null
 }
@@ -18,26 +19,15 @@ export function roleLabel(role: unknown) {
   const normalized = normalizeRole(role)
   return normalized ? ROLE_LABELS[normalized] : 'Memuat profil'
 }
-// The three checks below mirror printex_admin(), printex_production_admin() and printex_account_admin() in supabase/schema/16_role_akun.sql.
+// The three checks below mirror printex_admin(), printex_production_admin() and printex_account_admin() in supabase/schema/17_hapus_owner_admin.sql.
 /** Orders, photos, product settings and stock links: every role except Operator. */
 export function canManageOrders(role: unknown) {
   const normalized = normalizeRole(role)
   return normalized !== null && normalized !== 'operator'
 }
 /** Machines and working hours. */
-export function canManageProduction(role: unknown) {
-  const normalized = normalizeRole(role)
-  return normalized === 'owner' || normalized === 'manager' || normalized === 'admin'
-}
-export function canManageUsers(role: unknown) {
-  const normalized = normalizeRole(role)
-  return normalized === 'owner' || normalized === 'manager'
-}
-/** Roles an account manager may see and assign. Only an Owner handles Owner accounts. */
-export function manageableRoles(role: unknown): Role[] {
-  const normalized = normalizeRole(role)
-  return normalized && canManageUsers(normalized) ? ROLES.slice(ROLES.indexOf(normalized)) : []
-}
+export function canManageProduction(role: unknown) { return normalizeRole(role) === 'manager' }
+export function canManageUsers(role: unknown) { return normalizeRole(role) === 'manager' }
 
 const OPERATOR_STAGES: readonly ProcessStage[] = ['design_done', 'printing', 'press', 'done']
 export function canDragStage(role: unknown, stage: ProcessStage) {
