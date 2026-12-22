@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
-import { FileDown, RefreshCw } from 'lucide-react'
+import { ArrowLeft, FileDown, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ORDER_PHOTO_BUCKET } from '@/lib/order-photo'
 import { errorMessage, useAllOrders, useOnlineConnection, type BoardOrder } from '@/lib/production-board'
@@ -81,14 +81,13 @@ function SpkSheet({ order, backHref }: { order: BoardOrder; backHref: string }) 
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <Link href={backHref} className="text-sm text-slate-500 transition-colors hover:text-slate-700">Kembali</Link>
-        <span className="text-slate-300">/</span>
-        <code className="font-mono text-sm font-semibold text-slate-700">{order.spk_code}</code>
-      </div>
+      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-700"><ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali</Link>
       <div className="mx-auto w-full max-w-[794px] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="page-title min-w-0 break-words">{order.customer.name}</h2>
+          <div className="min-w-0">
+            <h2 className="break-words text-2xl font-bold text-slate-900">{order.file_title || order.customer.name}</h2>
+            <p className="mt-1 break-words text-sm text-slate-500">{order.file_title && <>{order.customer.name} · </>}{order.spk_code}</p>
+          </div>
           <button type="button" disabled={photoState === 'loading'} onClick={download} className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"><FileDown aria-hidden="true" className="h-4 w-4" /> Unduh PDF</button>
         </div>
         {photoState === 'loading' && <p role="status" className="text-sm text-slate-500">Memuat foto order...</p>}

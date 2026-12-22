@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import Link from 'next/link'
+import { ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { jakartaDate } from '@/lib/process-metrics'
 import { addOrder, saveOrderPhoto, errorMessage } from '@/lib/production-board'
@@ -75,7 +76,7 @@ export default function NewOrderPage() {
     <div className="space-y-2">
       <div className="flex items-center gap-3">
         <Link href="/orders" className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 transition-colors">
-          Kembali
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali
         </Link>
       </div>
 

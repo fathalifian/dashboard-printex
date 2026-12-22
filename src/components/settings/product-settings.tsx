@@ -79,7 +79,7 @@ export default function ProductSettings() {
 
   const editForm = (label: string, inputProps: { maxLength: number; inputMode?: 'decimal' }) => <form onSubmit={submitEdit} className="flex items-center gap-2">
     <input autoFocus required maxLength={inputProps.maxLength} inputMode={inputProps.inputMode} aria-label={`Nama baru ${label}`} value={editing?.value ?? ''} onChange={event => editing && setEditing({ ...editing, value: event.target.value })} disabled={busy} className={inputClass} />
-    <button type="submit" disabled={busy} aria-label="Simpan perubahan" className="rounded-md p-1.5 text-emerald-700 hover:bg-emerald-50"><Check aria-hidden="true" className="h-4 w-4" /></button>
+    <button type="submit" disabled={busy} aria-label="Simpan perubahan" className="rounded-md p-1.5 text-slate-700 hover:bg-white"><Check aria-hidden="true" className="h-4 w-4" /></button>
     <button type="button" disabled={busy} onClick={() => setEditing(null)} aria-label="Batal mengganti" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><X aria-hidden="true" className="h-4 w-4" /></button>
   </form>
 
@@ -91,7 +91,7 @@ export default function ProductSettings() {
       <span className="flex-1 text-sm font-medium text-slate-800">{item.name}</span>
       {locked && <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">Alur DTF</span>}
       {canEdit && !locked && <button type="button" disabled={busy} onClick={() => { setEditing({ kind, id: item.id, value: item.name }); setRemoving(null) }} aria-label={`Ganti nama ${item.name}`} className={iconButton}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></button>}
-      {canEdit && !locked && <button type="button" disabled={busy} onClick={() => { setRemoving({ kind, id: item.id, label: item.name }); setEditing(null) }} aria-label={`Hapus ${item.name}`} className={`${iconButton} text-red-600`}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>}
+      {canEdit && !locked && <button type="button" disabled={busy} onClick={() => { setRemoving({ kind, id: item.id, label: item.name }); setEditing(null) }} aria-label={`Hapus ${item.name}`} className={iconButton}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>}
     </li>
   }
 
@@ -100,7 +100,7 @@ export default function ProductSettings() {
     return <li key={paper.id} className={rowClass}>
       <span className="flex-1 text-sm font-medium text-slate-800">{paperLabel(paper.meters)}</span>
       {canEdit && <button type="button" disabled={busy} onClick={() => { setEditing({ kind: 'paper', id: paper.id, value: paperInput(paper.meters) }); setRemoving(null) }} aria-label={`Ganti lebar ${paperLabel(paper.meters)}`} className={iconButton}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></button>}
-      {canEdit && <button type="button" disabled={busy} onClick={() => { setRemoving({ kind: 'paper', id: paper.id, label: paperLabel(paper.meters) }); setEditing(null) }} aria-label={`Hapus lebar ${paperLabel(paper.meters)}`} className={`${iconButton} text-red-600`}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>}
+      {canEdit && <button type="button" disabled={busy} onClick={() => { setRemoving({ kind: 'paper', id: paper.id, label: paperLabel(paper.meters) }); setEditing(null) }} aria-label={`Hapus lebar ${paperLabel(paper.meters)}`} className={iconButton}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></button>}
     </li>
   }
 

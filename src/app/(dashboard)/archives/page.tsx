@@ -108,8 +108,8 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
                   <td className="px-4 py-4">{order.production_type} · {order.meter} m</td>
                   <td className="px-4 py-4">{order.order_date}</td>
                   <td className="px-4 py-4">{order.archive ? new Date(order.archive.finalizedAt!).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : 'Belum tercatat'}</td>
-                  <td className="px-4 py-4"><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-600">Order diterima customer</span></td>
-                  {canOpenOrder && <td className="px-4 py-4"><Link href={`/orders/${order.id}?from=archives`} className="font-medium text-brand-600">Lihat order</Link></td>}
+                  <td className="px-4 py-4"><span className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700">Order diterima customer</span></td>
+                  {canOpenOrder && <td className="px-4 py-4"><Link href={`/orders/${order.id}?from=archives`} className="font-semibold text-slate-900 underline-offset-2 hover:underline">Lihat order</Link></td>}
                 </tr>
               ))}
               {!resultCount && <tr><td colSpan={8} className="px-4 py-14 text-center text-slate-400">Tidak ada arsip ditemukan.</td></tr>}

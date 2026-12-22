@@ -35,7 +35,7 @@ function ShortcutForm({ shortcut, canEdit, onSaved }: { shortcut: StockShortcut;
     </fieldset>
     <div className="mt-2 flex flex-wrap items-center gap-3">
       {shortcut.url && <a href={shortcut.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs font-medium text-brand-600 hover:underline"><ExternalLink aria-hidden="true" className="h-3 w-3" />Buka</a>}
-      {message && <p role={message.error ? 'alert' : 'status'} className={'text-xs ' + (message.error ? 'text-red-600' : 'text-emerald-700')}>{message.text}</p>}
+      {message && <p role={message.error ? 'alert' : 'status'} className={'text-xs ' + (message.error ? 'text-red-600' : 'text-slate-600')}>{message.text}</p>}
       {latest && <button type="button" className="text-xs font-semibold text-brand-600" onClick={() => { setLabel(latest.label); setUrl(latest.url); setVersion(latest.version); setLatest(null); setMessage(null) }}>Muat data terbaru</button>}
       {canEdit && <button type="submit" disabled={saving || !changed} className="ml-auto rounded-md bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40">{saving ? 'Menyimpan...' : 'Simpan'}</button>}
     </div>

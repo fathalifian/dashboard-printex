@@ -24,7 +24,7 @@ function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr' } = {
     '@/components/orders/order-photo-input': { OrderPhotoInput: 'PhotoInput' },
     '@/lib/order-photo': { compressOrderPhoto: async file => ({ ...file, type: 'image/webp' }) },
     'react/jsx-runtime': { jsx, jsxs: jsx },
-    'next/link': { default: 'Link' },
+    'next/link': { default: 'Link' }, 'lucide-react': {},
     'next/navigation': { useRouter: () => ({ replace: route => calls.routes.push(route) }) },
     '@/lib/process-metrics': { jakartaDate: () => '2026-09-25' },
     '@/lib/product-settings-store': { useProductSettings: () => ({ loaded: true, available: true,

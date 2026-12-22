@@ -99,7 +99,7 @@ export default function WorkingHoursSettings({ onSaved }: { onSaved?: () => void
       <div className="col-span-2 sm:col-span-1"><dt className="text-xs text-slate-500">Dipakai untuk</dt><dd className="text-xs text-slate-700">Kapasitas dan produktivitas</dd></div>
     </dl>}
     {invalid && <p role="alert" className="text-sm text-red-600">{invalid}</p>}
-    {message && <p role={message.error ? 'alert' : 'status'} className={'text-sm ' + (message.error ? 'text-red-600' : 'text-emerald-700')}>{message.text}</p>}
+    {message && <p role={message.error ? 'alert' : 'status'} className={'text-sm ' + (message.error ? 'text-red-600' : 'text-slate-600')}>{message.text}</p>}
     {canEdit && <button type="submit" disabled={saving || !preview} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan'}</button>}
   </form>
 }

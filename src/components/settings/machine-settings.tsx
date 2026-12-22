@@ -47,12 +47,12 @@ export default function MachineSettings({ framed = true }: { framed?: boolean })
             {list.map(machine => <li key={machine.id} className="flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
               {editing?.id === machine.id ? <form onSubmit={saveName} className="flex flex-1 items-center gap-2">
                 <input autoFocus required maxLength={40} aria-label={`Nama baru ${machine.name}`} value={editing.name} onChange={event => setEditing({ id: machine.id, name: event.target.value })} disabled={busy} className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-sm" />
-                <button type="submit" disabled={busy} aria-label="Simpan nama mesin" className="rounded-md p-1.5 text-emerald-700 hover:bg-emerald-50"><Check className="h-4 w-4" /></button>
+                <button type="submit" disabled={busy} aria-label="Simpan nama mesin" className="rounded-md p-1.5 text-slate-700 hover:bg-white"><Check className="h-4 w-4" /></button>
                 <button type="button" disabled={busy} onClick={() => setEditing(null)} aria-label="Batal mengganti nama" className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"><X className="h-4 w-4" /></button>
               </form> : <>
                 <span className="flex-1 text-sm font-medium text-slate-800">{machine.name}</span>
                 {canEdit && <button type="button" disabled={busy} onClick={() => { setEditing({ id: machine.id, name: machine.name }); setRemoving(null) }} aria-label={`Ganti nama ${machine.name}`} className="rounded-md p-1.5 text-slate-500 hover:bg-white"><Pencil className="h-3.5 w-3.5" /></button>}
-                {canEdit && canRemoveMachine(machines, machine) && <button type="button" disabled={busy} onClick={() => { setRemoving(machine); setEditing(null) }} aria-label={`Hapus ${machine.name}`} className="rounded-md p-1.5 text-red-600 hover:bg-white"><Trash2 className="h-3.5 w-3.5" /></button>}
+                {canEdit && canRemoveMachine(machines, machine) && <button type="button" disabled={busy} onClick={() => { setRemoving(machine); setEditing(null) }} aria-label={`Hapus ${machine.name}`} className="rounded-md p-1.5 text-slate-500 hover:bg-white"><Trash2 className="h-3.5 w-3.5" /></button>}
               </>}
             </li>)}
             {!list.length && <li className="rounded-lg border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-400">Belum ada mesin.</li>}

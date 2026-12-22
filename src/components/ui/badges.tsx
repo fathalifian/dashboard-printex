@@ -11,7 +11,7 @@ export function StatusBadge(props: StatusBadgeProps) {
   if (isOverdue) {
     return (
       <span className={cn(
-        'inline-flex items-center gap-1 rounded-md border font-medium',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md border font-medium',
         size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
         'bg-red-50 text-red-700 border-red-200'
       )}>
@@ -23,7 +23,7 @@ export function StatusBadge(props: StatusBadgeProps) {
 
   return (
     <span className={cn(
-      'inline-flex items-center rounded-md border font-medium',
+      'inline-flex items-center whitespace-nowrap rounded-md border font-medium',
       size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
       'bg-slate-50 text-slate-700 border-slate-200'
     )}>
@@ -41,7 +41,7 @@ export function CustomerTypeBadge({ customerType, size = 'md' }: CustomerTypeBad
   if (customerType === 'priority') {
     return (
       <span className={cn(
-        'inline-flex items-center gap-1 rounded-md border font-medium bg-brand-50 text-brand-700 border-brand-200',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md border font-semibold bg-white text-slate-800 border-slate-300',
         size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
       )}>
         Customer Prioritas
@@ -50,7 +50,7 @@ export function CustomerTypeBadge({ customerType, size = 'md' }: CustomerTypeBad
   }
   return (
     <span className={cn(
-      'inline-flex items-center rounded-md border font-medium bg-slate-50 text-slate-600 border-slate-200',
+      'inline-flex items-center whitespace-nowrap rounded-md border font-medium bg-slate-50 text-slate-600 border-slate-200',
       size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
     )}>
       Customer Biasa

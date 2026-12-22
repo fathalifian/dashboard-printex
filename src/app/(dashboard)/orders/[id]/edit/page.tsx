@@ -3,7 +3,7 @@
 import { Suspense, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { Save } from 'lucide-react'
+import { ArrowLeft, Save } from 'lucide-react'
 import { errorMessage, updateOrder, useBoardOrders, useOnlineConnection, type OrderEditInput } from '@/lib/production-board'
 import { canManageOrders } from '@/lib/access-control'
 import OrderPhoto from '@/components/orders/order-photo'
@@ -74,8 +74,11 @@ function EditOrder() {
 
   return (
     <div className="space-y-5">
-      <Link href={boardHref} className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700">Kembali ke {boardHref === '/schedule' ? 'Board Produksi' : 'Board Desain'}</Link>
-      <div><h2 className="page-title">{order.spk_code}</h2></div>
+      <Link href={boardHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-700"><ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali ke {boardHref === '/schedule' ? 'Board Produksi' : 'Board Desain'}</Link>
+      <div>
+        <h2 className="break-words text-2xl font-bold text-slate-900">{order.file_title || order.customer.name}</h2>
+        <p className="mt-1 break-words text-sm text-slate-500">{order.file_title && <>{order.customer.name} · </>}{order.spk_code}</p>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-5" aria-busy={saving || connection.busy}>
         <fieldset disabled={disabled} className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

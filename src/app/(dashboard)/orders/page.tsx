@@ -123,14 +123,14 @@ export default function OrdersPage() {
                 return (
                   <tr
                     key={order.id}
-                    className={`hover:bg-slate-50 transition-colors ${overdue && order.order_state !== 'completed' ? 'bg-red-50/20' : ''}`}
+                    className={`hover:bg-slate-50 transition-colors `}
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-2">
                         {overdue && order.order_state !== 'completed' && (
                           <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />
                         )}
-                        <Link href={`/orders/${order.id}?from=orders`} className="font-mono text-sm font-semibold text-brand-600 hover:underline">{order.spk_code}</Link>
+                        <Link href={`/orders/${order.id}?from=orders`} className="whitespace-nowrap font-mono text-sm font-semibold text-slate-900 hover:underline">{order.spk_code}</Link>
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
@@ -144,24 +144,24 @@ export default function OrdersPage() {
                       />
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-700">{order.production_type}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-700">{order.meter} m</td>
+                    <td className="px-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.meter} m</td>
                     <td className="px-5 py-3.5">
                       <CustomerTypeBadge customerType={order.customer_type} size="sm" />
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`text-xs font-medium ${overdue && order.order_state !== 'completed' ? 'text-red-600' : 'text-slate-600'}`}>
+                      <span className={`whitespace-nowrap text-xs font-medium ${overdue && order.order_state !== 'completed' ? 'text-red-600' : 'text-slate-600'}`}>
                         {formatDueDate(order.due_at, order.order_state)}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Link href={`/orders/${order.id}?from=orders`} aria-label={`Lihat detail ${order.spk_code}`} title="Detail" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-200 bg-brand-50 text-brand-600 transition-colors hover:bg-brand-100">
+                        <Link href={`/orders/${order.id}?from=orders`} aria-label={`Lihat detail ${order.spk_code}`} title="Detail" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Eye className="h-4 w-4" />
                         </Link>
                         <Link href={`/orders/${order.id}/edit`} aria-label={`Edit ${order.spk_code}`} title="Edit" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Pencil className="h-4 w-4" />
                         </Link>
-                        <button type="button" onClick={() => setPendingDeleteId(order.id)} aria-label={`Hapus ${order.spk_code}`} title="Hapus" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-50 text-red-600 transition-colors hover:bg-red-100">
+                        <button type="button" onClick={() => setPendingDeleteId(order.id)} aria-label={`Hapus ${order.spk_code}`} title="Hapus" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>

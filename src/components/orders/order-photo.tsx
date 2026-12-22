@@ -104,7 +104,7 @@ export default function OrderPhoto({ orderId, spkCode, path, editable, card = fa
       <input ref={input} id={inputId} type="file" accept="image/jpeg,image/png,image/webp" onChange={select} disabled={saving} className="sr-only" tabIndex={-1} aria-label={`Pilih foto ${spkCode}`} />
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" disabled={saving} onClick={() => input.current?.click()} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-2 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50"><ImagePlus size={14} />{saving ? 'Menyimpan...' : path ? 'Ganti foto' : 'Tambah foto'}</button>
-        {path && <button type="button" disabled={saving} onClick={() => setConfirmRemove(true)} aria-label={`Hapus foto ${spkCode}`} title="Hapus foto" className="rounded-lg border border-slate-200 p-2 text-red-600 disabled:opacity-50"><Trash2 size={14} /></button>}
+        {path && <button type="button" disabled={saving} onClick={() => setConfirmRemove(true)} aria-label={`Hapus foto ${spkCode}`} title="Hapus foto" className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-50"><Trash2 size={14} /></button>}
       </div>
       {!path && <p className="mt-1 text-[10px] text-slate-400">JPG, PNG, WebP · Maks. 5 MB</p>}
       <p className="mt-2 text-center text-xs text-slate-500">Seret foto ke kotak ini atau klik {path ? 'Ganti foto' : 'Tambah foto'}.</p>

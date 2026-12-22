@@ -258,14 +258,14 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
         </label>}
         <StockShortcuts />
         {manageOrders && <div className="ml-auto flex max-w-full shrink-0 flex-wrap xl:flex-nowrap items-stretch justify-end gap-2 whitespace-nowrap">
-          {designBoard ? <Link href="/schedule" className="inline-flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"><Columns3 aria-hidden="true" className="h-4 w-4" /> Board Utama</Link>
-            : usesDesignBoard(role) && <Link href="/schedule/desain" className="inline-flex items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"><Palette aria-hidden="true" className="h-4 w-4" /> Board Desain</Link>}
-          <Link href="/archives" title="Laporan Arsip" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700"><Archive aria-hidden="true" className="h-4 w-4" /><span className="xl:max-[1439px]:sr-only">Laporan Arsip</span></Link>
+          {designBoard ? <Link href="/schedule" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Columns3 aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Utama</Link>
+            : usesDesignBoard(role) && <Link href="/schedule/desain" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Palette aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Desain</Link>}
+          <Link href="/archives" title="Laporan Arsip" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Archive aria-hidden="true" className="h-4 w-4 text-slate-500" /><span className="xl:max-[1439px]:sr-only">Laporan Arsip</span></Link>
           <Link href="/orders/new" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"><PlusCircle className="h-4 w-4" /> Tambah Order</Link>
         </div>}
       </div>
-      {notice && <p role="status" className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">{notice}</p>}
-      {designBoard && recentRuns.loaded && !recentRuns.available && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">Catatan Mulai belum dapat dimuat, jadi semua order di Proses Desain sementara tampil di Menunggu Desain.</p>}
+      {notice && <p role="status" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">{notice}</p>}
+      {designBoard && recentRuns.loaded && !recentRuns.available && <p role="alert" className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">Catatan Mulai belum dapat dimuat, jadi semua order di Proses Desain sementara tampil di Menunggu Desain.</p>}
       <div ref={boardViewport} data-board-viewport tabIndex={0} aria-label="Board produksi, geser untuk melihat seluruh tahap" className="min-w-0 overflow-x-auto pb-3">
         <div data-board-canvas className={cn('grid gap-2.5', designBoard ? 'grid-cols-3' : 'grid-cols-6')} style={{ zoom, width: Math.max(boardWidth, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>
           {stages.map((stage) => {
@@ -321,17 +321,20 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                           : <p className="board-empty flex h-24 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-slate-500">Belum ada foto desain<span className="hidden md:inline">. Seret foto ke kartu ini.</span></p>}</div>}
                         <div className="flex items-start gap-2">
                           <div className="min-w-0 flex-1">
-                            <span data-priority={order.customerType === 'priority'} title={order.customerType === 'priority' ? `${order.spkCode} · Customer prioritas` : order.spkCode} className="board-spk block break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
+                            <div className="flex flex-wrap items-center gap-x-1.5">
+                              <span title={order.spkCode} className="board-spk break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
+                              {order.customerType === 'priority' && <span title="Customer prioritas" className="rounded-md border border-slate-300 px-1 text-[10px] leading-[14px] font-semibold text-slate-700">Prioritas</span>}
+                            </div>
                             {/* The file title leads; an order without one shows its customer there. */}
                             <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
                             {order.fileTitle && <p title={`Customer: ${order.customer}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Customer: </span>{order.customer}</p>}
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
-                              <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-medium">{order.productionType}</span><span>{order.meter} m</span>
+                              <span className="board-card-tag rounded-md px-1.5 py-px font-medium">{order.productionType}</span><span>{order.meter} m</span>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-4">
                             <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{formatDueDate(order.dueAt, completed ? 'completed' : 'active')}</span>
                             {machineState.available && (stage.id === 'printing'
-                              ? <button type="button" draggable={false} disabled={busy || connectionState !== 'ready'} onPointerDown={event => event.stopPropagation()} onClick={() => void choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-px font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-amber-100 text-amber-800 hover:bg-amber-200')}><Printer aria-hidden="true" className="h-3 w-3" />{order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : 'Pilih mesin'}</button>
+                              ? <button type="button" draggable={false} disabled={busy || connectionState !== 'ready'} onPointerDown={event => event.stopPropagation()} onClick={() => void choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-px font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-brand-50 text-brand-700 hover:bg-brand-100')}><Printer aria-hidden="true" className="h-3 w-3" />{order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : 'Pilih mesin'}</button>
                               : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineNames.get(order.printMachineId) ?? 'Mesin dihapus'}</span>)}
                             </div>
                             {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
@@ -340,8 +343,8 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                           {viewOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
                             <Link href={`/orders/${order.id}?from=${designBoard ? 'schedule/desain' : 'schedule'}`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></Link>
                             {manageOrders && !order.archived && <Link href={`/orders/${order.id}/edit${designBoard ? '?from=schedule/desain' : ''}`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></Link>}
-                            {manageOrders && !order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5 text-red-600" /></button>}
-                            {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { setPendingArchive(order); setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5 text-emerald-600" /></button>}
+                            {manageOrders && !order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5" /></button>}
+                            {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { setPendingArchive(order); setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5" /></button>}
                           </div>}
 
                         </div>
