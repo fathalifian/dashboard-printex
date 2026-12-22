@@ -205,8 +205,9 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 [data-board-stage="done"] { --stage-accent: #28835c; }
 [data-board-stage="archive"] { --stage-accent: #287c83; }
 .board-column .board-column-header { background: var(--panel); box-shadow: inset 0 3px var(--stage-accent); }
-/* Red marks what needs attention: a late order gets a red edge and a red due date. */
-.board-column .board-card-overdue { border-left: 3px solid #c94a4a; }
+/* Every card has a dark left edge. Red marks what needs attention: a late order gets a red edge and a red due date. */
+.board-column .board-card { border-left: 3px solid #1e293b; }
+.board-column .board-card-overdue { border-left-color: #c94a4a; }
 .dark .board-column { --stage-accent: #9cacc2; }
 .dark [data-board-stage="design"] { --stage-accent: #ec9dac; }
 .dark [data-board-stage="design_done"] { --stage-accent: #90bceb; }
@@ -214,6 +215,7 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark [data-board-stage="press"] { --stage-accent: #c2a4e5; }
 .dark [data-board-stage="done"] { --stage-accent: #8cc6a6; }
 .dark [data-board-stage="archive"] { --stage-accent: #8dc7cb; }
+.dark .board-column .board-card { border-left-color: #cbd5e1; }
 .dark .board-column .board-card-overdue { border-left-color: #d88d8d; }
 
 .login-shell { display: grid; width: 100%; min-height: 100dvh; grid-template-columns: minmax(0, 68fr) minmax(0, 32fr); grid-template-rows: auto 1fr; background: var(--panel); }
