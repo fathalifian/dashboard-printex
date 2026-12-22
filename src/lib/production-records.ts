@@ -29,7 +29,12 @@ async function loadRecentRuns() {
   const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString()
   const { data, error } = await createClient().from('print_runs').select('order_id,stage,started_at,ended_at').or(`ended_at.is.null,started_at.gte.${since}`).order('started_at', { ascending: false }) // Newest first: the server caps the number of rows.
   // A failed refresh keeps the last known runs, so started orders do not look unstarted.
-  if (!error || !recentRuns.available) recentRuns = { loaded: true, available: !error, runs: (data ?? []).map(toRun) }
+  if (!error || !recentRuns.available) {
+    const next = { loaded: true, available: !error, runs: (data ?? []).map(toRun) }
+    // Most refreshes bring nothing new: then the board is not redrawn.
+    if (JSON.stringify(next) === JSON.stringify(recentRuns)) return
+    recentRuns = next
+  }
   listeners.forEach(listener => listener())
 }
 export async function reloadRecentRuns() {

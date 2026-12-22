@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import Link from 'next/link'
+import IntentLink from '@/components/ui/intent-link'
 import { WorkTimer } from '@/components/production/production-timers'
 import { AlertTriangle, Archive, CalendarClock, Columns3, Eye, Lock, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import OrderPhoto from '@/components/orders/order-photo'
@@ -13,7 +14,7 @@ import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
 import { MACHINE_KIND_LABEL, inMachineList, isDtf, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
 import { startRun, useRecentRuns } from '@/lib/production-records'
-import { workStarted } from '@/lib/process-timing'
+import { workStarted, type WorkRun } from '@/lib/process-timing'
 
 type StageId = BoardStageId
 type BoardOrder = { id: string; spkCode: string; fileTitle: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null; photoPath: string | null }
@@ -49,6 +50,107 @@ function MoveSelect({ stages, disabled, onMove, spkCode }: { stages: Stage[]; di
   </label>
 }
 
+/** Whether a card may be dropped on a column; `started` is Mulai on the design board. */
+function canDrop(order: BoardOrder | undefined, column: ColumnId, role: string | undefined, designBoard: boolean, started: boolean) {
+  if (!order || order.archived) return false
+  const stage = column === 'design_waiting' ? 'design' : column
+  // Within Proses Desain a card only goes forward: Mulai cannot be undone.
+  if (designBoard && order.stage === stage) return column === 'design' && order.stage === 'design' && !started && canDragStage(role, 'design')
+  return canMoveBetweenStages(role, order.stage, stage) && canMoveOrder(order.stage, stage, order.productionType)
+}
+
+// The store keeps the same object for an unchanged order, so its card keeps the same object too and is not drawn again.
+type SharedOrder = ReturnType<typeof useProductionOrders>[number]
+const boardOrders = new WeakMap<SharedOrder, BoardOrder>()
+function toBoardOrder(order: SharedOrder): BoardOrder {
+  let item = boardOrders.get(order)
+  if (!item) {
+    item = { id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null, photoPath: order.photo_path ?? null }
+    boardOrders.set(order, item)
+  }
+  return item
+}
+
+type CardActions = {
+  canUploadPhoto: (order: BoardOrder) => boolean
+  dropPhoto: (event: DragEvent<HTMLElement>, order: BoardOrder) => Promise<void>
+  choosePrintMachine: (order: BoardOrder, move: boolean) => Promise<void>
+  moveToColumn: (orderId: string, column: ColumnId) => Promise<void>
+  setPhotoDropTarget: (value: string | null | ((current: string | null) => string | null)) => void
+  setDraggedId: (id: string | null) => void
+  setDragOverStage: (column: ColumnId | null) => void
+  setPendingDelete: (order: BoardOrder) => void
+  setPendingArchive: (order: BoardOrder) => void
+  setArchiveError: (message: string) => void
+  setNotice: (message: string) => void
+}
+
+/** One order. Memoized: searching, dragging and background refreshes only redraw the cards they change. */
+const BoardCard = memo(function BoardCard({ order, stage, column, stages, designBoard, role, started, movable, locked, overdue, due, searching, firstHit, dragged, photoTarget, disabled, machinesAvailable, machineName, runs, runsAvailable, actions }: {
+  order: BoardOrder; stage: Stage; column: ColumnId; stages: Stage[]; designBoard: boolean; role: string | undefined; started: boolean
+  movable: boolean; locked: boolean; overdue: boolean; due: string; searching: boolean; firstHit: boolean; dragged: boolean; photoTarget: boolean
+  disabled: boolean; machinesAvailable: boolean; machineName: string; runs: WorkRun[]; runsAvailable: boolean; actions: RefObject<CardActions>
+}) {
+  const manageOrders = canManageOrders(role)
+  const viewOrders = canAccessPage(role, '/orders/detail')
+
+  return (
+    <article
+      data-search-hit={firstHit || undefined}
+      title={locked ? `${stage.label} terkunci untuk role Anda` : manageOrders && stage.id !== 'archive' ? `Seret foto ke kartu ${order.spkCode} untuk menambah atau mengganti foto order` : undefined}
+      draggable={movable && !order.archived}
+      onDragOver={event => {
+        if (!isFileDrop(event.dataTransfer)) return
+        event.preventDefault(); event.stopPropagation()
+        const allowed = actions.current.canUploadPhoto(order)
+        event.dataTransfer.dropEffect = allowed ? 'copy' : 'none'
+        actions.current.setPhotoDropTarget(allowed ? order.id : null)
+      }}
+      onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) actions.current.setPhotoDropTarget(current => current === order.id ? null : current) }}
+      onDrop={event => { void actions.current.dropPhoto(event, order) }}
+      onDragStart={(event) => { if (!movable) { event.preventDefault(); return }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', order.id); actions.current.setDraggedId(order.id) }}
+      onDragEnd={() => { actions.current.setDraggedId(null); actions.current.setDragOverStage(null) }}
+      className={cn('group relative select-none rounded-2xl border p-2.5 shadow-sm transition-shadow hover:shadow-md', movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default', 'board-card', overdue && 'board-card-overdue', searching && 'ring-2 ring-brand-400', dragged && 'scale-95 ring-2 ring-brand-500', photoTarget && 'ring-2 ring-brand-500 ring-offset-2')}
+    >
+      {photoTarget && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/90 p-3 text-center text-xs font-semibold text-brand-700">Lepaskan untuk menyimpan foto</div>}
+      {designBoard && <div className="mb-2">{order.photoPath ? <OrderPhoto orderId={order.id} spkCode={order.spkCode} path={order.photoPath} editable={false} card />
+        : <p className="board-empty flex h-24 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-slate-500">Belum ada foto desain<span className="hidden md:inline">. Seret foto ke kartu ini.</span></p>}</div>}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-1.5">
+            <span title={order.spkCode} className="board-spk break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
+            {order.customerType === 'priority' && <span title="Customer prioritas" className="rounded-md border border-slate-300 px-1 text-[10px] leading-[14px] font-semibold text-slate-700">Prioritas</span>}
+          </div>
+          {/* The file title leads; an order without one shows its customer there. */}
+          <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
+          {order.fileTitle && <p title={`Customer: ${order.customer}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Customer: </span>{order.customer}</p>}
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
+            <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-semibold">{order.productionType}</span><span title="Output" className="font-bold text-slate-900">{order.meter} m</span>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-4">
+          <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{due}</span>
+          {machinesAvailable && (stage.id === 'printing'
+            ? <button type="button" draggable={false} disabled={disabled} onPointerDown={event => event.stopPropagation()} onClick={() => void actions.current.choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-px font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-brand-50 text-brand-700 hover:bg-brand-100')}><Printer aria-hidden="true" className="h-3 w-3" />{machineName || 'Pilih mesin'}</button>
+            : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineName}</span>)}
+          </div>
+          {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
+          {movable && !order.archived && <MoveSelect stages={stages.filter(item => columnId(item) !== column && canDrop(order, columnId(item), role, designBoard, started))} disabled={disabled} onMove={target => void actions.current.moveToColumn(order.id, target)} spkCode={order.spkCode} />}
+        </div>
+        {viewOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
+          <IntentLink href={`/orders/${order.id}?from=${designBoard ? 'schedule/desain' : 'schedule'}`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></IntentLink>
+          {manageOrders && !order.archived && <IntentLink href={`/orders/${order.id}/edit${designBoard ? '?from=schedule/desain' : ''}`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></IntentLink>}
+          {manageOrders && !order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => actions.current.setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5" /></button>}
+          {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { actions.current.setPendingArchive(order); actions.current.setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5" /></button>}
+        </div>}
+
+      </div>
+      {runsAvailable && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id}
+        runs={runs} locked={locked} disabled={disabled} onError={message => actions.current.setNotice(message)}
+        blockedReason={stage.id === 'printing' && machinesAvailable && !order.printMachineId ? 'Pilih mesin print dulu' : undefined} />}
+    </article>
+  )
+})
+
 /** The main board, or with `designBoard` only the design stages with photos. */
 export default function ProductionBoard({ designBoard = false }: { designBoard?: boolean }) {
   const sharedOrders = useProductionOrders()
@@ -66,7 +168,6 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   const recentRuns = useRecentRuns(true)
   const history = useProcessHistory()
   const manageOrders = canManageOrders(role)
-  const viewOrders = canAccessPage(role, '/orders/detail')
   const locks = showsLocks(role)
   const boardViewport = useRef<HTMLDivElement>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -109,7 +210,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   const [notice, setNotice] = useState('')
   const [stagePages, setStagePages] = useState<Partial<Record<ColumnId, number>>>({})
   const pageSize = 30
-  const orders: BoardOrder[] = useMemo(() => sharedOrders.map((order) => ({ id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null, photoPath: order.photo_path ?? null })), [sharedOrders])
+  const orders: BoardOrder[] = useMemo(() => sharedOrders.map(toBoardOrder), [sharedOrders])
 
   const startedDesigns = useMemo(() => new Set(designBoard ? orders.filter(order => order.stage === 'design' && workStarted(order.id, 'design', history, recentRuns.runs)).map(order => order.id) : []), [designBoard, orders, history, recentRuns.runs])
   // Until the Mulai records arrive, orders in Proses Desain cannot be placed in a column.
@@ -188,11 +289,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   }
 
   function allowedDrop(order: BoardOrder | undefined, column: ColumnId) {
-    if (!order || order.archived) return false
-    const stage = column === 'design_waiting' ? 'design' : column
-    // Within Proses Desain a card only goes forward: Mulai cannot be undone.
-    if (designBoard && order.stage === stage) return column === 'design' && orderColumn(order) === 'design_waiting' && canDragStage(role, 'design')
-    return canMoveBetweenStages(role, order.stage, stage) && canMoveOrder(order.stage, stage, order.productionType)
+    return canDrop(order, column, role, designBoard, !!order && startedDesigns.has(order.id))
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>, column: ColumnId) {
@@ -232,6 +329,11 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
     if (!pendingDelete) return
     try { await deleteOrder(pendingDelete.id); setPendingDelete(null) } catch { setNotice('Order belum dihapus. Periksa pesan koneksi.') }
   }
+
+  // Cards call the newest version of these through one stable ref, so a new render of the board does not redraw them.
+  const cardActions: CardActions = { canUploadPhoto, dropPhoto, choosePrintMachine, moveToColumn, setPhotoDropTarget, setDraggedId, setDragOverStage, setPendingDelete, setPendingArchive, setArchiveError, setNotice }
+  const actions = useRef(cardActions)
+  useLayoutEffect(() => { actions.current = cardActions })
 
   return (
     <div className="flex flex-1 flex-col gap-4"
@@ -296,62 +398,14 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                 >
                   {visibleOrders.map((order, index) => {
                     const completed = stage.id === 'done' || stage.id === 'archive'
-                    const overdue = isOverdue(order.dueAt, completed ? 'completed' : 'active')
                     return (
-                      <article
-                        key={order.id}
-                        data-search-hit={query && index === 0 ? true : undefined}
-                        title={locked ? `${stage.label} terkunci untuk role Anda` : manageOrders && stage.id !== 'archive' ? `Seret foto ke kartu ${order.spkCode} untuk menambah atau mengganti foto order` : undefined}
-                        draggable={movable && !order.archived}
-                        onDragOver={event => {
-                          if (!isFileDrop(event.dataTransfer)) return
-                          event.preventDefault(); event.stopPropagation()
-                          const allowed = canUploadPhoto(order)
-                          event.dataTransfer.dropEffect = allowed ? 'copy' : 'none'
-                          setPhotoDropTarget(allowed ? order.id : null)
-                        }}
-                        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setPhotoDropTarget(current => current === order.id ? null : current) }}
-                        onDrop={event => { void dropPhoto(event, order) }}
-                        onDragStart={(event) => { if (!movable) { event.preventDefault(); return }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', order.id); setDraggedId(order.id) }}
-                        onDragEnd={() => { setDraggedId(null); setDragOverStage(null) }}
-                        className={cn('group relative select-none rounded-2xl border p-2.5 shadow-sm transition-shadow hover:shadow-md', movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default', 'board-card', overdue && 'board-card-overdue', query && 'ring-2 ring-brand-400', draggedId === order.id && 'scale-95 ring-2 ring-brand-500', photoDropTarget === order.id && 'ring-2 ring-brand-500 ring-offset-2')}
-                      >
-                        {photoDropTarget === order.id && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/90 p-3 text-center text-xs font-semibold text-brand-700">Lepaskan untuk menyimpan foto</div>}
-                        {designBoard && <div className="mb-2">{order.photoPath ? <OrderPhoto orderId={order.id} spkCode={order.spkCode} path={order.photoPath} editable={false} card />
-                          : <p className="board-empty flex h-24 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-slate-500">Belum ada foto desain<span className="hidden md:inline">. Seret foto ke kartu ini.</span></p>}</div>}
-                        <div className="flex items-start gap-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-x-1.5">
-                              <span title={order.spkCode} className="board-spk break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
-                              {order.customerType === 'priority' && <span title="Customer prioritas" className="rounded-md border border-slate-300 px-1 text-[10px] leading-[14px] font-semibold text-slate-700">Prioritas</span>}
-                            </div>
-                            {/* The file title leads; an order without one shows its customer there. */}
-                            <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
-                            {order.fileTitle && <p title={`Customer: ${order.customer}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Customer: </span>{order.customer}</p>}
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
-                              <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-semibold">{order.productionType}</span><span title="Output" className="font-bold text-slate-900">{order.meter} m</span>
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-4">
-                            <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{formatDueDate(order.dueAt, completed ? 'completed' : 'active')}</span>
-                            {machineState.available && (stage.id === 'printing'
-                              ? <button type="button" draggable={false} disabled={busy || connectionState !== 'ready'} onPointerDown={event => event.stopPropagation()} onClick={() => void choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-px font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-brand-50 text-brand-700 hover:bg-brand-100')}><Printer aria-hidden="true" className="h-3 w-3" />{order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : 'Pilih mesin'}</button>
-                              : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineNames.get(order.printMachineId) ?? 'Mesin dihapus'}</span>)}
-                            </div>
-                            {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
-                            {movable && !order.archived && <MoveSelect stages={stages.filter(item => columnId(item) !== column && allowedDrop(order, columnId(item)))} disabled={busy || connectionState !== 'ready'} onMove={target => void moveToColumn(order.id, target)} spkCode={order.spkCode} />}
-                          </div>
-                          {viewOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
-                            <Link href={`/orders/${order.id}?from=${designBoard ? 'schedule/desain' : 'schedule'}`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></Link>
-                            {manageOrders && !order.archived && <Link href={`/orders/${order.id}/edit${designBoard ? '?from=schedule/desain' : ''}`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></Link>}
-                            {manageOrders && !order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5" /></button>}
-                            {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { setPendingArchive(order); setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5" /></button>}
-                          </div>}
-
-                        </div>
-                        {recentRuns.available && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id}
-                          runs={recentRuns.runs} locked={locked} disabled={busy || connectionState !== 'ready'} onError={setNotice}
-                          blockedReason={stage.id === 'printing' && machineState.available && !order.printMachineId ? 'Pilih mesin print dulu' : undefined} />}
-                      </article>
+                      <BoardCard key={order.id} order={order} stage={stage} column={column} stages={stages} designBoard={designBoard}
+                        role={role} started={startedDesigns.has(order.id)} movable={movable} locked={locked}
+                        overdue={isOverdue(order.dueAt, completed ? 'completed' : 'active')} due={formatDueDate(order.dueAt, completed ? 'completed' : 'active')}
+                        searching={!!query} firstHit={!!query && index === 0} dragged={draggedId === order.id} photoTarget={photoDropTarget === order.id}
+                        disabled={busy || connectionState !== 'ready'} machinesAvailable={machineState.available}
+                        machineName={order.printMachineId ? machineNames.get(order.printMachineId) ?? 'Mesin dihapus' : ''}
+                        runs={recentRuns.runs} runsAvailable={recentRuns.available} actions={actions} />
                     )
                   })}
                   {stageOrders.length === 0 && <div className={cn('board-empty flex flex-1 items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors', isTarget ? 'border-brand-300 bg-brand-50' : 'border-slate-200/80 bg-white/25')}><p className="px-3 text-xs text-slate-400">{runsLoading && stage.id === 'design' ? 'Memuat order...' : query ? 'Tidak ada hasil' : manageOrders || movable ? <><span className="md:hidden">Belum ada order</span><span className="hidden md:inline">Seret order ke sini</span></> : 'Belum ada order'}</p></div>}

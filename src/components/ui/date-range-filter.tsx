@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CalendarDays } from 'lucide-react'
 import { jakartaDate } from '@/lib/process-metrics'
 import { useDataRange, useOnlineConnection } from '@/lib/production-board'
@@ -11,8 +11,12 @@ export function todayRange():DateRange {
   return {period:'today',start:today,end:today}
 }
 function label(day:string){return new Date(`${day}T12:00:00Z`).toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
+const noSubscription=()=>()=>{}
 export default function DateRangeFilter({value,onChange}:{value:DateRange;onChange:(range:DateRange)=>void}) {
   const status=useOnlineConnection()
+  // The page is built once per release, so its HTML carries the date of that day. Showing the date only in the browser
+  // keeps the two equal; otherwise React throws the whole page away and draws it a second time.
+  const inBrowser=useSyncExternalStore(noSubscription,()=>true,()=>false)
   const today=jakartaDate(new Date())
   useDataRange(status.reportSummariesEnabled?today:value.start,status.reportSummariesEnabled?today:value.end)
   const [open,setOpen]=useState(false)
@@ -57,7 +61,7 @@ export default function DateRangeFilter({value,onChange}:{value:DateRange;onChan
   const [highlightStart,highlightEnd]=first?[first,hover??first].sort():[value.start,value.end]
   return <div ref={wrapper} className="relative flex max-w-full flex-wrap items-end gap-3" onKeyDown={event=>{if(event.key==='Escape'){setOpen(false);setFirst(null);trigger.current?.focus()}}}>
     <label className="flex items-center gap-3 text-xs font-semibold text-slate-500">Periode<select value={open?'custom':value.period} onChange={e=>preset(e.target.value as DateRange['period'])} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"><option value="today">Hari ini</option><option value="custom">Rentang tanggal</option></select></label>
-    <button ref={trigger} type="button" onClick={()=>open?setOpen(false):show()} aria-expanded={open} aria-label="Pilih rentang tanggal" className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"><CalendarDays className="h-4 w-4 shrink-0"/>{label(value.start)}{value.start!==value.end?` – ${label(value.end)}`:''}</button>
+    <button ref={trigger} type="button" onClick={()=>open?setOpen(false):show()} aria-expanded={open} aria-label="Pilih rentang tanggal" className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700"><CalendarDays className="h-4 w-4 shrink-0"/>{inBrowser&&<>{label(value.start)}{value.start!==value.end?` – ${label(value.end)}`:''}</>}</button>
     {open&&<div aria-label="Kalender rentang tanggal" className="date-filter-popover absolute right-0 top-full z-30 mt-2 w-[min(320px,calc(100vw-48px))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl">
       <div className="mb-3 flex items-center justify-between gap-1">
         <div className="flex shrink-0">

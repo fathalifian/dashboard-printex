@@ -14,8 +14,10 @@ async function load() {
     // Removed machines stay in the table for archived orders but are hidden here.
     const { data, error } = await createClient().from('production_machines').select('id,kind,name,created_at')
       .is('removed_at', null).order('created_at').order('name')
-    state = error ? { machines: [], loaded: true, available: false }
+    const next = error ? { machines: [], loaded: true, available: false }
       : { machines: (data ?? []).map(row => parseMachineRow(row)).filter((row): row is Machine => !!row), loaded: true, available: true }
+    // Most refreshes bring nothing new: then the pages using the list are not redrawn.
+    if (JSON.stringify(next) !== JSON.stringify(state)) state = next
   })().finally(() => { request = undefined; listeners.forEach(listener => listener()) })
   return request
 }

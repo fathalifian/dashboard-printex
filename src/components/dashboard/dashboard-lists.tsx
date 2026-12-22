@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import IntentLink from '@/components/ui/intent-link'
 import { useMemo, useState } from 'react'
 import { AlertTriangle, ArrowUpRight, Search } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/badges'
@@ -44,7 +44,7 @@ export function AttentionList({ kind }: { kind: AttentionKind }) {
           <span className={`flex shrink-0 items-center gap-1 text-xs font-medium ${kind === 'late' ? 'text-red-600' : 'text-slate-600'}`}>{note}{canOpen && <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />}</span>
         </>
         return <li key={order.id} style={{ height: ROW }}>
-          {canOpen ? <Link href={`/orders/${order.id}?from=dashboard`} className="flex h-full items-center justify-between gap-3 px-3.5 hover:bg-slate-50">{content}</Link>
+          {canOpen ? <IntentLink href={`/orders/${order.id}?from=dashboard`} className="flex h-full items-center justify-between gap-3 px-3.5 hover:bg-slate-50">{content}</IntentLink>
             : <div className="flex h-full items-center justify-between gap-3 px-3.5">{content}</div>}
         </li>
       })}
@@ -71,7 +71,7 @@ function OrderRows({ orders, canViewDetails, emptyMessage }: { orders: BoardOrde
             const overdue = isOverdue(order.due_at, order.order_state)
             const spk = <code className="truncate font-mono text-xs font-semibold text-slate-900">{order.spk_code}</code>
             return <tr key={order.id} style={{ height: ROW }} className={overdue ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50'}>
-              <td className="px-3"><div className="flex min-w-0 items-center gap-1">{overdue && <AlertTriangle aria-label="Terlambat" className="h-3.5 w-3.5 shrink-0 text-red-500" />}{canViewDetails ? <Link href={`/orders/${order.id}?from=dashboard`} className="truncate hover:underline">{spk}</Link> : spk}</div></td>
+              <td className="px-3"><div className="flex min-w-0 items-center gap-1">{overdue && <AlertTriangle aria-label="Terlambat" className="h-3.5 w-3.5 shrink-0 text-red-500" />}{canViewDetails ? <IntentLink href={`/orders/${order.id}?from=dashboard`} className="truncate hover:underline">{spk}</IntentLink> : spk}</div></td>
               <td className="truncate px-3 text-xs font-medium text-slate-900" title={order.customer.name}>{order.customer.name}</td>
               <td className="truncate px-3"><StatusBadge stepName={order.current_step.name} size="sm" /></td>
               <td className={`truncate px-3 text-xs font-medium ${overdue ? 'text-red-600' : 'text-slate-600'}`}>{formatDueDate(order.due_at, order.order_state)}</td>

@@ -24,10 +24,10 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
   const react = {
     useState(initial) { const i = cursor++; if (!(i in state)) state[i] = initial; return [state[i], value => { state[i] = typeof value === 'function' ? value(state[i]) : value }] },
     useRef(value) { return state[cursor++] ??= { current: value } },
-    useEffect() {}, useMemo(fn) { return fn() },
+    useEffect() {}, useLayoutEffect(fn) { fn() }, useMemo(fn) { return fn() }, memo: component => component,
   }
   const Page = compile('src/components/production/production-board.tsx', {
-    react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, 'lucide-react': {},
+    react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, '@/components/ui/intent-link': { default: 'Link' }, 'lucide-react': {},
     '@/components/production/production-timers': { WorkTimer: 'WorkTimer' },
     '@/components/orders/order-photo': { default: 'OrderPhoto' },
     '@/components/production/stock-shortcuts': { default: 'StockShortcuts' },
@@ -58,6 +58,8 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
   function find(node, predicate) {
     if (!node || typeof node !== 'object') return null
     if (predicate(node)) return node
+    // Cards are components of their own.
+    if (typeof node.type === 'function') return find(node.type(node.props), predicate)
     for (const child of [node.props?.children].flat(Infinity)) { const result = find(child, predicate); if (result) return result }
     return null
   }

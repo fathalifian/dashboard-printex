@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import ReportStatus from '@/components/reports/report-status'
 import { useDailySummary, useReportDetails, total, exportArchiveOrders } from '@/lib/report-summaries'
 import DateRangeFilter, { todayRange, type DateRange } from '@/components/ui/date-range-filter'
-import Link from 'next/link'
+import IntentLink from '@/components/ui/intent-link'
 import { Download, Search } from 'lucide-react'
 import { loadOrderHistories, useAllOrders, useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage } from '@/lib/access-control'
@@ -109,7 +109,7 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
                   <td className="px-4 py-4">{order.order_date}</td>
                   <td className="px-4 py-4">{order.archive ? new Date(order.archive.finalizedAt!).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : 'Belum tercatat'}</td>
                   <td className="px-4 py-4"><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-600">Order diterima customer</span></td>
-                  {canOpenOrder && <td className="px-4 py-4"><Link href={`/orders/${order.id}?from=archives`} className="font-medium text-brand-600">Lihat order</Link></td>}
+                  {canOpenOrder && <td className="px-4 py-4"><IntentLink href={`/orders/${order.id}?from=archives`} className="font-medium text-brand-600">Lihat order</IntentLink></td>}
                 </tr>
               ))}
               {!resultCount && <tr><td colSpan={8} className="px-4 py-14 text-center text-slate-400">Tidak ada arsip ditemukan.</td></tr>}

@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import IntentLink from '@/components/ui/intent-link'
 import { Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2, X } from 'lucide-react'
 import { StatusBadge, CustomerTypeBadge } from '@/components/ui/badges'
 import { formatDueDate, isOverdue } from '@/lib/utils'
@@ -130,7 +131,7 @@ export default function OrdersPage() {
                         {overdue && order.order_state !== 'completed' && (
                           <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />
                         )}
-                        <Link href={`/orders/${order.id}?from=orders`} className="whitespace-nowrap font-mono text-sm font-semibold text-slate-900 hover:underline">{order.spk_code}</Link>
+                        <IntentLink href={`/orders/${order.id}?from=orders`} className="whitespace-nowrap font-mono text-sm font-semibold text-slate-900 hover:underline">{order.spk_code}</IntentLink>
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
@@ -155,12 +156,12 @@ export default function OrdersPage() {
                     </td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Link href={`/orders/${order.id}?from=orders`} aria-label={`Lihat detail ${order.spk_code}`} title="Detail" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
+                        <IntentLink href={`/orders/${order.id}?from=orders`} aria-label={`Lihat detail ${order.spk_code}`} title="Detail" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Eye className="h-4 w-4" />
-                        </Link>
-                        <Link href={`/orders/${order.id}/edit`} aria-label={`Edit ${order.spk_code}`} title="Edit" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
+                        </IntentLink>
+                        <IntentLink href={`/orders/${order.id}/edit`} aria-label={`Edit ${order.spk_code}`} title="Edit" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Pencil className="h-4 w-4" />
-                        </Link>
+                        </IntentLink>
                         <button type="button" onClick={() => setPendingDeleteId(order.id)} aria-label={`Hapus ${order.spk_code}`} title="Hapus" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Trash2 className="h-4 w-4" />
                         </button>
