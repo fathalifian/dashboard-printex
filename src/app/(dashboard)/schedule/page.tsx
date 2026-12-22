@@ -14,7 +14,7 @@ import { MACHINE_KIND_LABEL, isDtf, printMachineKind, printMachinesFor } from '@
 import { useRecentRuns } from '@/lib/production-records'
 
 type StageId = BoardStageId
-type BoardOrder = { id: string; spkCode: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null }
+type BoardOrder = { id: string; spkCode: string; fileTitle: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null }
 
 const STAGES: Array<{ id: StageId; label: string }> = [
   { id: 'incoming', label: 'Order Masuk' },
@@ -89,12 +89,12 @@ function ProductionBoard() {
   const [notice, setNotice] = useState('')
   const [stagePages, setStagePages] = useState<Partial<Record<StageId, number>>>({})
   const pageSize = 30
-  const orders: BoardOrder[] = useMemo(() => sharedOrders.map((order) => ({ id: order.id, spkCode: order.spk_code, customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null })), [sharedOrders])
+  const orders: BoardOrder[] = useMemo(() => sharedOrders.map((order) => ({ id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null })), [sharedOrders])
 
   // Search narrows every column to the matching SPK or customer; drag and drop keep working on the results.
   const [search, setSearch] = useState('')
   const query = search.trim().toLowerCase()
-  const matches = useMemo(() => query ? orders.filter(order => order.spkCode.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query)) : orders, [orders, query])
+  const matches = useMemo(() => query ? orders.filter(order => order.spkCode.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query) || order.fileTitle.toLowerCase().includes(query)) : orders, [orders, query])
   const ordersByStage = useMemo(() => Object.fromEntries(STAGES.map((stage) => [stage.id, matches.filter((order) => order.stage === stage.id)])) as Record<StageId, BoardOrder[]>, [matches])
   useEffect(() => {
     if (!query) return
@@ -188,7 +188,7 @@ function ProductionBoard() {
           <div className="relative min-w-0 flex-1 max-w-sm">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input suppressHydrationWarning type="search" value={search} onChange={event => changeSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') changeSearch('') }}
-              aria-label="Cari SPK atau nama customer di board" placeholder="Cari SPK / customer..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden" />
+              aria-label="Cari SPK, nama customer, atau judul file di board" placeholder="Cari SPK / customer / judul file..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden" />
             {search && <button type="button" onClick={() => changeSearch('')} aria-label="Hapus pencarian" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
           </div>
           {query && <span role="status" className={cn('whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold', matches.length ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600')}>{matches.length ? `${matches.length} ditemukan` : 'Tidak ada'}</span>}
@@ -255,6 +255,7 @@ function ProductionBoard() {
                           <div className="min-w-0 flex-1">
                             <span data-priority={order.customerType === 'priority'} title={order.customerType === 'priority' ? `${order.spkCode} · Customer prioritas` : order.spkCode} className="board-spk block break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
                             <p title={order.customer} className="mt-0.5 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.customer}</p>
+                            {order.fileTitle && <p title={`Judul file: ${order.fileTitle}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Judul file: </span>{order.fileTitle}</p>}
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
                               <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-medium">{order.productionType}</span><span>{order.meter} m</span>
                             </div>

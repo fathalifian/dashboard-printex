@@ -8,6 +8,7 @@ import { errorMessage, updateOrder, useBoardOrders, useOnlineConnection, type Or
 import { canManageOrders } from '@/lib/access-control'
 import OrderPhoto from '@/components/orders/order-photo'
 import { useProductSettings } from '@/lib/product-settings-store'
+import { cn } from '@/lib/utils'
 import { paperLabel } from '@/lib/product-settings'
 
 export default function EditOrderPage() {
@@ -24,7 +25,7 @@ export default function EditOrderPage() {
   if (!order) return <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Order tidak ditemukan.</div>
 
   const form = draft ?? {
-    spkCode: order.spk_code,
+    fileTitle: order.file_title ?? '',
     customerName: order.customer.name,
     productionType: order.production_type,
     meter: order.meter,
@@ -74,7 +75,8 @@ export default function EditOrderPage() {
       <form onSubmit={handleSubmit} className="space-y-5" aria-busy={saving || connection.busy}>
         <fieldset disabled={disabled} className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 xl:grid-cols-3">
-          <label className="text-sm font-medium text-slate-700">Kode SPK<input required value={form.spkCode} onChange={(e) => setField('spkCode', e.target.value)} className={inputClass} /></label>
+          <label className="text-sm font-medium text-slate-700">Kode SPK (otomatis)<input readOnly value={order.spk_code} className={cn(inputClass, 'bg-slate-50 text-slate-500')} /></label>
+          <label className="text-sm font-medium text-slate-700 sm:col-span-1 xl:col-span-2">Judul File<input maxLength={200} value={form.fileTitle ?? ''} onChange={(e) => setField('fileTitle', e.target.value)} placeholder="Contoh: SUB.180926.710.NAMA CUSTOMER flag.cdr" className={inputClass} /></label>
           <label className="text-sm font-medium text-slate-700">Nama Customer<input required value={form.customerName} onChange={(e) => setField('customerName', e.target.value)} className={inputClass} /></label>
           <label className="text-sm font-medium text-slate-700">Jenis Produksi<select required value={form.productionType} onChange={(e) => setField('productionType', e.target.value)} className={inputClass}>{typeOptions.map((type) => <option key={type}>{type}</option>)}</select></label>
           <label className="text-sm font-medium text-slate-700">Jumlah Meter<input required min="0" step="0.01" type="number" value={form.meter} onChange={(e) => setField('meter', Number(e.target.value))} className={inputClass} /></label>

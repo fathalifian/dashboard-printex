@@ -80,12 +80,14 @@ test('search is by order number only: a WhatsApp number does not find orders', a
 })
 
 test('no personal data is returned for an order', async () => {
+  await db.exec("UPDATE orders SET file_title='JUDUL-INTERNAL.cdr' WHERE spk_code='SPK-1100'")
   const text = await trackRaw('SPK-1100')
   assert.ok(text.includes('SPK-1100'))
   assert.equal(text.includes('Budi'), false)
   assert.equal(text.includes('818-1804'), false)
   assert.equal(text.includes('rahasia'), false)
   assert.equal(text.includes('catatan'), false)
+  assert.equal(text.includes('JUDUL-INTERNAL'), false)
   assert.equal(text.includes('order_id'), false)
 })
 

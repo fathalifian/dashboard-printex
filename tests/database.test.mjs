@@ -85,20 +85,29 @@ test('scoped snapshot keeps active orders, period archives and full histories wi
  } finally { await db.exec('ROLLBACK; SET ROLE authenticated;') }
 })
 
-test('manual SPK creation trims the code, retries safely and rolls back duplicate/empty codes',async()=>{
+test('SPK codes follow the sequence, ignore client codes, skip used numbers and never change; the file title is stored',async()=>{
  await db.exec('BEGIN')
  try {
-  const manual='cccccccc-0000-4000-8000-000000000001',other='cccccccc-0000-4000-8000-000000000002'
-  await mutate('create',{...input,spkCode:'  CUSTOMER-SPK-001  '},null,manual)
-  assert.equal((await db.query('SELECT spk_code FROM orders WHERE id=$1',[manual])).rows[0].spk_code,'CUSTOMER-SPK-001')
-  await mutate('create',{...input,spkCode:'CUSTOMER-SPK-001'},null,manual)
-  assert.equal((await db.query('SELECT count(*)::int AS count FROM orders WHERE id=$1',[manual])).rows[0].count,1)
-  const customers=(await db.query('SELECT count(*)::int AS count FROM customers')).rows[0].count
-  await db.exec('SAVEPOINT invalid_spk')
-  await assert.rejects(()=>mutate('create',{...input,spkCode:'CUSTOMER-SPK-001'},null,other),error=>error.code==='23505')
-  await db.exec('ROLLBACK TO SAVEPOINT invalid_spk')
-  assert.equal((await db.query('SELECT count(*)::int AS count FROM customers')).rows[0].count,customers)
-  await assert.rejects(()=>mutate('create',{...input,spkCode:'   '},null,other),/Kode SPK wajib/)
+  const ids=[1,2,3].map(n=>'cccccccc-0000-4000-8000-00000000000'+n)
+  const read=async id=>(await db.query('SELECT spk_code,file_title,version FROM orders WHERE id=$1',[id])).rows[0]
+  const number=code=>{assert.match(code,/^SPK-\d{10}$/);return Number(code.slice(4))}
+  await mutate('create',{...input,spkCode:'CUSTOMER-SPK-001',fileTitle:'  SUB.180926.710.flag.cdr '},null,ids[0])
+  const first=await read(ids[0])
+  assert.equal(first.file_title,'SUB.180926.710.flag.cdr')
+  await mutate('create',input,null,ids[0])
+  assert.equal((await db.query('SELECT count(*)::int AS count FROM orders WHERE id=$1',[ids[0]])).rows[0].count,1,'A retry keeps the first order')
+  await mutate('create',{...input,spkCode:''},null,ids[1])
+  assert.equal(number((await read(ids[1])).spk_code),number(first.spk_code)+1)
+  await db.exec('RESET ROLE; ALTER SEQUENCE printex_spk_seq RESTART; SET ROLE authenticated')
+  await mutate('create',input,null,ids[2])
+  assert.equal((await db.query('SELECT count(DISTINCT spk_code)=count(*) AS ok FROM orders')).rows[0].ok,true)
+  await mutate('edit',{...input,spkCode:'GANTI'},first.version,ids[0])
+  const edited=await read(ids[0])
+  assert.equal(edited.spk_code,first.spk_code)
+  assert.equal(edited.file_title,'SUB.180926.710.flag.cdr','Older clients keep the stored title')
+  await mutate('edit',{...input,fileTitle:''},edited.version,ids[0])
+  assert.equal((await read(ids[0])).file_title,null)
+  await assert.rejects(()=>mutate('create',{...input,fileTitle:'x'.repeat(201)},null,'cccccccc-0000-4000-8000-000000000009'),/200 karakter/)
  } finally {await db.exec('ROLLBACK')}
 })
 
@@ -572,7 +581,7 @@ test('order activity records who created, edited, moved and deleted an order; on
  const activityId='ffffffff-0000-4000-8000-000000000001'
  const row=async()=> (await db.query('SELECT * FROM orders WHERE id=$1',[activityId])).rows[0]
  await mutate('create',{...input,customerName:'Riwayat Lama'},null,activityId)
- await mutate('edit',{...input,spkCode:'ACT-1',customerName:'Riwayat Baru',meter:25,notes:'cek warna'},(await row()).version,activityId)
+ await mutate('edit',{...input,fileTitle:'baru.cdr',customerName:'Riwayat Baru',meter:25,notes:'cek warna'},(await row()).version,activityId)
  await mutate('move',{code:'DESIGN'},(await row()).version,activityId)
  const log=async()=> (await db.query('SELECT action,changes,actor_name FROM order_activity WHERE order_identity=$1 ORDER BY occurred_at,action',[activityId])).rows
  const before=await log()
@@ -580,7 +589,7 @@ test('order activity records who created, edited, moved and deleted an order; on
  assert.ok(before.every(item=>item.actor_name===adminName))
  const edits=Object.assign({},...before.filter(item=>item.action==='edit').map(item=>item.changes))
  assert.deepEqual(edits.customer,['Riwayat Lama','Riwayat Baru'])
- assert.equal(edits.spk.at(-1),'ACT-1')
+ assert.deepEqual(edits.file_title,[null,'baru.cdr'])
  assert.equal(Number(edits.meter[1]),25)
  assert.ok(!('version' in edits))
  assert.equal(before.find(item=>item.action==='move').changes.stage.at(-1),'Proses Desain')

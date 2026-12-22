@@ -93,7 +93,7 @@ export function OrderList() {
   const query = search.trim().toLowerCase()
   const visibleOrders = useMemo(() => orders.filter(order =>
     (stage === 'all' || (order.board_stage === 'archive' ? 'done' : order.board_stage) === stage) &&
-    (!query || order.spk_code.toLowerCase().includes(query) || order.customer.name.toLowerCase().includes(query))
+    (!query || order.spk_code.toLowerCase().includes(query) || order.customer.name.toLowerCase().includes(query) || !!order.file_title?.toLowerCase().includes(query))
   ), [orders, query, stage])
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex shrink-0 gap-2 border-b border-slate-100 p-2">

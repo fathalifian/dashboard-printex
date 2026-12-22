@@ -17,10 +17,9 @@ export const BOARD_STAGE_META: Record<BoardStageId, {code:string;name:string;col
   done:{code:'DONE',name:'Order Selesai',color:'emerald',orderState:'completed'},
   archive:{code:'ARCHIVE',name:'Order Diterima Customer',color:'slate',orderState:'completed'},
 }
-export type OrderEditInput = {spkCode:string;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;customerType:string;orderDate:string;dueDate:string;notes:string}
-type NewOrderInput = Omit<OrderEditInput,'spkCode'> & {spkCode?:string}
+export type OrderEditInput = {fileTitle?:string|null;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;customerType:string;orderDate:string;dueDate:string;notes:string}
 export type BoardOrder = {
-  id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;fabric_type?:string|null;customer_type:string;
+  id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;fabric_type?:string|null;/** Undefined while the database lacks schema/18. */file_title?:string|null;customer_type:string;
   order_state:string;current_step:{code:string;name:string};order_date:string;due_at:string;notes:string;created_at:string;
   board_stage:BoardStageId;color_token:string;version:number;photo_path:string|null;print_machine_id?:string|null;archive:{archivedAt:string;deliveryMethod:DeliveryMethod;finalizedAt?:string}|null
 }
@@ -108,9 +107,11 @@ export function selectDataOrder(id:string|null) {
     void refreshOnlineData().catch(() => {})
   }
 }
+const OLD_DATABASE = 'Kode SPK otomatis dan judul file memerlukan database terbaru. Jalankan supabase/schema/18_judul_file_spk_otomatis.sql di Supabase SQL Editor.'
 export function errorMessage(error: unknown) {
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
     if ('code' in error && error.code === '23505' && /spk_code|orders_spk/i.test(error.message)) return 'Kode SPK sudah digunakan. Gunakan kode SPK lain.'
+    if (error.message.includes('Kode SPK wajib diisi')) return OLD_DATABASE
     if (error.message.includes('permission denied for table profiles') || error.message.includes('JWT') || ('code' in error && error.code === '42501')) return 'Sesi login telah berakhir. Silakan login kembali.'
     return error.message
   }
@@ -232,7 +233,7 @@ async function fetchSnapshot() {
     if (previous && previousOrderRows.get(row.id) === row && previousCustomers.get(row.customer_id) === customerMap.get(row.customer_id) && previousSteps.get(row.current_step_id) === stepMap.get(row.current_step_id)) return previous
     const stage=stageFromStep(row.current_step_id), meta=BOARD_STAGE_META[stage], customer=customerMap.get(row.customer_id)
     return {id:String(row.id),spk_code:String(row.spk_code),customer:{name:String(customer?.name??''),phone:String(customer?.phone??'')},
-      production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),fabric_type:row.fabric_type == null ? null : String(row.fabric_type),customer_type:String(row.customer_type),order_state:meta.orderState,
+      production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),fabric_type:row.fabric_type == null ? null : String(row.fabric_type),file_title:row.file_title as string|null|undefined,customer_type:String(row.customer_type),order_state:meta.orderState,
       current_step:{code:meta.code,name:meta.name},board_stage:stage,color_token:meta.color,order_date:String(row.order_date),due_at:String(row.due_at??''),
       notes:String(row.notes??''),created_at:String(row.created_at),version:Number(row.version),photo_path:row.photo_path?String(row.photo_path):null,print_machine_id:row.print_machine_id?String(row.print_machine_id):null,
       archive:row.archived_at?{archivedAt:String(row.archived_at),deliveryMethod:row.delivery_method as DeliveryMethod,finalizedAt:row.archive_finalized_at?String(row.archive_finalized_at):undefined}:null}
@@ -374,9 +375,13 @@ async function mutate(action:string,id:string,data:unknown={}) {
     await refreshOnlineData()
   } catch(error) {setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
 }
-export async function addOrder(input:NewOrderInput,id=crypto.randomUUID()){
-  await mutate('create',id,input);return orders.find(order=>order.id===id)}
-export async function updateOrder(id:string,input:OrderEditInput){await mutate('edit',id,input)}
+export async function addOrder(input:OrderEditInput,id=crypto.randomUUID()){
+  // The database numbers the SPK. The empty code makes a database without schema/18 refuse instead of dropping the file title.
+  await mutate('create',id,{...input,spkCode:''});return orders.find(order=>order.id===id)}
+export async function updateOrder(id:string,input:OrderEditInput){
+  if(orders.some(order=>order.id===id&&order.file_title===undefined)&&input.fileTitle)throw new Error(OLD_DATABASE)
+  // The code cannot change; it is sent for databases without schema/18, which require it.
+  await mutate('edit',id,{...input,spkCode:orders.find(order=>order.id===id)?.spk_code})}
 export async function deleteOrder(id:string){await mutate('delete',id)}
 export function canMoveOrder(from:BoardStageId,to:BoardStageId,productionType:string){
   if(from==='archive'||to==='archive'||from===to)return false

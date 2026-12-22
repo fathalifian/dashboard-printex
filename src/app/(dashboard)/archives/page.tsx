@@ -26,7 +26,7 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
   const details=useReportDetails(range.start,range.end,'archive','',page,query,saved.enabled&&!saved.loading&&!saved.error)
 
   const periodOrders = useMemo(() => orders.filter(order => order.archive?.finalizedAt && jakartaDate(order.archive.finalizedAt) >= range.start && jakartaDate(order.archive.finalizedAt) <= range.end), [orders, range.start, range.end])
-  const filtered = useMemo(() => orders.filter(order => (!query.trim() || `${order.spk_code} ${order.customer.name}`.toLowerCase().includes(query.trim().toLowerCase())) && (order.archive && jakartaDate(order.archive.finalizedAt!) >= range.start && jakartaDate(order.archive.finalizedAt!) <= range.end)).sort((a, b) => (b.archive?.finalizedAt ?? '').localeCompare(a.archive?.finalizedAt ?? '')), [orders, query, range.start, range.end])
+  const filtered = useMemo(() => orders.filter(order => (!query.trim() || `${order.spk_code} ${order.customer.name} ${order.file_title ?? ''}`.toLowerCase().includes(query.trim().toLowerCase())) && (order.archive && jakartaDate(order.archive.finalizedAt!) >= range.start && jakartaDate(order.archive.finalizedAt!) <= range.end)).sort((a, b) => (b.archive?.finalizedAt ?? '').localeCompare(a.archive?.finalizedAt ?? '')), [orders, query, range.start, range.end])
   const totalMasuk = useMemo(() => saved.enabled?total(saved.rows,'intake').count:allOrders.filter(order => order.order_date >= range.start && order.order_date <= range.end).length, [allOrders, range.start, range.end,saved.enabled,saved.rows])
   const archiveCount=saved.enabled?total(saved.rows,'archive').count:periodOrders.length
   const resultCount=saved.enabled?details.total:filtered.length
@@ -85,7 +85,7 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
           Cari order
           <div className="relative mt-2">
             <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-            <input value={query} onChange={event => handleQueryChange(event.target.value)} placeholder="Kode SPK atau nama customer" className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900" />
+            <input value={query} onChange={event => handleQueryChange(event.target.value)} placeholder="Kode SPK, nama customer, atau judul file" className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900" />
           </div>
         </label>
         <DateRangeFilter value={range} onChange={handleRangeChange} />
@@ -103,7 +103,7 @@ function ArchiveDetail({ range, onRangeChange }: { range: DateRange; onRangeChan
             <tbody>
               {pagedOrders.map(order => (
                 <tr key={order.id} className="border-t border-slate-100 text-slate-600">
-                  <td className="px-4 py-4 font-semibold text-slate-900">{order.spk_code}</td>
+                  <td className="px-4 py-4 font-semibold text-slate-900">{order.spk_code}{order.file_title && <span className="block max-w-72 truncate text-xs font-normal text-slate-500" title={order.file_title}>{order.file_title}</span>}</td>
                   <td className="px-4 py-4">{order.customer.name}</td>
                   <td className="px-4 py-4">{order.production_type} · {order.meter} m</td>
                   <td className="px-4 py-4">{order.order_date}</td>

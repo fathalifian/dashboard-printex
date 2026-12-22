@@ -29,7 +29,8 @@ export default function OrdersPage() {
   const filtered = orders.filter(order => {
     const matchesSearch = !search.trim() ||
       order.spk_code.toLowerCase().includes(search.toLowerCase()) ||
-      order.customer.name.toLowerCase().includes(search.toLowerCase())
+      order.customer.name.toLowerCase().includes(search.toLowerCase()) ||
+      !!order.file_title?.toLowerCase().includes(search.toLowerCase())
 
     const overdue = isOverdue(order.due_at, order.order_state)
     const matchesFilter =
@@ -69,7 +70,7 @@ export default function OrdersPage() {
           type="text"
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Cari SPK / Nama Customer..."
+          placeholder="Cari SPK / Nama Customer / Judul File..."
           className="block w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-11 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
         />
       </div>

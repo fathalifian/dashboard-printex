@@ -22,8 +22,9 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 | [`../schema/15_waktu_tunggu_pengerjaan.sql`](../schema/15_waktu_tunggu_pengerjaan.sql) | Tombol **Mulai** di Proses Desain, Sublim, dan Press untuk waktu tunggu dan waktu pengerjaan. Waktu pengerjaan berhenti saat order digeser ke tahap berikutnya. |
 | [`../schema/16_role_akun.sql`](../schema/16_role_akun.sql) | Role **Manager Branch**, **Customer Service**, dan **Designer**, serta batas akses Operator. |
 | [`../schema/17_hapus_owner_admin.sql`](../schema/17_hapus_owner_admin.sql) | Menghapus role Owner dan Admin. Akun Owner otomatis menjadi **Manager Branch**, akun Admin menjadi **Customer Service**. Login dan password tetap. |
+| [`../schema/18_judul_file_spk_otomatis.sql`](../schema/18_judul_file_spk_otomatis.sql) | Kode SPK otomatis berurutan dan tidak dapat diubah; **judul file** untuk pelacakan internal. Order lama tidak berubah. |
 
-Jalankan berurutan. Bila file 05, 06, 07, 12, atau 13 pernah dijalankan ulang, jalankan lagi file 16 lalu 17 sesudahnya karena keduanya memperbarui fungsi yang sama. File 17 selalu yang terakhir.
+Jalankan berurutan. Bila file 05, 06, 07, 12, 13, 14, atau 16 pernah dijalankan ulang, jalankan lagi file 16, 17, lalu 18 sesudahnya karena ketiganya memperbarui fungsi yang sama. File 18 selalu yang terakhir.
 
 ## Role akun
 

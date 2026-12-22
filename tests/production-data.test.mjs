@@ -29,7 +29,7 @@ const today = (await one(`SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date::text
 const machine = async name => (await one('SELECT id FROM production_machines WHERE name=$1', [name])).id
 const version = async id => (await one('SELECT version FROM orders WHERE id=$1', [id])).version
 async function create(id, productionType, meter) {
-  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { customerName: 'Customer ' + id.slice(-2), productionType, meter, customerType: 'regular', orderDate: today, dueDate: today, notes: '', spkCode: 'T-' + id.slice(-4) }])
+  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { customerName: 'Customer ' + id.slice(-2), productionType, meter, customerType: 'regular', orderDate: today, dueDate: today, notes: '', fileTitle: 'FILE-' + id.slice(-4) + '.cdr' }])
 }
 async function move(id, code) {
   await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['move', id, await version(id), { code }])
@@ -82,7 +82,7 @@ test('print machine must match the material; runs are one per order and per mach
   await as(operator)
   await db.query('SELECT printex_start_run($1)', [sublim])
   await assert.rejects(db.query('SELECT printex_start_run($1)', [sublim]), /sedang berjalan/)
-  await assert.rejects(db.query('SELECT printex_start_run($1)', [other]), /Mesin masih mengerjakan SPK T-0001/)
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [other]), new RegExp('Mesin masih mengerjakan SPK ' + (await one('SELECT spk_code FROM orders WHERE id=$1', [sublim])).spk_code))
   await db.query('SELECT printex_finish_run($1)', [sublim])
   await db.query('SELECT printex_start_run($1)', [dtf])
   // Moving the card closes a run that was left open.
@@ -134,8 +134,8 @@ test('daily reports: output and intake per day, details, rename refresh and reta
   assert.equal(details.total, 2)
   assert.ok(details.items.every(item => item.event.actorName === null), 'Reports never store who moved an order')
   await db.exec('RESET ROLE')
-  await db.query(`UPDATE customers SET name='Renamed' WHERE id=(SELECT customer_id FROM orders WHERE spk_code='T-0001')`)
-  assert.equal((await one(`SELECT count(*)::int AS n FROM report_refresh_queue q JOIN orders o ON o.id=q.order_id WHERE o.spk_code='T-0001'`)).n, 1, 'A customer rename queues its orders')
+  await db.query(`UPDATE customers SET name='Renamed' WHERE id=(SELECT customer_id FROM orders WHERE file_title='FILE-0001.cdr')`)
+  assert.equal((await one(`SELECT count(*)::int AS n FROM report_refresh_queue q JOIN orders o ON o.id=q.order_id WHERE o.file_title='FILE-0001.cdr'`)).n, 1, 'A customer rename queues its orders')
   await as(owner)
   assert.equal((await report()).pending, false)
   // A deleted order keeps its process milestones but leaves intake and output.
@@ -172,4 +172,18 @@ test('Mulai works in Desain without a machine, once per stage visit; moving the 
   assert.equal((await one('SELECT count(*)::int AS n FROM print_runs WHERE order_id=$1 AND ended_at IS NULL', [design])).n, 0)
   const result = (await one('SELECT printex_efficiency_inputs($1,$1) AS r', [today])).r
   assert.ok(result.runs.every(row => row.stage !== 'design' || Number(row.meter) === 10), 'Design runs never count as machine runs on the client')
+})
+
+test('the archive report finds an order by its file title and returns the title', async () => {
+  await as(owner)
+  const id = 'bbbbbbbb-0000-4000-8000-000000000042'
+  await create(id, 'DTF', 3)
+  for (const code of ['DESIGN', 'DESIGN_DONE', 'PRINTING', 'PRESS', 'DONE']) await move(id, code)
+  await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['archive', id, await version(id), { deliveryMethod: 'received' }])
+  await one('SELECT printex_daily_report($1,$1) AS r', [today])
+  const find = async text => (await one("SELECT printex_report_details($1,$1,'archive','',0,50,$2) AS r", [today, text])).r
+  const found = await find('file-0042')
+  assert.equal(found.total, 1)
+  assert.equal(found.items[0].order.file_title, 'FILE-0042.cdr')
+  assert.equal((await find('tidak-ada')).total, 0)
 })

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 
 // Exercise form submissions across rerenders with network outcomes under our control.
-function pageHarness({ failPhoto = false, spkCode = 'TEST-SPK-001' } = {}) {
+function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr' } = {}) {
   const values = [], calls = { created: [], uploaded: [], routes: [] }
   let cursor = 0
   const react = {
@@ -57,20 +57,22 @@ function pageHarness({ failPhoto = false, spkCode = 'TEST-SPK-001' } = {}) {
     return null
   }
   const submit = () => find(render(), node => node.type === 'form').props.onSubmit({ preventDefault() {} })
-  find(render(), node => node.props?.name === 'spkCode').props.onChange({target:{name:'spkCode',value:spkCode}})
+  find(render(), node => node.props?.name === 'fileTitle').props.onChange({target:{name:'fileTitle',value:fileTitle}})
   return { calls, render, find, submit }
 }
 
-test('new order submits the manually entered SPK and rejects whitespace-only codes',async()=>{
- const page=pageHarness({spkCode:'  CUSTOMER-SPK-009  '})
- assert.equal(page.find(page.render(),node=>node.props?.name==='spkCode').props.required,true)
+test('new order asks for the file title instead of an SPK code and rejects a blank title',async()=>{
+ const page=pageHarness({fileTitle:'  SUB.009.cdr  '})
+ assert.equal(page.find(page.render(),node=>node.props?.name==='fileTitle').props.required,true)
+ assert.equal(page.find(page.render(),node=>node.props?.name==='spkCode'),null)
  await page.submit()
- assert.equal(page.calls.created[0].input.spkCode,'CUSTOMER-SPK-009')
- const empty=pageHarness({spkCode:'   '})
+ assert.equal(page.calls.created[0].input.fileTitle,'SUB.009.cdr')
+ assert.ok(!('spkCode' in page.calls.created[0].input))
+ const empty=pageHarness({fileTitle:'   '})
  await empty.submit()
  assert.equal(empty.calls.created.length,0)
  assert.equal(empty.calls.routes.length,0)
- assert.match(empty.find(empty.render(),node=>node.props?.role==='alert').props.children,/Kode SPK wajib diisi/)
+ assert.match(empty.find(empty.render(),node=>node.props?.role==='alert').props.children,/Judul file wajib diisi/)
 })
 
 test('order without optional photo saves normally without a storage request', async () => {

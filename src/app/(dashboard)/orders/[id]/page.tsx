@@ -5,6 +5,7 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { OrderWorkTimes } from '@/components/production/production-timers'
 import OrderPhoto from '@/components/orders/order-photo'
+import DownloadSpk from '@/components/orders/download-spk'
 import CopyTrackingLink from '@/components/orders/copy-tracking-link'
 import OrderActivity from '@/components/orders/order-activity'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
@@ -74,6 +75,7 @@ function OrderDetail() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <DownloadSpk order={order} />
           <CopyTrackingLink spkCode={order.spk_code} phone={order.customer.phone} />
           {order.board_stage !== 'archive' && <><Link href={`/orders/${order.id}/edit`} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100"><Pencil className="h-3.5 w-3.5" /> Edit Order</Link>
           <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-100"><Trash2 className="h-3.5 w-3.5" /> Hapus Order</button></>}
@@ -97,6 +99,10 @@ function OrderDetail() {
                 <p className="text-sm font-medium text-slate-900">{order.production_type}</p>
               </div>
               <div>
+                <p className="text-xs text-slate-400">Jenis Kain</p>
+                <p className="text-sm font-medium text-slate-900">{order.fabric_type || 'Belum diisi'}</p>
+              </div>
+              <div>
                 <p className="text-xs text-slate-400">Jumlah Meter</p>
                 <p className="text-sm font-medium text-slate-900">{order.meter} m</p>
               </div>
@@ -110,6 +116,10 @@ function OrderDetail() {
                 <p className={cn('text-sm font-medium', overdue ? 'text-red-600' : 'text-slate-900')}>
                   {formatDueDate(order.due_at, order.order_state)}
                 </p>
+              </div>
+              <div className="col-span-full">
+                <p className="text-xs text-slate-400">Judul File</p>
+                <p className="break-words text-sm font-medium text-slate-900">{order.file_title || 'Belum diisi'}</p>
               </div>
               {order.notes && (
                 <div className="col-span-full">

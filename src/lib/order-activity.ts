@@ -9,7 +9,7 @@ const TITLES: Record<string, string> = {
 }
 const FIELDS: Record<string, string> = {
   stage: 'Tahap', spk: 'SPK', customer: 'Customer', phone: 'No. WhatsApp', type: 'Jenis produksi', meter: 'Meter',
-  paper: 'Lebar kertas', fabric: 'Jenis kain', customer_type: 'Tipe customer', order_date: 'Tanggal order', due: 'Tenggat',
+  paper: 'Lebar kertas', fabric: 'Jenis kain', file_title: 'Judul file', customer_type: 'Tipe customer', order_date: 'Tanggal order', due: 'Tenggat',
   notes: 'Catatan', machine: 'Mesin print', delivery: 'Penyerahan',
 }
 const DELIVERY: Record<string, string> = { pickup: 'Diambil', delivery: 'Dikirim', received: 'Diterima customer' }

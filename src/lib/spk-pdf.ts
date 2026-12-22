@@ -1,0 +1,160 @@
+// Surat Perintah Kerja as a one-page A4 PDF, laid out like the paper form used in production.
+// Written directly as PDF (Helvetica, lines and one JPEG), so no PDF library is needed.
+
+export type SpkData = {
+  spkCode: string; productionType: string; customer: string; orderDate: string; dueDate: string
+  fabric?: string | null; meter: number; paperWidth?: string | null; fileTitle?: string | null; notes?: string | null
+}
+export type SpkImage = { jpeg: Uint8Array; width: number; height: number }
+
+// Advance widths of Helvetica for the characters 32–126, per 1000 units of font size.
+const WIDTHS = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584]
+const REPLACEMENTS: Record<string, string> = { '–': '-', '—': '-', '‘': "'", '’': "'", '“': '"', '”': '"', '•': '·', '…': '...' }
+
+/** The standard PDF fonts cover Latin-1; accents beyond it lose their mark and anything else becomes "?". */
+function latin(text: string) {
+  return [...text].map(char => {
+    const plain = REPLACEMENTS[char] ?? char
+    if (/^[\x20-\x7e\xa0-\xff]*$/.test(plain)) return plain
+    if (/\s/.test(char)) return ' '
+    const base = char.normalize('NFKD').replace(/[^\x20-\x7e]/g, '')
+    return base || (/\p{M}|\u200d|\ufe0f/u.test(char) ? '' : '?')
+  }).join('')
+}
+const textWidth = (text: string, size: number) => [...text].reduce((sum, char) => sum + (WIDTHS[char.charCodeAt(0) - 32] ?? 600), 0) * size / 1000
+
+/** Wraps at spaces; a file name longer than the line breaks anywhere. */
+export function wrapText(value: string, size: number, maxWidth: number): string[] {
+  const lines: string[] = []
+  for (const paragraph of value.split(/\r?\n/)) {
+    let line = ''
+    for (const word of latin(paragraph).split(' ')) {
+      const joined = line ? `${line} ${word}` : word
+      if (textWidth(joined, size) <= maxWidth) { line = joined; continue }
+      if (line) lines.push(line)
+      line = ''
+      for (const char of word) {
+        if (textWidth(line + char, size) > maxWidth) { lines.push(line); line = '' }
+        line += char
+      }
+    }
+    lines.push(line)
+  }
+  return lines
+}
+
+const MONTHS = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
+function longDate(value: string) {
+  const [year, month, day] = value.slice(0, 10).split('-').map(Number)
+  return MONTHS[month - 1] && day ? `${day} ${MONTHS[month - 1]} ${year}` : '-'
+}
+const decimal = (value: number | string) => String(Number(value)).replace('.', ',')
+export function layoutLength(meter: number, paperWidth?: string | null) {
+  return `${decimal(meter)} METER${paperWidth ? ` X ${decimal(paperWidth)}` : ''}`
+}
+
+const PAGE = { width: 595, height: 842 }
+const LEFT = 40, RIGHT = 555, TOP = 40, BOTTOM = 802
+
+export function buildSpkPdf(data: SpkData, image?: SpkImage | null): Uint8Array<ArrayBuffer> {
+  const ops: string[] = ['0.8 w']
+  // Coordinates below count from the top of the page; PDF counts from the bottom.
+  const line = (x1: number, y1: number, x2: number, y2: number) => ops.push(`${x1} ${PAGE.height - y1} m ${x2} ${PAGE.height - y2} l S`)
+  const text = (value: string, x: number, y: number, size = 10, font: 'F1' | 'F2' = 'F1') =>
+    ops.push(`BT /${font} ${size} Tf ${x.toFixed(2)} ${(PAGE.height - y).toFixed(2)} Td (${latin(value).replace(/[\\()]/g, '\\$&')}) Tj ET`)
+  const centered = (value: string, x1: number, x2: number, y: number, size = 10, font: 'F1' | 'F2' = 'F1') => text(value, (x1 + x2 - textWidth(latin(value), size)) / 2, y, size, font)
+
+  text('PRINTEX SALATIGA', LEFT + 6, TOP + 16, 12, 'F2')
+  line(LEFT, TOP + 24, RIGHT, TOP + 24)
+  centered('Surat Perintah Kerja', LEFT, RIGHT, TOP + 39, 12, 'F2')
+  line(LEFT, TOP + 46, RIGHT, TOP + 46)
+
+  let y = TOP + 62
+  const field = (label: string, value: string, x: number, colon: number, width: number, top: number) => {
+    text(label, x, top); text(':', colon, top)
+    const lines = wrapText(value || '-', 10, width).slice(0, 3)
+    lines.forEach((part, index) => text(part, colon + 9, top + index * 13))
+    return lines.length
+  }
+  field('No Doc', data.spkCode, LEFT + 6, 108, 200, y)
+  field('Tanggal', longDate(data.orderDate), 345, 435, 105, y)
+  field('Jenis', data.productionType.toUpperCase(), LEFT + 6, 108, 200, y + 15)
+  field('Estimasi Selesai', longDate(data.dueDate), 345, 435, 105, y + 15)
+  y += 30 + (field('Customer', data.customer, LEFT + 6, 108, 210, y + 30) - 1) * 13 + 8
+
+  // Keterangan | Deskripsi | paraf
+  const labelEnd = 170, paraf = 480, tableTop = y
+  line(LEFT, y, RIGHT, y)
+  centered('Keterangan', LEFT, labelEnd, y + 12); centered('Deskripsi', labelEnd, paraf, y + 12); centered('paraf', paraf, RIGHT, y + 12)
+  y += 17
+  line(LEFT, y, RIGHT, y)
+  const rows: Array<[string, string]> = [
+    ['Jenis Kain', data.fabric ?? ''], ['Lebar Kain', ''], ['Aplikasi Produk', ''], ['Jumlah Produksi', ''],
+    ['Panjang Layout', layoutLength(data.meter, data.paperWidth)], ['Judul File', data.fileTitle ?? ''],
+  ]
+  rows.forEach(([label, value], index) => {
+    const lines = wrapText(value || '-', 10, paraf - labelEnd - 10)
+    text(`${index + 1}. ${label}`, LEFT + 6, y + 12)
+    lines.forEach((part, row) => text(part, labelEnd + 5, y + 12 + row * 13))
+    y += 17 + (lines.length - 1) * 13
+    line(LEFT, y, index === rows.length - 1 ? RIGHT : paraf, y)
+  })
+  line(labelEnd, tableTop, labelEnd, y); line(paraf, tableTop, paraf, y)
+
+  // Signatures at the bottom; notes sit right above them and the photo takes the space left.
+  const signTop = BOTTOM - 85
+  line(LEFT, signTop, RIGHT, signTop); line(LEFT, signTop + 17, RIGHT, signTop + 17)
+  const column = (RIGHT - LEFT) / 4
+  ;['Dibuat Oleh,', 'Diketahui Oleh,', 'Disetujui Oleh,', 'Diterima Oleh,'].forEach((label, index) => {
+    centered(label, LEFT + column * index, LEFT + column * (index + 1), signTop + 12, 9)
+    if (index) line(LEFT + column * index, signTop, LEFT + column * index, BOTTOM)
+  })
+  let imageBottom = signTop - 14
+  if (data.notes?.trim()) {
+    let lines = wrapText(data.notes.trim(), 10, RIGHT - LEFT - 16)
+    if (lines.length > 8) lines = [...lines.slice(0, 7), `${lines[7].slice(0, 80)}...`]
+    const notesTop = signTop - 12 - lines.length * 13
+    text('Catatan:', LEFT + 8, notesTop - 4, 10, 'F2')
+    lines.forEach((part, index) => text(part, LEFT + 8, notesTop + 9 + index * 13))
+    imageBottom = notesTop - 24
+  }
+  line(LEFT, TOP, RIGHT, TOP); line(LEFT, BOTTOM, RIGHT, BOTTOM); line(LEFT, TOP, LEFT, BOTTOM); line(RIGHT, TOP, RIGHT, BOTTOM)
+  if (image) {
+    const top = y + 14, maxWidth = RIGHT - LEFT - 40
+    const scale = Math.min(maxWidth / image.width, (imageBottom - top) / image.height)
+    const width = image.width * scale, height = image.height * scale
+    const offset = top + (imageBottom - top - height) / 2
+    ops.push(`q ${width.toFixed(2)} 0 0 ${height.toFixed(2)} ${((PAGE.width - width) / 2).toFixed(2)} ${(PAGE.height - offset - height).toFixed(2)} cm /Im1 Do Q`)
+  }
+
+  const content = ops.join('\n')
+  const font = (name: string) => `<< /Type /Font /Subtype /Type1 /BaseFont /${name} /Encoding /WinAnsiEncoding >>`
+  const objects: Array<[string, Uint8Array?]> = [
+    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+    [`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >>${image ? ' /XObject << /Im1 7 0 R >>' : ''} >> >>`],
+    [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`],
+    [font('Helvetica')], [font('Helvetica-Bold')],
+  ]
+  if (image) objects.push([`<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${image.jpeg.length} >>`, image.jpeg])
+
+  const chunks: Uint8Array[] = [], offsets: number[] = []
+  let size = 0
+  // Every string here is Latin-1, so one character is one byte.
+  const write = (part: string | Uint8Array) => { const bytes = typeof part === 'string' ? Uint8Array.from(part, char => char.charCodeAt(0)) : part; chunks.push(bytes); size += bytes.length }
+  write('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')
+  objects.forEach(([body, stream], index) => {
+    offsets.push(size)
+    write(`${index + 1} 0 obj\n${body}\n`)
+    if (stream) { write('stream\n'); write(stream); write('\nendstream\n') }
+    write('endobj\n')
+  })
+  const xref = size
+  write(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map(offset => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`)
+  const file = new Uint8Array(size)
+  let position = 0
+  for (const chunk of chunks) { file.set(chunk, position); position += chunk.length }
+  return file
+}

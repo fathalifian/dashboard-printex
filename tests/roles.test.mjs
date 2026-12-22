@@ -31,6 +31,12 @@ const before = await roles()
 await db.exec(schema(MIGRATION))
 await db.exec(schema(MIGRATION))
 const upgraded = await roles()
+// A running database with orders numbered by hand gets automatic SPK codes; the file is safe to run twice.
+await db.query("INSERT INTO customers(id,name) VALUES($1,'Lama')", [uid(900)])
+for (const [index, code] of ['SPK-0000000007', 'SPK-0000000409', 'MANUAL-9999'].entries()) await db.query(`INSERT INTO orders(id,spk_code,customer_id,production_type,meter,current_step_id,order_date)
+  VALUES($1,$2,$3,'DTF',1,(SELECT id FROM production_steps WHERE code='ORDER_IN'),'2026-09-01')`, [uid(901 + index), code, uid(900)])
+await db.exec(schema('18_judul_file_spk_otomatis.sql'))
+await db.exec(schema('18_judul_file_spk_otomatis.sql'))
 await addUser(users.designer, 'designer'); await addUser(otherManager, 'manager')
 
 const as = async role => {
@@ -49,12 +55,27 @@ test('the migration runs twice and turns Owner into Manager Branch and Admin int
   assert.deepEqual(before.map(row => row.role), ['owner', 'admin', 'operator'])
 })
 
+test('automatic SPK codes continue after the highest existing number, also when that order is deleted', async () => {
+  await as('designer')
+  const code = async id => (await db.query('SELECT spk_code FROM orders WHERE id=$1', [id])).rows[0].spk_code
+  await mutate('create', uid(910), null, { ...input, fileTitle: 'flag.cdr' })
+  assert.equal(await code(uid(910)), 'SPK-0000000410')
+  await mutate('delete', uid(910), 1)
+  await db.exec('RESET ROLE')
+  await db.exec(schema('18_judul_file_spk_otomatis.sql'))
+  await as('designer')
+  await mutate('create', uid(911), null, input)
+  assert.equal(await code(uid(911)), 'SPK-0000000411')
+  assert.equal(await code(uid(902)), 'SPK-0000000409')
+  await mutate('delete', uid(911), 1)
+})
+
 test('all roles except Operator manage orders, photos, product settings and stock links', async () => {
   for (const [index, role] of ['manager', 'customer_service', 'designer'].entries()) {
     await as(role)
     const id = uid(100 + index)
     await mutate('create', id, null, input)
-    await mutate('edit', id, 1, { ...input, spkCode: 'ROLE-' + role })
+    await mutate('edit', id, 1, { ...input, fileTitle: role + '.cdr' })
     const version = async () => (await db.query('SELECT version FROM orders WHERE id=$1', [id])).rows[0].version
     await mutate('move', id, await version(), { code: 'DESIGN' })
     assert.ok((await db.query('SELECT 1 FROM order_activity WHERE order_identity=$1', [id])).rows.length, role)

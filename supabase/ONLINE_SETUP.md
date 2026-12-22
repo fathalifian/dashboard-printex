@@ -28,6 +28,7 @@ Aplikasi memeriksa `printex_online_status().schema_version` (saat ini 9). Databa
 | `10_hak_akses.sql` | `printex_online_status` dan seluruh hak akses |
 | `16_role_akun.sql` | Role Manager Branch, Customer Service, dan Designer; batas akses tiap role (menggantikan sebagian fungsi dan aturan di file sebelumnya) |
 | `17_hapus_owner_admin.sql` | Menghapus role Owner (menjadi Manager Branch) dan Admin (menjadi Customer Service) |
+| `18_judul_file_spk_otomatis.sql` | Kode SPK otomatis berurutan dan judul file internal |
 
 ### Aturan hak akses
 
