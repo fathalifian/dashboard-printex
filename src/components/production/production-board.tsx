@@ -329,7 +329,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                             <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
                             {order.fileTitle && <p title={`Customer: ${order.customer}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Customer: </span>{order.customer}</p>}
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
-                              <span className="board-card-tag rounded-md px-1.5 py-px font-medium">{order.productionType}</span><span>{order.meter} m</span>
+                              <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-semibold">{order.productionType}</span><span title="Output" className="font-bold text-slate-900">{order.meter} m</span>
                             </div>
                             <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-4">
                             <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{formatDueDate(order.dueAt, completed ? 'completed' : 'active')}</span>

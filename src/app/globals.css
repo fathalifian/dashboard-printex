@@ -133,6 +133,21 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .board-card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: none; }
 .board-card:hover { border-color: #a4afbe; }
 .board-card-tag { background: var(--panel-soft); color: var(--muted); }
+/* Each production type keeps its own colour so it can be found at a glance. */
+.board-card .board-card-tag[data-production-type] {
+  background: var(--type-fill, var(--panel-soft));
+  color: var(--type-text, var(--muted));
+}
+.board-card-tag[data-production-type="sublim"] { --type-fill: #e0edff; --type-text: #22569a; }
+.board-card-tag[data-production-type="dtf"] { --type-fill: #ede3ff; --type-text: #6941a5; }
+.board-card-tag[data-production-type="umbul-umbul"] { --type-fill: #fff0cc; --type-text: #865713; }
+.board-card-tag[data-production-type="batik"] { --type-fill: #fce2e8; --type-text: #a33254; }
+.board-card-tag[data-production-type="jersey"] { --type-fill: #d9f2e4; --type-text: #246c49; }
+.dark .board-card-tag[data-production-type="sublim"] { --type-fill: #263d59; --type-text: #b2d1fa; }
+.dark .board-card-tag[data-production-type="dtf"] { --type-fill: #403054; --type-text: #d8befa; }
+.dark .board-card-tag[data-production-type="umbul-umbul"] { --type-fill: #493b23; --type-text: #efd193; }
+.dark .board-card-tag[data-production-type="batik"] { --type-fill: #4c2c39; --type-text: #f4b4c8; }
+.dark .board-card-tag[data-production-type="jersey"] { --type-fill: #284436; --type-text: #a7dbbc; }
 .board-due-overdue { color: #aa3939; font-weight: 600; }
 .board-card .board-edit-button { display: inline-flex; height: 24px; width: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 5px; color: var(--muted); }
 .board-card .board-edit-button:hover { background: var(--panel-soft); color: var(--foreground); }
@@ -140,8 +155,8 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .board-empty { border-color: var(--line); }
 .dark .board-empty:not(.bg-brand-50) { background: transparent; }
 .board-timer { border-color: var(--line); background: var(--panel-soft); }
-.board-start-button { display: inline-flex; height: 22px; width: 28px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 6px; background: #c81e1e; color: white; transition: background-color 150ms ease; }
-.board-start-button:hover:not(:disabled) { background: #a51616; }
+.board-start-button { display: inline-flex; height: 22px; width: 28px; flex-shrink: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--foreground); transition: background-color 150ms ease, border-color 150ms ease; }
+.board-start-button:hover:not(:disabled) { border-color: #a4afbe; background: var(--panel-soft); }
 .board-start-button:disabled { opacity: .4; }
 /* Faint red tint while an order's work time is running. */
 .board-timer-running { border-color: rgb(220 38 38 / 0.3); background: rgb(220 38 38 / 0.07); }
@@ -181,7 +196,7 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark :is(.hover\:bg-brand-100, .hover\:bg-brand-50):hover { background: #4b2c33; }
 .dark :is(.hover\:bg-red-100, .hover\:bg-red-50):hover { background: #4b3035; }
 
-/* A stage is known by the coloured line on its column; everything else on the board stays neutral. */
+/* A stage is known by the coloured line on its column; apart from the production type, everything else on the board stays neutral. */
 .board-column { --stage-accent: #64748b; }
 [data-board-stage="design"] { --stage-accent: #c5475c; }
 [data-board-stage="design_done"] { --stage-accent: #2870b8; }

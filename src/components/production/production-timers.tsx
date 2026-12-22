@@ -70,7 +70,7 @@ export function WorkTimer({id,stage,runs,blockedReason,locked,disabled,onError}:
   const started=current.startedAt!==null
   const elapsed=started?current.workMilliseconds:current.waitingMilliseconds
   const label=started?'Waktu proses':'Waktu tunggu'
-  // One line. Before Mulai: waiting time with the red start button. After Mulai: work time on a faint red background.
+  // One line. Before Mulai: waiting time with the start button. After Mulai: work time on a faint red background.
   return <div title={`${label}: ${formatDuration(elapsed)}`} className={cn('board-timer mt-2 flex h-7 items-center gap-1.5 rounded-lg border pl-2 pr-0.5 tabular-nums',started&&'board-timer-running')}>
     <dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
       <dt className="board-timer-label font-medium"><span className="sr-only">Waktu </span>{started?'Proses':'Tunggu'}</dt>
