@@ -1,16 +1,17 @@
 'use client'
 
-import { LogOut, UserRoundPen, ChevronDown, Headset, Moon, Sun, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LogOut, UserRoundPen, ChevronDown, Headset, Moon, Sun, ArrowLeft } from 'lucide-react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, roleLabel } from '@/lib/access-control'
+import { pageBack } from '@/lib/page-back'
 import { createClient } from '@/lib/supabase/client'
 import { whatsappUrl } from '@/lib/customer-service'
 import { useCustomerService } from './customer-service-provider'
 import NotificationBell from './notification-bell'
-import { usePathname } from 'next/navigation'
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 const AccountEditor = dynamic(() => import('./account-editor'))
 
@@ -64,9 +65,16 @@ function ThemeToggle() {
   )
 }
 
-// Pages without a sidebar (the dashboard) pass `leading` instead of the toggle and title, and `actions` before the bell.
+/** Left of the title on every page that was opened from another page. */
+function BackButton() {
+  const role = useOnlineConnection().profile?.role
+  const back = pageBack(usePathname(), useSearchParams().get('from'), role)
+  return back && <Link href={back.href} aria-label={back.label} title={back.label} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-brand-600"><ArrowLeft aria-hidden="true" className="h-[18px] w-[18px]" /></Link>
+}
+
+// Pages without a sidebar (the dashboard) pass `leading` instead of the back button and title, and `actions` before the bell.
 // `toolbar` sits between both sides on wide screens and on its own row on phones.
-export default function Header({ sidebarCollapsed = false, onToggleSidebar, leading, actions, toolbar }: { sidebarCollapsed?: boolean; onToggleSidebar?: () => void; leading?: ReactNode; actions?: ReactNode; toolbar?: ReactNode }) {
+export default function Header({ leading, actions, toolbar }: { leading?: ReactNode; actions?: ReactNode; toolbar?: ReactNode }) {
   const {profile}=useOnlineConnection()
   const { isDark, toggleTheme } = useTheme()
   const contact = useCustomerService()
@@ -107,9 +115,7 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
     <header className={`workspace-header sticky top-0 z-20 flex min-h-16 shrink-0 w-full items-center justify-between gap-x-3 gap-y-2 border-b border-slate-200 bg-white px-4 sm:px-6 flex-wrap py-2`}>
       <div className="order-1 flex min-w-0 items-center gap-3">
         {leading ?? <>
-        <button type="button" className="workspace-sidebar-toggle" onClick={onToggleSidebar} aria-expanded={!sidebarCollapsed} aria-controls="workspace-navigation" aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'} title={sidebarCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'}>
-          {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
-        </button>
+        <Suspense fallback={null}><BackButton /></Suspense>
         <h1 className="page-title">{title}</h1>
         </>}
       </div>

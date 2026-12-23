@@ -4,17 +4,16 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeft } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
 import Header from '@/components/layout/header'
+import SidebarToggle from '@/components/layout/sidebar-toggle'
 import OnlineStatus from '@/components/layout/online-status'
 import CustomerServiceProvider from '@/components/layout/customer-service-provider'
 import styles from '@/components/layout/workspace.module.css'
-import { homePath } from '@/lib/access-control'
 import { ADMIN_SECTIONS, adminHomePath, canOpenSection } from '@/components/admin/admin-sections'
 
 // Mirrors the dashboard sidebar markup so both areas share one theme.
-function AdminSidebar({ collapsed }: { collapsed: boolean }) {
+function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const pathname = usePathname()
   const { profile } = useOnlineConnection()
   const visible = ADMIN_SECTIONS.filter(section => canOpenSection(section, profile?.role))
@@ -23,6 +22,7 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
   // On phones the menu is one sideways row: keep the open page visible.
   useEffect(() => { nav.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pathname, visible.length])
   return <aside className="workspace-sidebar workspace-sidebar-compact" data-collapsed={collapsed}>
+    <div className="workspace-brand-row">
     <Link href={adminHomePath(profile?.role)} className="workspace-brand" aria-label="Pusat Admin">
       <Image src="/printex-brand.jpeg" alt="Logo Printex" width={44} height={44} sizes="44px" loading="eager" className="workspace-brand-logo" />
       <span className="workspace-brand-copy">
@@ -30,6 +30,8 @@ function AdminSidebar({ collapsed }: { collapsed: boolean }) {
         <span className="workspace-brand-subtitle">PUSAT ADMIN</span>
       </span>
     </Link>
+    <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
+    </div>
     <nav ref={nav} id="workspace-navigation" aria-label="Menu Pusat Admin">
       {groups.map(group => <div key={group}>
         <p className="workspace-nav-group">{group}</p>
@@ -51,9 +53,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return <CustomerServiceProvider key={profile?.id}>
     <div className={`${styles.shell} flex h-dvh overflow-hidden bg-[var(--background)]`}>
       <a href="#main-content" className={styles.skipLink}>Langsung ke konten</a>
-      <AdminSidebar collapsed={sidebarCollapsed} />
+      <AdminSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <Header sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => setSidebarCollapsed(value => !value)} actions={<Link href={homePath(profile?.role)} title="Keluar dari Pusat Admin" aria-label="Keluar dari Pusat Admin" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white transition-colors hover:bg-brand-700"><ArrowLeft aria-hidden="true" className="h-[18px] w-[18px]" /></Link>} />
+        <Header />
         <main id="main-content" tabIndex={-1} className={`${styles.main} flex-1 overflow-y-auto p-4 sm:p-6`}>
           <div className="w-full"><OnlineStatus>{children}</OnlineStatus></div>
         </main>

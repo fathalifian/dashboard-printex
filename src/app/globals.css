@@ -72,7 +72,8 @@ button:disabled { cursor: not-allowed; }
 ::selection { background: #ffe1e2; color: #182230; }
 
 .workspace-sidebar { display: flex; flex-direction: column; width: 224px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--panel); }
-.workspace-brand { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 18px 20px; margin-bottom: 16px; text-decoration: none; }
+.workspace-brand { display: flex; align-items: center; gap: 10px; min-height: 72px; padding: 18px 8px 18px 16px; text-decoration: none; }
+.workspace-brand-row { display: flex; align-items: center; margin-bottom: 16px; padding-right: 10px; }
 .workspace-brand-logo { width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; object-fit: contain; }
 .workspace-brand-copy { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .workspace-brand-name { font-size: 19px; font-weight: 750; letter-spacing: .13em; padding-left: .13em; line-height: 1; color: var(--accent); }
@@ -86,7 +87,7 @@ button:disabled { cursor: not-allowed; }
 a.customer-service-link:hover { background: var(--panel-soft); }
 .customer-service-link[aria-disabled="true"] { opacity: .7; }
 .workspace-header { box-shadow: none; }
-.workspace-sidebar-toggle { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--panel); cursor: pointer; }
+.workspace-sidebar-toggle { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 28px; height: 28px; margin-left: auto; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); background: var(--panel); cursor: pointer; }
 .workspace-sidebar-toggle:hover { background: var(--panel-soft); color: var(--accent); }
 .workspace-nav-icon { display: block; width: 17px; height: 17px; flex-shrink: 0; }
 .workspace-nav-group { margin: 14px 12px 6px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -99,7 +100,9 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 }
 @media (min-width: 768px) {
   .workspace-sidebar[data-collapsed="true"] { width: 76px; }
-  .workspace-sidebar[data-collapsed="true"] .workspace-brand { justify-content: center; padding-inline: 0; }
+  .workspace-sidebar[data-collapsed="true"] .workspace-brand-row { flex-direction: column; padding-right: 0; }
+  .workspace-sidebar[data-collapsed="true"] .workspace-brand { justify-content: center; padding: 18px 0 10px; min-height: 0; }
+  .workspace-sidebar[data-collapsed="true"] .workspace-sidebar-toggle { margin: 0; }
   .workspace-sidebar[data-collapsed="true"] .workspace-brand-copy { display: none; }
   .workspace-sidebar[data-collapsed="true"] .workspace-nav-icon { display: block; }
   .workspace-sidebar[data-collapsed="true"] .workspace-nav-link { justify-content: center; }
@@ -256,10 +259,11 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 @media (max-width: 767px) {
   /* Phones: logo plus one row of evenly sized tabs (icon above a short label); "Hubungi Kami" lives in the account menu. */
   .workspace-sidebar { width: 100%; flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
-  .workspace-brand { padding: 8px 4px 8px 12px; min-height: 0; margin-bottom: 0; }
+  .workspace-brand-row { margin-bottom: 0; padding-right: 0; }
+  .workspace-brand { padding: 8px 4px 8px 12px; min-height: 0; }
   .workspace-brand-copy, .workspace-support { display: none; }
   .workspace-sidebar nav { display: grid; flex: 1; min-width: 0; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; overflow: visible; padding: 6px 8px 6px 4px; }
-  .workspace-nav-link { flex-direction: column; justify-content: center; gap: 3px; margin: 0; min-height: 50px; padding: 6px 2px; font-size: 11px; line-height: 1.1; }
+  .workspace-nav-link { flex-direction: column; justify-content: center; gap: 3px; margin: 0; min-height: 50px; padding: 6px 0; font-size: 11px; line-height: 1.1; }
   .workspace-nav-label { overflow: hidden; max-width: 100%; text-overflow: ellipsis; }
   /* Pusat Admin has more menus: they scroll sideways as one row without group headings. */
   .workspace-sidebar-compact nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }

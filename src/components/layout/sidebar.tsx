@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, homePath, usesDesignBoard } from '@/lib/access-control'
 import CustomerServiceLink from './customer-service-link'
+import SidebarToggle from './sidebar-toggle'
 
 const DESIGN_BOARD = '/schedule/desain'
 const navigation = [
@@ -17,7 +18,7 @@ const navigation = [
   { name: 'Laporan Arsip', short: 'Arsip', href: '/archives', icon: Archive },
 ]
 
-export default function Sidebar({ collapsed }: { collapsed: boolean }) {
+export default function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const { profile } = useOnlineConnection()
   const pathname = usePathname()
   const items = navigation.filter(item => canAccessPage(profile?.role, item.href) && (item.href !== DESIGN_BOARD || usesDesignBoard(profile?.role)))
@@ -25,6 +26,7 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
   const current = items.map(item => item.href).filter(href => pathname === href || pathname.startsWith(href + '/')).sort((a, b) => b.length - a.length)[0]
   return (
     <aside className="workspace-sidebar" data-collapsed={collapsed}>
+      <div className="workspace-brand-row">
       <Link href={homePath(profile?.role)} className="workspace-brand" aria-label="Printex - beranda">
         <Image src="/printex-brand.jpeg" alt="Logo Printex" width={44} height={44} sizes="44px" loading="eager" className="workspace-brand-logo" />
         <span className="workspace-brand-copy">
@@ -32,6 +34,8 @@ export default function Sidebar({ collapsed }: { collapsed: boolean }) {
           <span className="workspace-brand-subtitle">MONITORING SYSTEM</span>
         </span>
       </Link>
+      <SidebarToggle collapsed={collapsed} onToggle={onToggle} />
+      </div>
       <nav id="workspace-navigation" aria-label="Navigasi utama">
         {items.map(item => {
           const active = item.href === current

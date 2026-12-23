@@ -2,7 +2,6 @@
 
 import { useState, useRef } from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { jakartaDate } from '@/lib/process-metrics'
 import { addOrder, saveOrderPhoto, errorMessage } from '@/lib/production-board'
@@ -72,13 +71,6 @@ export default function NewOrderPage() {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-3">
-        <Link href="/orders" className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 transition-colors">
-          <ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali
-        </Link>
-      </div>
-
-
       <form onSubmit={handleSubmit} className="space-y-2" aria-busy={saving}>
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <fieldset disabled={saving || orderSaved} className="min-w-0 space-y-2">

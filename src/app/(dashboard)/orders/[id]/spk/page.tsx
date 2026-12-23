@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useSearchParams } from 'next/navigation'
-import { ArrowLeft, FileDown, RefreshCw } from 'lucide-react'
+import { FileDown, RefreshCw } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { ORDER_PHOTO_BUCKET } from '@/lib/order-photo'
 import { errorMessage, useAllOrders, useOnlineConnection, type BoardOrder } from '@/lib/production-board'
@@ -47,10 +47,10 @@ function SpkPreview() {
     <p className="text-lg font-medium text-slate-500">SPK belum diterbitkan</p>
     <Link href={backHref} className="mt-4 text-sm text-brand-600 hover:underline">Kembali ke order</Link>
   </div>
-  return <SpkSheet key={order.photo_path ?? ''} order={order} backHref={backHref} />
+  return <SpkSheet key={order.photo_path ?? ''} order={order} />
 }
 
-function SpkSheet({ order, backHref }: { order: BoardOrder; backHref: string }) {
+function SpkSheet({ order }: { order: BoardOrder }) {
   const path = order.photo_path
   const [photo, setPhoto] = useState<Photo | null>(null)
   const [photoState, setPhotoState] = useState<'loading' | 'ready' | 'error'>(path ? 'loading' : 'ready')
@@ -85,7 +85,6 @@ function SpkSheet({ order, backHref }: { order: BoardOrder; backHref: string }) 
 
   return (
     <div className="space-y-5">
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-700"><ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali</Link>
       <div className="mx-auto w-full max-w-[794px] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">

@@ -3,9 +3,10 @@
 import { useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
-import { ArrowLeft, FileText, Save } from 'lucide-react'
+import { FileText, Save } from 'lucide-react'
 import { errorMessage, issueSpk, updateDesignOrder, updateOrder, useBoardOrders, useOnlineConnection, type OrderEditInput } from '@/lib/production-board'
 import { canManageOrders } from '@/lib/access-control'
+import { boardBackHref } from '@/lib/page-back'
 import OrderPhoto from '@/components/orders/order-photo'
 import { useProductSettings } from '@/lib/product-settings-store'
 import { cn } from '@/lib/utils'
@@ -19,7 +20,7 @@ type Draft = Omit<OrderEditInput, 'meter'> & { meter: number | string }
  * with `issue` the form asks for the production data and moves the order to Penerbitan SPK under the same SPK code.
  */
 export default function OrderForm({ issue = false }: { issue?: boolean }) {
-  const boardHref = useSearchParams().get('from') === 'schedule/desain' ? '/schedule/desain' : '/schedule'
+  const boardHref = boardBackHref(useSearchParams().get('from'))
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const order = useBoardOrders().find((item) => item.id === id)
@@ -88,7 +89,6 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
 
   return (
     <div className="space-y-5">
-      <Link href={boardHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-700"><ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali ke {boardHref === '/schedule' ? 'Board Produksi' : 'Board Desain'}</Link>
       <div>
         <h2 className="break-words text-2xl font-bold text-slate-900">{order.file_title || order.customer.name}</h2>
         <p className="mt-1 break-words text-sm text-slate-500">{order.file_title && <>{order.customer.name} · </>}{order.spk_code}</p>

@@ -8,8 +8,9 @@ import OrderPhoto from '@/components/orders/order-photo'
 import CopyTrackingLink, { ACTION } from '@/components/orders/copy-tracking-link'
 import OrderActivity from '@/components/orders/order-activity'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
-import { AlertTriangle, ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react'
-import { canManageOrders, homePath } from '@/lib/access-control'
+import { AlertTriangle, FileText, Pencil, Trash2 } from 'lucide-react'
+import { canManageOrders } from '@/lib/access-control'
+import { orderBackHref } from '@/lib/page-back'
 import { deleteOrder, errorMessage, useAllOrders, useOnlineConnection } from '@/lib/production-board'
 import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
 import { cn, formatDate, formatDueDate, isOverdue } from '@/lib/utils'
@@ -26,9 +27,7 @@ function OrderDetail() {
   const router = useRouter()
   const role = useOnlineConnection().profile?.role
   const from = useSearchParams().get('from')
-  const backHref = from && ['dashboard', 'schedule', 'schedule/desain', 'archives', 'orders', 'reports'].includes(from)
-    ? `/${from}`
-    : homePath(role)
+  const backHref = orderBackHref(from, role)
   const order = useAllOrders().find(o => o.id === id)
   const manageOrders = canManageOrders(role)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -77,10 +76,6 @@ function OrderDetail() {
   // One red button for the main action; red text only for what needs attention. Everything else stays neutral.
   return (
     <div className="flex flex-1 flex-col gap-5">
-      <Link href={backHref} className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-slate-500 transition-colors hover:text-slate-700">
-        <ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali
-      </Link>
-
       <header className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="min-w-0">
           {/* Like the board cards: the file title leads, an order without one shows its customer. */}

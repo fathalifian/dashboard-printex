@@ -2,9 +2,9 @@
 
 import { Suspense, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { addDesignOrder, errorMessage, saveOrderPhoto } from '@/lib/production-board'
+import { boardBackHref } from '@/lib/page-back'
 import { compressOrderPhoto } from '@/lib/order-photo'
 import { OrderPhotoInput } from '@/components/orders/order-photo-input'
 
@@ -15,7 +15,7 @@ export default function NewDesignPage() {
 /** An order that still needs a design. The production data follows later, in Penerbitan SPK. */
 function NewDesign() {
   const router = useRouter()
-  const backHref = useSearchParams().get('from') === 'schedule/desain' ? '/schedule/desain' : '/schedule'
+  const backHref = boardBackHref(useSearchParams().get('from'))
   const requestId = useRef<string | null>(null)
   const submitting = useRef(false)
   const created = useRef(false)
@@ -51,7 +51,6 @@ function NewDesign() {
   const inputClass = 'mt-1.5 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500'
   return (
     <div className="space-y-5">
-      <Link href={backHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-slate-700"><ArrowLeft aria-hidden="true" className="h-4 w-4" />Kembali</Link>
       <form onSubmit={handleSubmit} className="space-y-5" aria-busy={saving}>
         <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <fieldset disabled={saving || orderSaved} className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
