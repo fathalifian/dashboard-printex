@@ -199,6 +199,8 @@ test('the design board has one column per design status; Selesai is Menunggu Pem
   assert.deepEqual(links('designer', true), ['/schedule'])
   assert.deepEqual(links('designer', false), ['/schedule/desain'], 'The main board stays the first view, with a button to the design board')
   assert.deepEqual(links('manager', false), [])
+  const stock = design => { const main = harness({ role: 'designer', orders, designBoard: design }); return Boolean(main.find(main.render(), node => node.type === 'StockShortcuts')) }
+  assert.deepEqual([stock(true), stock(false)], [false, true], 'Stock belongs to production, not to the design board')
 })
 
 test('the main board runs from Proses Desain to Order Selesai and asks for the SPK data after payment', async () => {

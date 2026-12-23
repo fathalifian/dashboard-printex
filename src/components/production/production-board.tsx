@@ -364,7 +364,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
             {machineOptions.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
           </select>
         </label>}
-        <StockShortcuts />
+        {!designBoard && <StockShortcuts />}
         {manageOrders && <div className="ml-auto flex max-w-full shrink-0 flex-wrap xl:flex-nowrap items-stretch justify-end gap-2 whitespace-nowrap">
           {designBoard ? <Link href="/schedule" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Columns3 aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Utama</Link>
             : usesDesignBoard(role) && <Link href="/schedule/desain" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Palette aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Desain</Link>}
