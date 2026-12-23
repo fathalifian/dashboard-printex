@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# panduan berisi email login, hanya untuk dicetak (repo ini publik)
+/docs/manual/akun/
