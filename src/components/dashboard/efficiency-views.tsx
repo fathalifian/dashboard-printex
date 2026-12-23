@@ -36,10 +36,10 @@ export function Growth({ value }: { value: number | null }) {
 }
 
 function Stat({ label, value, unit, missing, footer }: { label: string; value: number | null; unit: string; missing: string; footer?: ReactNode }) {
-  return <div className="min-w-0 rounded-xl border border-slate-200 px-3 py-2">
+  return <div className="min-w-0">
     <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
-    {value === null ? <div className="mt-1"><Missing hint={missing} /></div>
-      : <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1"><strong className="text-xl font-semibold tabular-nums text-slate-900">{number.format(value)}</strong><span className="text-xs text-slate-500">{unit}</span>{footer}</p>}
+    {value === null ? <div className="flex min-h-6 items-center"><Missing hint={missing} /></div>
+      : <p className="flex min-h-6 items-baseline gap-x-1 whitespace-nowrap"><strong className="text-lg leading-6 font-semibold tabular-nums text-slate-900">{number.format(value)}</strong><span className="text-xs text-slate-500">{unit}</span>{footer}</p>}
   </div>
 }
 
@@ -50,20 +50,20 @@ export function ProductivityView({ metrics }: { metrics: ProductionMetrics }) {
   const stations = labor ? (['sublim', 'press', 'dtf'] as const).map(id => ({ id, ...labor.stations[id] })).filter(row => row.runHours > 0) : []
   const peak = Math.max(1, ...stations.map(row => row.perMachineHour ?? 0))
   return <div className="flex h-full min-h-0 flex-col gap-3">
-    <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-b border-slate-100 pb-2.5">
       <Stat label="Per mesin" value={labor?.perMachineHour ?? null} unit="m/jam" missing={HINTS.runs} footer={labor?.perMachineHour !== null && <Growth value={growth.perMachineHour} />} />
       <Stat label="Per orang" value={labor?.perManHour ?? null} unit="m/jam" missing={labor?.manHours ? HINTS.runs : HINTS.shifts} footer={labor?.perManHour !== null && <Growth value={growth.perManHour} />} />
       <Stat label="Order/operator" value={labor?.ordersPerOperatorDay ?? null} unit="per hari" missing={labor?.peopleDays ? HINTS.runs : HINTS.shifts} />
       <Stat label="Desain" value={design.perManHour} unit="order/jam" missing={design.manHours ? 'Belum ada desain selesai pada periode ini.' : HINTS.shifts} />
     </div>
-    {stations.length ? <ul className="min-h-0 flex-1 space-y-2 overflow-hidden" aria-label="Produktivitas per stasiun (jam mesin berjalan)">
-      {stations.map(row => <li key={row.id} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
+    {stations.length ? <ul className="flex min-h-0 flex-1 flex-col justify-around gap-2" aria-label="Produktivitas per stasiun (jam mesin berjalan)">
+      {stations.map(row => <li key={row.id} className="grid grid-cols-[3rem_minmax(0,1fr)_5rem] items-center gap-2 text-xs">
         <span className="font-medium text-slate-700">{NAME[row.id]}</span>
         <span className="h-2 rounded-full bg-slate-100"><span className="block h-full rounded-full bg-slate-500" style={{ width: `${(row.perMachineHour ?? 0) / peak * 100}%` }} /></span>
-        <span className="whitespace-nowrap tabular-nums text-slate-600" title={`${number.format(row.runHours)} jam mesin berjalan`}><strong className="text-slate-900">{number.format(row.perMachineHour ?? 0)}</strong> m/jam</span>
+        <span className="whitespace-nowrap text-right tabular-nums text-slate-600" title={`${number.format(row.runHours)} jam mesin berjalan`}><strong className="text-slate-900">{number.format(row.perMachineHour ?? 0)}</strong> m/jam</span>
       </li>)}
-    </ul> : <div className="min-h-0 flex-1 overflow-hidden">
-      <p className="mb-1.5 text-[11px] text-slate-500" title={HINTS.runs}>Perkiraan · belum ada catatan cetak</p>
+    </ul> : <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+      {!noCapacity(capacity) && <p className="text-[11px] text-slate-500" title={HINTS.runs}>Perkiraan · belum ada catatan cetak</p>}
       <ProductivityBars capacity={capacity} />
     </div>}
   </div>
@@ -95,10 +95,10 @@ export function BottleneckView({ metrics }: { metrics: ProductionMetrics }) {
   const scale = Math.max(1.2, ...loads.rows.map(row => row.load ?? 0))
   if (loads.rows.every(row => row.load === null)) return <EmptyState title="Belum ada data" text="Belum ada order selesai pada periode ini." />
   return <div className="flex h-full min-h-0 flex-col gap-2">
-    <ul className="min-h-0 flex-1 space-y-2" aria-label="Beban per stasiun">
+    <ul className="flex min-h-0 flex-1 flex-col justify-around gap-2" aria-label="Beban per stasiun">
       {loads.rows.map(row => {
         const top = bottleneckRow?.id === row.id
-        return <li key={row.id} tabIndex={0} className="group relative grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+        return <li key={row.id} tabIndex={0} className="group relative grid grid-cols-[3rem_minmax(0,1fr)_7rem] items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
           <span className={`truncate text-xs ${top ? 'font-semibold text-red-700' : 'font-medium text-slate-700'}`}>{NAME[row.id]}</span>
           <span className="relative h-3 rounded-full bg-slate-100">
             {row.load !== null && <span className={`absolute inset-y-0 left-0 rounded-full ${top || row.critical ? 'bg-red-500' : row.load >= 0.85 ? 'bg-amber-500' : 'bg-slate-400'}`} style={{ width: `${Math.min(100, row.load / scale * 100)}%` }} />}

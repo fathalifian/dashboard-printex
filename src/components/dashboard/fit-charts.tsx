@@ -97,7 +97,7 @@ function DonutBase({ segments, label }: { segments: (Series & { value: number })
   const visible = segments.filter(segment => segment.value > 0).length
   const arcs = segments.map((segment, index) => ({ ...segment, share: sum ? segment.value / sum * 100 : 0, offset: sum ? segments.slice(0, index).reduce((total, item) => total + item.value, 0) / sum * 100 : 0 }))
   const focus = arcs.find(arc => arc.label === active)
-  return <div className="flex h-full min-h-40 items-center gap-4 lg:min-h-0" onPointerLeave={() => setActive(null)}>
+  return <div className="flex h-full min-h-40 items-center gap-3 lg:min-h-0" onPointerLeave={() => setActive(null)}>
     <div className="relative aspect-square h-full max-h-52 min-h-0 min-w-0 max-w-[50%] shrink">
       <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90" role="img" aria-label={sum ? segments.map(segment => `${segment.label} ${number.format(segment.value / sum * 100)} persen`).join(', ') : `${label}: belum ada output`}>
         <circle cx="60" cy="60" r="46" fill="none" stroke="var(--line)" strokeWidth="14" />
@@ -112,7 +112,7 @@ function DonutBase({ segments, label }: { segments: (Series & { value: number })
     </div>
     <ul className="min-w-[8.5rem] flex-1 space-y-1">
       {arcs.map(arc => <li key={arc.label} tabIndex={0} onPointerEnter={() => setActive(arc.label)} onFocus={() => setActive(arc.label)} onBlur={() => setActive(null)}
-        className={`flex cursor-default items-center gap-2 rounded-lg px-2 py-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${active === arc.label ? 'bg-slate-100' : ''}`}>
+        className={`flex cursor-default items-center gap-1.5 rounded-lg px-1.5 py-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500 ${active === arc.label ? 'bg-slate-100' : ''}`}>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: arc.color }} />
         <span className="truncate text-slate-600">{arc.label}</span>
         <strong className="ml-auto whitespace-nowrap tabular-nums text-slate-900">{number.format(arc.value)} m</strong>

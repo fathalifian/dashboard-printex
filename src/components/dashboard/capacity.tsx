@@ -173,15 +173,15 @@ export const STATIONS: { process: CapacityProcess; name: string }[] = [
 ]
 export const noCapacity = (capacity: Capacity) => capacity.result.system.capacity === null && STATIONS.every(({ process }) => capacity.result.processes[process].capacity === null)
 
-/** One ring per station: `measure` picks utilization (Kapasitas tab) or efficiency (Efisiensi tab). */
+/** One ring per station: `measure` picks utilization (Kapasitas) or efficiency (Efisiensi). */
 export function StationRings({ capacity, measure }: { capacity: Capacity; measure: 'utilization' | 'efficiency' }) {
   const { system, processes } = capacity.result
-  return <ul className="grid min-h-0 flex-1 grid-cols-3 gap-2" aria-label={measure === 'utilization' ? 'Utilisasi per stasiun' : 'Efisiensi per stasiun'}>
+  return <ul className="grid min-h-0 flex-1 grid-cols-3 gap-1" aria-label={measure === 'utilization' ? 'Utilisasi per stasiun' : 'Efisiensi per stasiun'}>
     {STATIONS.map(({ process, name }) => {
       const item = processes[process], value = item[measure]
-      return <li key={process} tabIndex={0} className="group relative flex min-h-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 outline-none short:flex-row short:gap-2 transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500">
-        <div className="flex min-h-0 w-full flex-1 justify-center short:h-14 short:w-auto short:flex-none"><Ring value={value} label={name} /></div>
-        <div className="flex flex-col items-center gap-1 short:items-start short:gap-0.5">
+      return <li key={process} tabIndex={0} className="group relative flex min-h-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500">
+        <div className="flex min-h-14 w-full flex-1 justify-center"><Ring value={value} label={name} /></div>
+        <div className="flex flex-col items-center gap-1">
           <p className="flex items-center gap-1 text-xs font-semibold text-slate-800">{name}{system.bottleneck === process && <span className="h-1.5 w-1.5 rounded-full bg-brand-600" aria-label="Pembatas lini" />}</p>
           <p className="text-[11px] tabular-nums text-slate-500">{measure === 'utilization' ? `${rounded(item.capacity)} m/hari` : `${rounded(item.dailyOutput)} / ${rounded(item.capacity)} m`}</p>
           {value !== null && <StatusLabel value={value} />}
@@ -200,7 +200,7 @@ export function StationRings({ capacity, measure }: { capacity: Capacity; measur
   </ul>
 }
 
-/** Kapasitas tab: line capacity, design vs actual, and utilization per station. */
+/** Kapasitas: line capacity, design vs actual, and utilization per station. */
 export function CapacitySummary({ capacity }: { capacity: Capacity }) {
   const { system } = capacity.result
   if (noCapacity(capacity)) return <EmptyState title="Belum ada data" text="Belum ada order selesai pada periode ini." />
@@ -223,13 +223,13 @@ export function CapacitySummary({ capacity }: { capacity: Capacity }) {
 /** Measured productivity (P) per station from stage times: the fallback when no runs are recorded. */
 export function ProductivityBars({ capacity }: { capacity: Capacity }) {
   const rows = STATIONS.map(({ process, name }) => ({ process, name, productivity: capacity.result.processes[process].productivity }))
-  if (rows.every(row => row.productivity === null)) return <EmptyState title="Belum ada data" text="Belum ada order selesai pada periode ini." />
+  if (rows.every(row => row.productivity === null)) return <p role="status" className="flex flex-1 items-center justify-center text-center text-xs text-slate-500">Belum ada order selesai pada periode ini.</p>
   const peak = Math.max(1, ...rows.map(row => row.productivity ?? 0))
-  return <ul className="space-y-2" aria-label="Produktivitas per stasiun">
-    {rows.map(row => <li key={row.process} className="grid grid-cols-[4rem_minmax(0,1fr)_auto] items-center gap-3 text-xs">
+  return <ul className="flex flex-1 flex-col justify-around gap-2" aria-label="Produktivitas per stasiun">
+    {rows.map(row => <li key={row.process} className="grid grid-cols-[3rem_minmax(0,1fr)_5rem] items-center gap-2 text-xs">
       <span className="font-medium text-slate-700">{row.name}</span>
       <span className="h-2 rounded-full bg-slate-100"><span className="block h-full rounded-full bg-slate-500" style={{ width: `${(row.productivity ?? 0) / peak * 100}%` }} /></span>
-      <span className="whitespace-nowrap tabular-nums text-slate-600"><strong className="text-slate-900">{display(row.productivity)}</strong> m/jam</span>
+      <span className="whitespace-nowrap text-right tabular-nums text-slate-600"><strong className="text-slate-900">{display(row.productivity)}</strong> m/jam</span>
     </li>)}
   </ul>
 }

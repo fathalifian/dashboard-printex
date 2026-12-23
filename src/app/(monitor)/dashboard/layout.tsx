@@ -79,9 +79,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className={`${styles.shell} flex h-dvh flex-col overflow-hidden bg-[var(--background)]`}>
       <a href="#main-content" className={styles.skipLink}>Langsung ke konten</a>
       <Header leading={<Brand />} toolbar={<Toolbar />} actions={<AdminButton />} />
-      {/* One fixed screen from laptop width up; smaller screens scroll vertically. */}
-      <main id="main-content" tabIndex={-1} className={`${styles.fit} flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4 lg:overflow-hidden`}>
-        <OnlineStatus className="lg:h-full lg:min-h-0">{children}</OnlineStatus>
+      {/* The panels fill the screen; where it is too low or narrow for them the page scrolls. */}
+      <main id="main-content" tabIndex={-1} className={`${styles.fit} flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4`}>
+        <OnlineStatus className="flex min-h-full flex-col">{children}</OnlineStatus>
       </main>
     </div>
   </DashboardProvider></CustomerServiceProvider></>

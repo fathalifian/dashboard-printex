@@ -52,7 +52,7 @@ export function useFlowStops() {
  */
 export default function FlowStrip({ bottleneck = null }: { bottleneck?: ProcessStage | null }) {
   const stops = useFlowStops()
-  return <ol className="grid h-full min-h-28 grid-cols-6" aria-label={`Alur ${stops.length} tahap produksi`}>
+  return <ol className="grid h-full min-h-28 grid-cols-6 lg:min-h-0" aria-label={`Alur ${stops.length} tahap produksi`}>
     {stops.map((stop, index) => {
       const Icon = STATION_ICONS[stop.stage]
       const warning = stop.bottleneck ? 'Proses melambat' : stop.piling ? 'Order menumpuk' : null
@@ -68,7 +68,7 @@ export default function FlowStrip({ bottleneck = null }: { bottleneck?: ProcessS
             <span aria-hidden="true" className={`absolute top-1/2 h-0.5 -translate-y-1/2 bg-slate-200 ${index === 0 ? 'left-1/2 right-0' : index === stops.length - 1 ? 'left-0 right-1/2' : 'inset-x-0'}`} />
             <span aria-hidden="true" className="flow-stop-node relative h-3.5 w-3.5 rounded-full border-[3px]" />
           </span>
-          <span className="mt-2 flex flex-col items-center gap-1 self-start text-center text-xs font-medium leading-tight text-slate-700">
+          <span className="mt-2 flex flex-col items-center gap-1 self-start lg:flex-row lg:gap-1.5 text-center text-xs font-medium leading-tight text-slate-700">
             <span className="line-clamp-2 sm:hidden">{SHORT_NAMES[stop.stage]}</span><span className="hidden line-clamp-2 sm:block">{stop.name}</span>
             {bottleneck === stop.stage && <span className="whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">Bottleneck</span>}
           </span>

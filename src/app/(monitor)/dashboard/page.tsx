@@ -1,7 +1,7 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { ChartColumn, Info, Route, Settings2 } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { ChartColumn, Gauge, Hourglass, Info, Route, Settings2, Target, TrendingUp, type LucideIcon } from 'lucide-react'
 import { paperLabel, paperOutput, PAPER_WIDTHS } from '@/lib/paper-output'
 import { storedPaper } from '@/lib/report-summaries'
 import ReportStatus from '@/components/reports/report-status'
@@ -26,7 +26,7 @@ function OutputPanel() {
   const [tab, setTab] = useState<'print' | 'paper'>('print')
   const paper = useMemo(() => tab !== 'paper' ? null : saved.enabled ? storedPaper(saved.rows, start, end) : paperOutput(orders, history, start, end), [tab, saved.enabled, saved.rows, orders, history, start, end])
   const empty = paper ? PAPER_WIDTHS.every(width => !paper.totals[width].meter) : !output.dtf.meter && !output.sublim.meter
-  return <Panel title="Output" icon={<ChartColumn aria-hidden="true" className={icon} />} className="lg:col-span-7"
+  return <Panel title="Output" icon={<ChartColumn aria-hidden="true" className={icon} />} className="sm:col-span-2 lg:col-span-7"
     aside={<Tabs label="Jenis output" value={tab} onChange={setTab} items={[{ id: 'print', label: 'Print' }, { id: 'paper', label: 'Kertas' }]} />}>
     {empty ? <EmptyState title="Belum ada output" text="Output tampil setelah ada order yang selesai print pada periode ini." />
       : <div className="grid h-full min-h-0 gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -41,43 +41,49 @@ function OutputPanel() {
   </Panel>
 }
 
-const VIEWS = [{ id: 'capacity', label: 'Kapasitas' }, { id: 'productivity', label: 'Produktivitas' }, { id: 'efficiency', label: 'Efisiensi' }, { id: 'bottleneck', label: 'Bottleneck' }] as const
-export type MetricView = typeof VIEWS[number]['id']
+type MetricView = 'capacity' | 'productivity' | 'efficiency' | 'bottleneck'
+const button = 'flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200'
 
-function CapacityPanel({ metrics }: { metrics: ProductionMetrics }) {
-  const [details, setDetails] = useState(false)
+/** Capacity, productivity, efficiency and bottleneck side by side, each in its own panel. */
+function MetricPanels({ metrics }: { metrics: ProductionMetrics }) {
+  const [details, setDetails] = useState<MetricView | null>(null)
   const [editing, setEditing] = useState(false)
-  const [view, setView] = useState<MetricView>('capacity')
   const { capacity } = metrics
-  return <Panel title={<Tabs label="Indikator produksi" value={view} onChange={setView} items={VIEWS} />} className="lg:col-span-5" bodyClassName="px-4 py-3"
-    aside={<div className="flex items-center gap-1.5">
-      <button type="button" onClick={() => setDetails(true)} aria-label="Rincian perhitungan" title="Rincian perhitungan" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-brand-700 hover:bg-brand-50"><Info aria-hidden="true" className="h-4 w-4" /></button>
-      {capacity.canEdit && <button type="button" onClick={() => setEditing(true)} aria-label="Atur mesin dan waktu kerja" title="Atur mesin & waktu kerja" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"><Settings2 aria-hidden="true" className="h-3.5 w-3.5" /></button>}
-    </div>}>
-    {view === 'capacity' ? <CapacitySummary capacity={capacity} /> : view === 'productivity' ? <ProductivityView metrics={metrics} /> : view === 'efficiency' ? <EfficiencyView metrics={metrics} /> : <BottleneckView metrics={metrics} />}
-    {details && <MetricDetails metrics={metrics} initialView={view} onClose={() => setDetails(false)} />}
+  const panel = (view: MetricView, title: string, Icon: LucideIcon, body: ReactNode, action?: ReactNode) =>
+    <Panel title={title} icon={<Icon aria-hidden="true" className={icon} />} className="lg:col-span-6 xl:col-span-3" bodyClassName="px-3.5 py-3"
+      aside={<div className="flex items-center gap-1.5">
+        <button type="button" onClick={() => setDetails(view)} aria-label={`Rincian ${title}`} title="Rincian perhitungan" className={`${button} text-brand-700 hover:bg-brand-50`}><Info aria-hidden="true" className="h-4 w-4" /></button>
+        {action}
+      </div>}>{body}</Panel>
+  return <>
+    {panel('capacity', 'Kapasitas', Gauge, <CapacitySummary capacity={capacity} />,
+      capacity.canEdit && <button type="button" onClick={() => setEditing(true)} aria-label="Atur mesin dan waktu kerja" title="Atur mesin & waktu kerja" className={`${button} text-slate-600 hover:bg-slate-50`}><Settings2 aria-hidden="true" className="h-3.5 w-3.5" /></button>)}
+    {panel('productivity', 'Produktivitas', TrendingUp, <ProductivityView metrics={metrics} />)}
+    {panel('efficiency', 'Efisiensi', Target, <EfficiencyView metrics={metrics} />)}
+    {panel('bottleneck', 'Bottleneck', Hourglass, <BottleneckView metrics={metrics} />)}
+    {details && <MetricDetails metrics={metrics} initialView={details} onClose={() => setDetails(null)} />}
     {editing && <CapacityEditor onClose={() => setEditing(false)} onSaved={() => { capacity.reloadSettings(); metrics.reload() }} />}
-  </Panel>
+  </>
 }
 
 export default function DashboardPage() {
   const dashboard = useDashboard()
   const { saved, ready, message, overdue } = dashboard
   const metrics = useProductionMetrics(dashboard.paperWidth)
-  if (!ready) return <div className="flex h-full flex-col gap-3">
+  if (!ready) return <div className="flex flex-1 flex-col gap-3">
     {saved.enabled && saved.error && <ReportStatus report={saved} />}
     <p role="status" className="flex flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">{message}</p>
   </div>
-  return <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
+  return <div className="flex flex-1 flex-col gap-3">
     <KpiTiles output={dashboard.output} pending={dashboard.pendingOrders.length} overdue={overdue.length} efficiency={metrics.capacity.result.system.efficiency} labor={metrics.recorded ? metrics.labor?.perManHour ?? null : undefined} laborGrowth={metrics.growth.perManHour} />
-    {/* Two rows of panels share the remaining height, so the page never scrolls. */}
-    <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]">
-      <Panel title="Alur produksi" icon={<Route aria-hidden="true" className={icon} />} className="lg:col-span-7" bodyClassName="p-2.5">
+    {/* Three rows fill the screen; each keeps the height its content needs, so only a low window scrolls. */}
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 xl:min-h-0 xl:flex-[1_0_42rem] xl:grid-rows-[9.25rem_minmax(17.25rem,1fr)_minmax(14rem,1.25fr)]">
+      <Panel title="Alur produksi" icon={<Route aria-hidden="true" className={icon} />} className="sm:col-span-2 lg:col-span-12" bodyClassName="p-1.5">
         <FlowStrip bottleneck={metrics.bottleneckStage} />
       </Panel>
-      <CapacityPanel metrics={metrics} />
+      <MetricPanels metrics={metrics} />
       <OutputPanel />
-      <TeamPerformance className="lg:col-span-5" />
+      <TeamPerformance className="sm:col-span-2 lg:col-span-5" />
     </div>
   </div>
 }

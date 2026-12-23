@@ -47,5 +47,5 @@ export function useSize() {
 
 /** Hover/focus tooltip; the parent needs the `group relative` classes. */
 export function Tip({ children, side = 'top' }: { children: ReactNode; side?: 'top' | 'bottom' }) {
-  return <span role="tooltip" className={`pointer-events-none absolute left-1/2 z-30 w-max max-w-56 -translate-x-1/2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs font-normal text-slate-700 opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}>{children}</span>
+  return <span role="tooltip" className={`pointer-events-none absolute left-1/2 z-30 w-max max-w-56 -translate-x-1/2 whitespace-normal rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs font-normal text-slate-700 opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 ${side === 'top' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'}`}>{children}</span>
 }

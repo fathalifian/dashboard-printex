@@ -1,6 +1,4 @@
 @import "tailwindcss";
-/* A laptop with a low browser window: the one-screen dashboard has little height left. */
-@custom-variant short (@media (min-width: 64rem) and (max-height: 46rem));
 
 :root {
   --background: #f8f9fb;
