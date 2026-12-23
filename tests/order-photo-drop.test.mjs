@@ -195,10 +195,7 @@ test('the design board has one column per design status; Selesai is Menunggu Pem
   assert.match(board.notice(), /Selesai \(Menunggu Pembayaran\)/)
   await dropOn(3, 'c')
   assert.deepEqual(board.moves, [{ id: 'r', stage: 'design_done' }, { id: 'c', stage: 'design', designStatus: 'revision' }])
-  const links = (role, design) => { const main = harness({ role, orders, designBoard: design }), found = []; main.find(main.render(), node => { if (/^\/schedule/.test(node.props?.href ?? '')) found.push(node.props.href); return false }); return found }
-  assert.deepEqual(links('designer', true), ['/schedule'])
-  assert.deepEqual(links('designer', false), ['/schedule/desain'], 'The main board stays the first view, with a button to the design board')
-  assert.deepEqual(links('manager', false), [])
+  assert.equal(all(node => /^\/schedule/.test(node.props?.href ?? '')).length, 0, 'The sidebar switches between the boards')
   const stock = design => { const main = harness({ role: 'designer', orders, designBoard: design }); return Boolean(main.find(main.render(), node => node.type === 'StockShortcuts')) }
   assert.deepEqual([stock(true), stock(false)], [false, true], 'Stock belongs to production, not to the design board')
 })

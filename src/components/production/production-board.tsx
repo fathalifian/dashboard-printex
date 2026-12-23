@@ -5,11 +5,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import IntentLink from '@/components/ui/intent-link'
 import { WorkTimer } from '@/components/production/production-timers'
-import { AlertTriangle, Archive, CalendarClock, Columns3, Eye, FileText, Lock, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Archive, CalendarClock, Eye, FileText, Lock, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import OrderPhoto from '@/components/orders/order-photo'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
-import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, showsLocks, usesDesignBoard } from '@/lib/access-control'
+import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, showsLocks } from '@/lib/access-control'
 import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setDesignStatus, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
@@ -180,9 +180,8 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   // Mulai records when work starts in Desain, Sublim and Press; it ends when the card moves on.
   const recentRuns = useRecentRuns(true)
   const manageOrders = canManageOrders(role)
-  // The Designer has one button more than the other roles: shorter labels keep the toolbar on one row on a laptop.
-  const crowded = !designBoard && manageOrders && usesDesignBoard(role)
-  const addLabel = designBoard ? undefined : crowded ? '@min-[56rem]:@max-[76rem]:sr-only' : '@min-[56rem]:@max-[67rem]:sr-only'
+  // Shorter labels keep the toolbar on one row on a small laptop; the design board has room to spare.
+  const addLabel = designBoard ? undefined : '@min-[56rem]:@max-[67rem]:sr-only'
   const locks = showsLocks(role)
   const boardViewport = useRef<HTMLDivElement>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -352,7 +351,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
       {/* Boxes of one size: a grid in narrow places, one row from 56rem. The row's own width counts, so an open sidebar is included. */}
       <div className="@container">
       <div className="grid grid-cols-2 gap-2 @min-[40rem]:grid-cols-4 @min-[56rem]:flex">
-        <div role="search" className="col-span-full min-w-0 @min-[56rem]:min-w-32 @min-[56rem]:max-w-sm @min-[56rem]:flex-[1_1_22px]">
+        <div role="search" className={cn('col-span-full min-w-0 @min-[56rem]:min-w-32 @min-[56rem]:flex-[1_1_22px]', !designBoard && '@min-[56rem]:max-w-sm')}>
           <div className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input suppressHydrationWarning type="search" value={search} onChange={event => changeSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') changeSearch('') }}
@@ -371,9 +370,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
         </label>}
         {!designBoard && <StockShortcuts className={TOOLBAR_BUTTON} />}
         {manageOrders && <>
-          {designBoard ? <Link href="/schedule" className={TOOLBAR_BUTTON}><Columns3 aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Board Utama</Link>
-            : usesDesignBoard(role) && <Link href="/schedule/desain" className={TOOLBAR_BUTTON}><Palette aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Board Desain</Link>}
-          <Link href="/archives" title="Laporan Arsip" className={cn(TOOLBAR_BUTTON, crowded && '@min-[56rem]:@max-[63rem]:hidden')}><Archive aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Arsip</Link>
+          <Link href="/archives" title="Laporan Arsip" className={TOOLBAR_BUTTON}><Archive aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Arsip</Link>
           <Link href={`/orders/new/desain${designBoard ? '?from=schedule/desain' : ''}`} title="Order yang belum punya desain" className={TOOLBAR_ADD}><Palette aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Design</span></Link>
           {!designBoard && <Link href="/orders/new" title="Order yang sudah punya desain, langsung ke Penerbitan SPK" className={TOOLBAR_ADD}><PlusCircle aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Order</span></Link>}
         </>}
