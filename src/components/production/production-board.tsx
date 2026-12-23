@@ -14,7 +14,7 @@ import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setDesignS
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
 import { MACHINE_KIND_LABEL, inMachineList, isDtf, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
-import { reloadRecentRuns, useRecentRuns } from '@/lib/production-records'
+import { refreshRecentRuns, useRecentRuns } from '@/lib/production-records'
 import type { WorkRun } from '@/lib/process-timing'
 import { DESIGN_STATUSES, DESIGN_STATUS_LABEL, type DesignStatus } from '@/lib/process-metrics'
 
@@ -88,7 +88,6 @@ type CardActions = {
   setPendingDelete: (order: BoardOrder) => void
   setPendingArchive: (order: BoardOrder) => void
   setArchiveError: (message: string) => void
-  setNotice: (message: string) => void
 }
 
 /** One order. Memoized: searching, dragging and background refreshes only redraw the cards they change. */
@@ -153,8 +152,8 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
       </div>
       {!designBoard && manageOrders && stage.id === 'design_done' && needsSpk(order) && <IntentLink href={`/orders/${order.id}/terbitkan`} draggable={false} onPointerDown={event => event.stopPropagation()} title="Pembayaran sudah diterima: isi data SPK" className="board-issue-button mt-2 flex h-7 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-semibold"><FileText aria-hidden="true" className="h-3 w-3" />Terbitkan SPK</IntentLink>}
       {runsAvailable && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id} designStatus={order.designStatus}
-        runs={runs} locked={locked} disabled={disabled} onError={message => actions.current.setNotice(message)}
-        blockedReason={stage.id === 'printing' && machinesAvailable && !order.printMachineId ? 'Pilih mesin print dulu' : undefined} />}
+        runs={runs} locked={locked} disabled={disabled}
+        onChooseMachine={stage.id === 'printing' && machinesAvailable && !order.printMachineId ? () => void actions.current.choosePrintMachine(order, false) : undefined} />}
     </article>
   )
 })
@@ -179,6 +178,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   const boardMachine = useMemo(() => machineOptions.find(machine => machine.id === boardMachineId), [machineOptions, boardMachineId])
   // Mulai records when work starts in Desain, Sublim and Press; it ends when the card moves on.
   const recentRuns = useRecentRuns(true)
+  useEffect(refreshRecentRuns, [sharedOrders])
   const manageOrders = canManageOrders(role)
   // Shorter labels keep the toolbar on one row on a small laptop; the design board has room to spare.
   const addLabel = designBoard ? undefined : '@min-[56rem]:@max-[67rem]:sr-only'
@@ -257,7 +257,6 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
       if (order.stage === 'design') await setDesignStatus(orderId, status)
       else if (!await moveOrderToStage(orderId, 'design', status)) return
       setNotice(`${order.spkCode} dipindahkan ke ${DESIGN_STATUS_LABEL[status]}. Waktu pengerjaan ${status === 'process' || status === 'revision' ? 'berjalan' : 'berhenti'}.`)
-      void reloadRecentRuns()
     } catch (error) { setNotice(`${order.spkCode} belum dipindahkan. ${errorMessage(error)}`) }
   }
 
@@ -340,7 +339,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   }
 
   // Cards call the newest version of these through one stable ref, so a new render of the board does not redraw them.
-  const cardActions: CardActions = { canUploadPhoto, dropPhoto, choosePrintMachine, moveToColumn, setPhotoDropTarget, setDraggedId, setDragOverStage, setPendingDelete, setPendingArchive, setArchiveError, setNotice }
+  const cardActions: CardActions = { canUploadPhoto, dropPhoto, choosePrintMachine, moveToColumn, setPhotoDropTarget, setDraggedId, setDragOverStage, setPendingDelete, setPendingArchive, setArchiveError }
   const actions = useRef(cardActions)
   useLayoutEffect(() => { actions.current = cardActions })
 

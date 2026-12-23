@@ -71,7 +71,8 @@ export type WorkRun = { orderId: string; stage: string; startedAt: string; ended
 export type WorkVisit = { stage: WorkStage; enteredAt: number; exitedAt: number | null; startedAt: number | null; waitingMilliseconds: number; workMilliseconds: number; running: boolean }
 const isWorkStage = (stage: string): stage is WorkStage => WORK_STAGES.some(item => item === stage)
 
-export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkRun[], now: number): WorkVisit[] {
+/** `currentStage` is the stage the order is in now: it decides when the dates in the history contradict each other. */
+export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkRun[], now: number, currentStage?: WorkStage): WorkVisit[] {
   const events = history.filter(e => e.orderId === orderId && Number.isFinite(Date.parse(e.occurredAt)))
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || (a.kind === 'entered' ? 1 : 0) - (b.kind === 'entered' ? 1 : 0))
   const visits: Array<{ stage: WorkStage; enteredAt: number; exitedAt: number | null }> = []
@@ -82,10 +83,17 @@ export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkR
     if (event.kind === 'entered' && isWorkStage(event.stage)) { open = { stage: event.stage, enteredAt: at, exitedAt: null }; visits.push(open) }
   }
   const orderRuns = runs.filter(run => run.orderId === orderId && Number.isFinite(Date.parse(run.startedAt)))
+  if (currentStage && !visits.some(visit => visit.stage === currentStage && visit.exitedAt === null)) {
+    const last = visits.findLast(visit => visit.stage === currentStage), running = orderRuns.find(run => run.stage === currentStage && !run.endedAt)
+    if (last) last.exitedAt = null
+    else if (running) visits.push({ stage: currentStage, enteredAt: Date.parse(running.startedAt), exitedAt: null })
+  }
   return visits.map(visit => {
     const end = visit.exitedAt ?? now
     // The database stamps a run with the transaction start; allow a little clock slack around the visit.
-    const spans = orderRuns.filter(item => item.stage === visit.stage && Date.parse(item.startedAt) >= visit.enteredAt - 1000 && Date.parse(item.startedAt) <= end + 1000).map(run => {
+    // A run closes when the order leaves the stage, so an open one always belongs to the current visit, whatever this computer's clock says.
+    const spans = orderRuns.filter(item => item.stage === visit.stage && (visit.exitedAt === null && !item.endedAt
+      || Date.parse(item.startedAt) >= visit.enteredAt - 1000 && Date.parse(item.startedAt) <= (visit.exitedAt ?? Infinity) + 1000)).map(run => {
       const ended = run.endedAt ? Date.parse(run.endedAt) : NaN
       return { from: Math.min(end, Math.max(visit.enteredAt, Date.parse(run.startedAt))), to: Number.isFinite(ended) ? Math.min(end, ended) : end, open: !Number.isFinite(ended) }
     })

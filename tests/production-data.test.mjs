@@ -82,9 +82,9 @@ test('print machine must match the material; runs are one per order and per mach
   await db.query('SELECT printex_set_print_machine($1,$2,$3,true)', [dtf, await version(dtf), await machine('DTF 1')])
   await toPrinting(sublim, 'Fedar 1'); await toPrinting(other, 'Fedar 1')
   await as(operator)
-  await db.query('SELECT printex_start_run($1)', [sublim])
-  await assert.rejects(db.query('SELECT printex_start_run($1)', [sublim]), /sedang berjalan/)
-  await assert.rejects(db.query('SELECT printex_start_run($1)', [other]), new RegExp('Mesin masih mengerjakan SPK ' + (await one('SELECT spk_code FROM orders WHERE id=$1', [sublim])).spk_code))
+  const startRun = async id => (await one('SELECT printex_start_run($1) AS id', [id])).id
+  assert.equal(await startRun(sublim), await startRun(sublim), 'Mulai twice keeps the run that is already open')
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [other]), new RegExp('Mesin Fedar 1 masih mengerjakan ' + (await one('SELECT spk_code FROM orders WHERE id=$1', [sublim])).spk_code))
   await db.query('SELECT printex_finish_run($1)', [sublim])
   await db.query('SELECT printex_start_run($1)', [dtf])
   // Moving the card closes a run that was left open.
@@ -152,6 +152,29 @@ test('daily reports: output and intake per day, details, rename refresh and reta
 
 after(async () => { await db.close() })
 
+test('changing the machine of a running order frees the old machine; a run left behind by an earlier stage blocks nothing', async () => {
+  await as(owner)
+  const [first, second, third] = [6, 7, 8].map(n => 'bbbbbbbb-0000-4000-8000-00000000001' + n)
+  for (const id of [first, second, third]) { await create(id, 'Sublim', 5); await toPrinting(id, 'Fedar 1') }
+  const start = id => db.query('SELECT printex_start_run($1)', [id])
+  const change = async (id, name) => db.query('SELECT printex_set_print_machine($1,$2,$3,false)', [id, await version(id), await machine(name)])
+  const running = async id => (await one('SELECT m.name FROM print_runs r JOIN production_machines m ON m.id=r.machine_id WHERE r.order_id=$1 AND r.ended_at IS NULL', [id]))?.name
+  await start(first)
+  await change(first, 'Fedar 2')
+  assert.equal(await running(first), 'Fedar 2')
+  await start(second)
+  assert.equal(await running(second), 'Fedar 1')
+  await assert.rejects(change(second, 'Fedar 2'), /Mesin Fedar 2 masih mengerjakan/)
+  assert.equal(await running(second), 'Fedar 1', 'A refused change leaves everything as it was')
+  // An import can move an order without closing its run.
+  await db.exec('RESET ROLE; ALTER TABLE orders DISABLE TRIGGER close_runs_on_move')
+  await as(owner); await move(second, 'PRESS')
+  await db.exec('RESET ROLE; ALTER TABLE orders ENABLE TRIGGER close_runs_on_move')
+  await as(owner); await start(third)
+  assert.deepEqual([await running(second), await running(third)], [undefined, 'Fedar 1'])
+  for (const id of [first, second, third]) await db.query('SELECT printex_mutate_order($1,$2,$3)', ['delete', id, await version(id)])
+})
+
 test('design work time runs in Proses Design and Revisi, pauses during the review and ends when the card moves on', async () => {
   await as(owner)
   const design = 'bbbbbbbb-0000-4000-8000-000000000004'
@@ -164,7 +187,8 @@ test('design work time runs in Proses Design and Revisi, pauses during the revie
   await db.query('SELECT printex_start_run($1)', [design])
   assert.equal((await one('SELECT design_status FROM orders WHERE id=$1', [design])).design_status, 'process', 'Mulai moves the design to Proses Design')
   assert.equal((await one(`SELECT machine_id FROM print_runs WHERE order_id=$1 AND stage='design'`, [design])).machine_id, null)
-  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /sedang berjalan/)
+  await db.query('SELECT printex_start_run($1)', [design])
+  assert.deepEqual(await runs(), [true], 'Mulai twice keeps one run')
   await status('review')
   assert.deepEqual(await runs(), [false])
   await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /direview customer/)

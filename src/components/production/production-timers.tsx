@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Lock, Play } from 'lucide-react'
-import { BOARD_STAGE_META, setDesignStatus, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
+import { BOARD_STAGE_META, refreshOnlineData, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
 import { jakartaDate, type DesignStatus, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
 import { formatDuration, formatDurationShort, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
-import { loadOrderRuns, reloadRecentRuns, startRun } from '@/lib/production-records'
+import { loadOrderRuns, startRun } from '@/lib/production-records'
 import { cn } from '@/lib/utils'
 import StoredTimingReport from './stored-timing-report'
 
@@ -52,38 +52,47 @@ const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) =>
  * Waktu tunggu runs from entering the stage until Mulai; Waktu pengerjaan runs from Mulai
  * until the card is moved to another stage (there is no stop button). A design pauses during Review Customer.
  */
-export function WorkTimer({id,stage,designStatus,runs,blockedReason,locked,disabled,onError}:{
-  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];blockedReason?:string;locked?:boolean;disabled:boolean;onError:(message:string)=>void
+export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,locked,disabled}:{
+  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];onChooseMachine?:()=>void;locked?:boolean;disabled:boolean
 }) {
   const history=useProcessHistory()
   const orderEvents=historyIndex(history).get(id) ?? emptyEvents
   const [busy,setBusy]=useState(false)
+  const [error,setError]=useState('')
   const clock=useClock()
-  const current=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock).filter(visit=>visit.stage===stage&&visit.exitedAt===null).at(-1):undefined,[id,orderEvents,runs,clock,stage])
+  const current=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock,stage).filter(visit=>visit.stage===stage&&visit.exitedAt===null).at(-1):undefined,[id,orderEvents,runs,clock,stage])
   async function start() {
     if(busy)return
+    setError('')
+    // Sublim cannot start without a machine: the button asks for it.
+    if(onChooseMachine){onChooseMachine();return}
     setBusy(true)
-    try { if(stage==='design'){await setDesignStatus(id,'process');await reloadRecentRuns()} else await startRun(id) } catch(error) { onError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.') } finally { setBusy(false) }
+    try {
+      await startRun(id,stage)
+      // Mulai also moves a design to Proses Desain.
+      if(stage==='design')await refreshOnlineData()
+    } catch(error) { setError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.') } finally { setBusy(false) }
   }
   if(!clock)return null
-  if(!current)return <p className="mt-2 text-[11px] text-slate-500">Waktu tahap ini belum tercatat</p>
-  const started=current.startedAt!==null
-  const elapsed=started?current.workMilliseconds:current.waitingMilliseconds
+  const started=!!current&&current.startedAt!==null
+  const elapsed=!current?0:started?current.workMilliseconds:current.waitingMilliseconds
   const label=started?'Waktu proses':'Waktu tunggu'
   const canStart=stage==='design'?designStatus==='incoming':!started
   // One line. Before Mulai: waiting time with the start button. After Mulai: work time, on a faint red background while it runs.
-  return <div className="mt-2 flex items-center gap-2">
-   <div title={`${label}: ${formatDuration(elapsed)}${started&&!current.running?' (berhenti sementara)':''}`} className={cn('board-timer flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 tabular-nums',current.running&&'board-timer-running')}>
-    <dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
+  return <><div className="mt-2 flex items-center gap-2">
+   <div title={current?`${label}: ${formatDuration(elapsed)}${started&&!current.running?' (berhenti sementara)':''}`:undefined} className={cn('board-timer flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 tabular-nums',current?.running&&'board-timer-running')}>
+    {current?<dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
       <dt className="board-timer-label font-medium"><span className="sr-only">Waktu </span>{started?'Proses':'Tunggu'}</dt>
       <dd className="board-timer-value truncate font-bold">{formatDurationShort(elapsed)}</dd>
-    </dl>
+    </dl>:<p className="min-w-0 flex-1 truncate text-[11px] text-slate-500">Waktu belum tercatat</p>}
     {canStart&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="h-3 w-3 shrink-0 text-slate-400" />}
    </div>
-    {canStart&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
-      title={blockedReason ?? 'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
+    {canStart&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
+      title={onChooseMachine?'Pilih mesin print dulu':'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
       className="board-edit-button"><Play aria-hidden="true" className="h-3.5 w-3.5" /></button>}
   </div>
+  {/* On the card itself: the notice above the board is out of sight for a card further down. */}
+  {error&&canStart&&<p role="alert" className="board-due-overdue mt-1.5 break-words text-[11px] font-medium leading-4">{error}</p>}</>
 }
 
 /** Order detail: waiting and work time per stage visit (Desain, Sublim, Press). */

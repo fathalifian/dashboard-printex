@@ -89,3 +89,15 @@ test('a design pauses during the customer review: several runs in one visit are 
   const [revising]=workVisits('a',events,[run('design',8),run('design',2,4)],at9)
   assert.deepEqual([revising.running,revising.waitingMilliseconds/3600000,revising.workMilliseconds/3600000],[true,1,3],'The review from 4 to 8 counts as neither')
 })
+test('a running order counts as started whatever the clock of the computer or the dates in the history say',()=>{
+  const events=[...move(null,'printing',2)]
+  const [slow]=workVisits('a',events,[run('printing',5)],Date.parse(at(4)),'printing')
+  assert.deepEqual([slow.running,slow.startedAt!==null],[true,true],'This computer is an hour behind the server')
+  const [later]=workVisits('a',move(null,'printing',9),[run('printing',5)],Date.parse(at(6)),'printing')
+  assert.deepEqual([later.running,later.waitingMilliseconds,later.workMilliseconds],[true,0,0],'The stage was entered in the future')
+  const mixed=[...move(null,'printing',9),...move('printing','press',5)]
+  const press=runs=>workVisits('a',mixed,runs,Date.parse(at(7)),'press').find(visit=>visit.stage==='press'&&visit.exitedAt===null)
+  assert.deepEqual([press([]).startedAt,press([run('press',6)]).workMilliseconds],[null,3600000],'The current stage stays open')
+  const [unrecorded]=workVisits('a',[],[run('press',6)],Date.parse(at(7)),'press')
+  assert.equal(unrecorded.workMilliseconds,3600000,'Work is shown when the history is missing')
+})
