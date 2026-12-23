@@ -72,15 +72,17 @@ export function WorkTimer({id,stage,designStatus,runs,blockedReason,locked,disab
   const label=started?'Waktu proses':'Waktu tunggu'
   const canStart=stage==='design'?designStatus==='incoming':!started
   // One line. Before Mulai: waiting time with the start button. After Mulai: work time, on a faint red background while it runs.
-  return <div title={`${label}: ${formatDuration(elapsed)}${started&&!current.running?' (berhenti sementara)':''}`} className={cn('board-timer mt-2 flex h-7 items-center gap-1.5 rounded-lg border pl-2 pr-0.5 tabular-nums',current.running&&'board-timer-running')}>
+  return <div className="mt-2 flex items-center gap-2">
+   <div title={`${label}: ${formatDuration(elapsed)}${started&&!current.running?' (berhenti sementara)':''}`} className={cn('board-timer flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 tabular-nums',current.running&&'board-timer-running')}>
     <dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
       <dt className="board-timer-label font-medium"><span className="sr-only">Waktu </span>{started?'Proses':'Tunggu'}</dt>
       <dd className="board-timer-value truncate font-bold">{formatDurationShort(elapsed)}</dd>
     </dl>
-    {canStart&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="mr-1.5 h-3 w-3 shrink-0 text-slate-400" />}
+    {canStart&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="h-3 w-3 shrink-0 text-slate-400" />}
+   </div>
     {canStart&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
       title={blockedReason ?? 'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
-      className="board-start-button"><Play aria-hidden="true" fill="currentColor" className="h-3 w-3" /></button>}
+      className="board-edit-button"><Play aria-hidden="true" className="h-3.5 w-3.5" /></button>}
   </div>
 }
 

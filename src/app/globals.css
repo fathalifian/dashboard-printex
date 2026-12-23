@@ -151,18 +151,18 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark .board-card-tag[data-production-type="batik"] { --type-fill: #4c2c39; --type-text: #f4b4c8; }
 .dark .board-card-tag[data-production-type="jersey"] { --type-fill: #284436; --type-text: #a7dbbc; }
 .board-design-status { background: var(--panel-soft); color: var(--foreground); border: 1px solid var(--line); }
-.board-issue-button { border-color: var(--line); background: var(--panel); color: var(--foreground); transition: background-color 150ms ease, border-color 150ms ease; }
-.board-issue-button:hover { border-color: #a4afbe; background: var(--panel-soft); }
+/* Every button on a card: a thin black outline. Icon buttons, Mulai included, share one square. */
+.board-card :is(.board-edit-button, .board-issue-button) { border: 1px solid var(--button-outline); background: var(--panel); color: var(--foreground); transition: background-color 150ms ease; }
+.board-card :is(.board-edit-button, .board-issue-button):hover:not(:disabled) { background: var(--panel-soft); }
+.board-card { --button-outline: #111827; }
+.dark .board-card { --button-outline: #cbd5e1; }
 .board-due-overdue { color: #aa3939; font-weight: 600; }
-.board-card .board-edit-button { display: inline-flex; height: 24px; width: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 5px; color: var(--muted); }
-.board-card .board-edit-button:hover { background: var(--panel-soft); color: var(--foreground); }
+.board-card .board-edit-button { display: inline-flex; height: 24px; width: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 6px; }
+.board-card .board-edit-button:disabled { opacity: .4; }
 .board-spk { color: var(--muted); }
 .board-empty { border-color: var(--line); }
 .dark .board-empty:not(.bg-brand-50) { background: transparent; }
 .board-timer { border-color: var(--line); background: var(--panel-soft); }
-.board-start-button { display: inline-flex; height: 22px; width: 28px; flex-shrink: 0; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--foreground); transition: background-color 150ms ease, border-color 150ms ease; }
-.board-start-button:hover:not(:disabled) { border-color: #a4afbe; background: var(--panel-soft); }
-.board-start-button:disabled { opacity: .4; }
 /* Faint red tint while an order's work time is running. */
 .board-timer-running { border-color: rgb(220 38 38 / 0.3); background: rgb(220 38 38 / 0.07); }
 .board-timer-label { color: var(--muted); }
@@ -273,7 +273,6 @@ a.customer-service-link:hover { background: var(--panel-soft); }
   .board-column-header { height: auto; min-height: 48px; }
   .board-card .board-edit-button { height: 36px; width: 36px; }
   .board-timer { height: 40px; }
-  .board-start-button { height: 34px; width: 44px; }
   .login-shell { grid-template-columns: 1fr; }
   .login-intro { padding: 24px; gap: 28px; border-right: 0; border-bottom: 1px solid var(--line); }
   .login-brand-banner { padding-inline: 20px; height: 140px; }
