@@ -1,14 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import IntentLink from '@/components/ui/intent-link'
 import { Palette, Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2, X } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/badges'
 import { formatDueDate, isOverdue } from '@/lib/utils'
-import { deleteOrder, useBoardOrders } from '@/lib/production-board'
-import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
-
+import { deleteOrder, useBoardOrders, useProcessHistory } from '@/lib/production-board'
+import { DESIGN_STATUS_LABEL, jakartaDate } from '@/lib/process-metrics'
+import { longestPendingOrders } from '@/lib/pending-orders'
 
 const FILTERS = [
   { label: 'Semua', value: 'all' },
@@ -19,12 +20,28 @@ const FILTERS = [
   { label: 'Proses Press', value: 'PRESS' },
   { label: 'Order Selesai', value: 'DONE' },
   { label: 'Terlambat', value: 'overdue' },
+  { label: 'Tenggat hari ini', value: 'today' },
+  { label: 'Terlama', value: 'longest' },
 ]
+
+function duration(ms: number) {
+  const hours = Math.floor(ms / 3600000)
+  if (hours >= 24) return `${Math.floor(hours / 24)} hari ${hours % 24} jam`
+  return hours ? `${hours} jam` : `${Math.floor(ms / 60000)} menit`
+}
 
 export default function OrdersPage() {
   const [search, setSearch] = useState('')
-  const [activeFilter, setActiveFilter] = useState('all')
-  const orders = useBoardOrders()
+  // The production flow on the dashboard opens this page on one stage.
+  const stage = useSearchParams().get('tahap')
+  const [activeFilter, setActiveFilter] = useState(() => FILTERS.find(filter => filter.value === stage)?.value ?? 'all')
+  const orders = useBoardOrders(), history = useProcessHistory()
+  const [now] = useState(() => new Date())
+  // The five orders waiting longest in their current stage, longest first.
+  const waiting = useMemo(() => new Map(longestPendingOrders(orders.filter(order => order.order_state !== 'completed' && order.order_state !== 'cancelled'), history, now).map(item => [item.order.id, item.milliseconds])), [orders, history, now])
+  const isLate = (order: typeof orders[number]) => isOverdue(order.due_at, order.order_state)
+  const isDueToday = (order: typeof orders[number]) => order.order_state !== 'completed' && order.due_at === jakartaDate(now)
+  const counts: Record<string, number> = { overdue: orders.filter(isLate).length, today: orders.filter(isDueToday).length }
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
   const pendingDelete = orders.find((order) => order.id === pendingDeleteId) ?? null
 
@@ -34,14 +51,16 @@ export default function OrdersPage() {
       order.customer.name.toLowerCase().includes(search.toLowerCase()) ||
       !!order.file_title?.toLowerCase().includes(search.toLowerCase())
 
-    const overdue = isOverdue(order.due_at, order.order_state)
     const matchesFilter =
       activeFilter === 'all' ||
-      (activeFilter === 'overdue' && overdue) ||
+      (activeFilter === 'overdue' && isLate(order)) ||
+      (activeFilter === 'today' && isDueToday(order)) ||
+      (activeFilter === 'longest' && waiting.has(order.id)) ||
       order.current_step.code === activeFilter
 
     return matchesSearch && matchesFilter
   })
+  if (activeFilter === 'longest') filtered.sort((a, b) => waiting.get(b.id)! - waiting.get(a.id)!)
 
   async function confirmDelete() {
     if (!pendingDeleteId) return
@@ -86,6 +105,7 @@ export default function OrdersPage() {
           <button
             key={filter.value}
             onClick={() => setActiveFilter(filter.value)}
+            aria-pressed={activeFilter === filter.value}
             className={`whitespace-nowrap rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${
               activeFilter === filter.value
                 ? 'bg-brand-600 text-white shadow-sm'
@@ -93,8 +113,8 @@ export default function OrdersPage() {
             }`}
           >
             {filter.label}
-            {filter.value === 'overdue' && (
-              <span className="ml-1.5 text-xs">({orders.filter(o => isOverdue(o.due_at, o.order_state)).length})</span>
+            {counts[filter.value] !== undefined && (
+              <span className="ml-1.5 text-xs">({counts[filter.value]})</span>
             )}
           </button>
         ))}
@@ -146,6 +166,7 @@ export default function OrdersPage() {
                         stepName={order.board_stage === 'design' ? `Desain · ${DESIGN_STATUS_LABEL[order.design_status]}` : order.current_step.name}
                         size="sm"
                       />
+                      {activeFilter === 'longest' && <p className="mt-1 whitespace-nowrap text-xs text-slate-500">Menunggu {duration(waiting.get(order.id)!)}</p>}
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-700">{order.production_type || '—'}</td>
                     <td className="px-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.production_type ? `${order.meter} m` : '—'}</td>

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
-import { Archive, ChartNoAxesCombined, ChevronDown, Columns3, Palette, PlusCircle, Settings, SlidersHorizontal } from 'lucide-react'
+import { Archive, ChartNoAxesCombined, ChevronDown, ClipboardList, Columns3, Palette, PlusCircle, Settings, SlidersHorizontal } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, canManageOrders } from '@/lib/access-control'
 import Header from '@/components/layout/header'
@@ -18,20 +18,21 @@ import type { ProductivityPaperWidth } from '@/lib/productivity'
 const PAGES = [
   { name: 'Board Produksi', short: 'Board', href: '/schedule', icon: Columns3 },
   { name: 'Laporan Proses', short: 'Laporan', href: '/reports', icon: ChartNoAxesCombined },
+  { name: 'Semua Order', short: 'Order', href: '/orders', icon: ClipboardList },
   { name: 'Laporan Arsip', short: 'Arsip', href: '/archives', icon: Archive },
 ]
 
 function Brand() {
   const { profile } = useOnlineConnection()
-  return <div className="flex min-w-0 items-center gap-4">
+  return <div className="flex min-w-0 items-center gap-2 min-[1440px]:gap-4">
     <Link href="/dashboard" aria-label="Dashboard Printex" className="flex shrink-0 items-center gap-2.5">
       <Image src="/printex-brand.jpeg" alt="Logo Printex" width={36} height={36} sizes="36px" loading="eager" className="rounded-lg" />
       <span className="hidden leading-tight sm:block"><span className="block text-sm font-bold tracking-wide text-slate-900">PRINTEX</span><span className="block text-[11px] font-semibold tracking-wider text-brand-600">DASHBOARD</span></span>
     </Link>
     {/* Short labels next to the icons on wide screens so the pages are recognisable without hovering. */}
-    <nav aria-label="Halaman lain" className="flex items-center gap-1 border-l border-slate-200 pl-3">
+    <nav aria-label="Halaman lain" className="flex items-center border-l border-slate-200 pl-2 min-[1440px]:gap-1 min-[1440px]:pl-3">
       {PAGES.filter(page => canAccessPage(profile?.role, page.href)).map(page => <Link key={page.href} href={page.href} title={page.name} aria-label={page.name}
-        className="flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><page.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" /><span className="hidden text-xs font-semibold min-[1536px]:inline">{page.short}</span></Link>)}
+        className="flex h-9 min-w-8 items-center justify-center gap-1.5 rounded-xl px-1.5 min-[1440px]:min-w-9 min-[1440px]:px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><page.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" /><span className="hidden text-xs font-semibold min-[1800px]:inline">{page.short}</span></Link>)}
     </nav>
   </div>
 }

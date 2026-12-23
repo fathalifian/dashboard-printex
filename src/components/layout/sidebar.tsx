@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive, Palette } from 'lucide-react'
+import { LayoutDashboard, Columns3, ChartNoAxesCombined, Archive, ClipboardList, Palette } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, homePath, usesDesignBoard } from '@/lib/access-control'
@@ -11,10 +11,11 @@ import SidebarToggle from './sidebar-toggle'
 
 const DESIGN_BOARD = '/schedule/desain'
 const navigation = [
-  { name: 'Dashboard', short: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Dashboard', short: 'Beranda', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Board Produksi', short: 'Board', href: '/schedule', icon: Columns3 },
   { name: 'Board Desain', short: 'Desain', href: DESIGN_BOARD, icon: Palette },
   { name: 'Laporan Proses', short: 'Laporan', href: '/reports', icon: ChartNoAxesCombined },
+  { name: 'Semua Order', short: 'Order', href: '/orders', icon: ClipboardList },
   { name: 'Laporan Arsip', short: 'Arsip', href: '/archives', icon: Archive },
 ]
 

@@ -24,7 +24,7 @@ test('an order link loads its page only after hover, focus or touch', () => {
 
 test('links repeated on every order wait for intent', () => {
   // A full board with normal links sent about 250 requests to Supabase each time it was opened.
-  for (const file of ['src/components/production/production-board.tsx', 'src/app/(dashboard)/orders/page.tsx', 'src/app/(dashboard)/archives/page.tsx', 'src/components/dashboard/dashboard-lists.tsx']) {
+  for (const file of ['src/components/production/production-board.tsx', 'src/app/(dashboard)/orders/page.tsx', 'src/app/(dashboard)/archives/page.tsx']) {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /<Link href=\{`\/orders\/\$\{/, file)
   }
 })

@@ -1,12 +1,8 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 
-/**
- * Building blocks of the one-screen dashboard: panels fill their grid cell and
- * long lists page through (useFitCount + usePages) instead of scrolling.
- */
+/** Building blocks of the one-screen dashboard: panels fill their grid cell. */
 export function Panel({ title, icon, aside, className = '', bodyClassName = 'p-3', children }: {
   title: ReactNode; icon?: ReactNode; aside?: ReactNode; className?: string; bodyClassName?: string; children: ReactNode
 }) {
@@ -25,38 +21,6 @@ export function Tabs<T extends string>({ label, value, onChange, items }: { labe
       className={`rounded-md px-2.5 py-2 text-xs lg:py-1 font-semibold leading-4 ${value === item.id ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
       {item.label}{item.count !== undefined && <span className="ml-1 font-normal tabular-nums">({item.count})</span>}
     </button>)}
-  </div>
-}
-
-/** How many fixed-height rows fit in the observed element (the rest go to the next page). */
-export function useFitCount(rowHeight: number, reserved = 0) {
-  const [element, setElement] = useState<HTMLElement | null>(null)
-  const [count, setCount] = useState(5)
-  useEffect(() => {
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setCount(Math.max(1, Math.floor((entry.contentRect.height - reserved) / rowHeight))))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [element, rowHeight, reserved])
-  return [setElement, count] as const
-}
-
-/** Splits items into pages of `size`; the page is clamped when the list or the screen shrinks. */
-export function usePages<T>(items: readonly T[], size: number) {
-  const [page, setPage] = useState(0)
-  const pages = Math.max(1, Math.ceil(items.length / size))
-  const current = Math.min(page, pages - 1)
-  return { page: current, pages, setPage, visible: items.slice(current * size, current * size + size) }
-}
-
-export function Pager({ page, pages, onPage, label, total }: { page: number; pages: number; onPage: (page: number) => void; label: string; total: number }) {
-  return <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 px-3 py-1 text-xs text-slate-500">
-    <span>{total} {label}</span>
-    {pages > 1 && <nav aria-label={`Halaman ${label}`} className="flex items-center gap-1 text-slate-600">
-      <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)} aria-label={`${label} sebelumnya`} className="rounded-md border border-slate-200 p-2 lg:p-1 hover:bg-slate-50 disabled:opacity-40"><ChevronLeft aria-hidden="true" className="h-3.5 w-3.5" /></button>
-      <span className="min-w-9 text-center tabular-nums">{page + 1}/{pages}</span>
-      <button type="button" disabled={page >= pages - 1} onClick={() => onPage(page + 1)} aria-label={`${label} berikutnya`} className="rounded-md border border-slate-200 p-2 lg:p-1 hover:bg-slate-50 disabled:opacity-40"><ChevronRight aria-hidden="true" className="h-3.5 w-3.5" /></button>
-    </nav>}
   </div>
 }
 

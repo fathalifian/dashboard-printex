@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useMemo } from 'react'
 import { FileText, Handshake, Layers, PackageCheck, PenTool, Printer, Wallet } from 'lucide-react'
 import { BOARD_STAGE_META } from '@/lib/production-board'
@@ -47,18 +48,16 @@ export function useFlowStops() {
 
 /**
  * The stages as one timeline: a colored marker with the order count above the line,
- * the stage name below. Details (average time, warnings) appear on hover or focus.
+ * the stage name below. Details (average time, warnings) appear on hover or focus; a click opens the stage in the order list.
  */
-export default function FlowStrip({ onSelect, bottleneck = null }: { onSelect: (stage: ProcessStage) => void; bottleneck?: ProcessStage | null }) {
+export default function FlowStrip({ bottleneck = null }: { bottleneck?: ProcessStage | null }) {
   const stops = useFlowStops()
-  const { stage: selected } = useDashboard()
   return <ol className="grid h-full min-h-28 grid-cols-6" aria-label={`Alur ${stops.length} tahap produksi`}>
     {stops.map((stop, index) => {
       const Icon = STATION_ICONS[stop.stage]
       const warning = stop.bottleneck ? 'Proses melambat' : stop.piling ? 'Order menumpuk' : null
-      const active = selected === stop.stage
       return <li key={stop.stage} data-route-stage={stop.stage} className="flow-stop min-w-0">
-        <button type="button" onClick={() => onSelect(stop.stage)} aria-pressed={active} aria-label={`${stop.name}: ${stop.count} order`}
+        <Link href={`/orders?tahap=${stageCode(stop.stage)}`} aria-label={`${stop.name}: ${stop.count} order`}
           className="group relative grid h-full w-full min-w-0 grid-rows-[1fr_auto_1fr] justify-items-center rounded-xl px-1 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500">
           <span className="flow-stop-pin relative mb-2.5 flex min-w-10 sm:min-w-12 items-center self-end justify-center gap-1 rounded-lg px-2 py-1 transition-transform group-hover:-translate-y-0.5">
             <Icon aria-hidden="true" className="h-3.5 w-3.5 opacity-90" />
@@ -67,9 +66,9 @@ export default function FlowStrip({ onSelect, bottleneck = null }: { onSelect: (
           </span>
           <span className="relative flex h-4 w-full items-center justify-center">
             <span aria-hidden="true" className={`absolute top-1/2 h-0.5 -translate-y-1/2 bg-slate-200 ${index === 0 ? 'left-1/2 right-0' : index === stops.length - 1 ? 'left-0 right-1/2' : 'inset-x-0'}`} />
-            <span aria-hidden="true" className={`flow-stop-node relative h-3.5 w-3.5 rounded-full border-[3px] ${active ? 'flow-stop-node-active' : ''}`} />
+            <span aria-hidden="true" className="flow-stop-node relative h-3.5 w-3.5 rounded-full border-[3px]" />
           </span>
-          <span className={`mt-2 flex flex-col items-center gap-1 self-start text-center text-xs leading-tight ${active ? 'font-semibold text-brand-700' : 'font-medium text-slate-700'}`}>
+          <span className="mt-2 flex flex-col items-center gap-1 self-start text-center text-xs font-medium leading-tight text-slate-700">
             <span className="line-clamp-2 sm:hidden">{SHORT_NAMES[stop.stage]}</span><span className="hidden line-clamp-2 sm:block">{stop.name}</span>
             {bottleneck === stop.stage && <span className="whitespace-nowrap rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">Bottleneck</span>}
           </span>
@@ -81,7 +80,7 @@ export default function FlowStrip({ onSelect, bottleneck = null }: { onSelect: (
             {warning && <span className="block font-semibold text-red-600">{warning}</span>}
             <span className="block text-slate-500">Klik untuk melihat ordernya</span>
           </Tip>
-        </button>
+        </Link>
       </li>
     })}
   </ol>

@@ -14,7 +14,6 @@ export function orderBackHref(from: string | null, role: unknown) { return from 
 export function pageBack(pathname: string, from: string | null, role: unknown): { href: string; label: string } | null {
   const to = (href: string) => ({ href, label: `Kembali ke ${LABELS[href]}` })
   if (pathname === '/admin' || pathname.startsWith('/admin/')) return { href: homePath(role), label: 'Keluar dari Pusat Admin' }
-  if (pathname === '/orders') return to('/dashboard')
   if (pathname === '/orders/new') return to('/orders')
   if (pathname === '/orders/new/desain') return to(boardBackHref(from))
   const [, id, page] = /^\/orders\/([^/]+)(?:\/(edit|terbitkan|spk))?$/.exec(pathname) ?? []

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* A laptop with a low browser window: the one-screen dashboard has little height left. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 46rem));
 
 :root {
   --background: #f8f9fb;
@@ -116,7 +118,6 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .flow-stop-pin { background: var(--stop-fill); color: var(--stop-ink); border: 1.5px solid var(--stop-road); }
 .flow-stop-pin::after { content: ""; position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--stop-road); }
 .flow-stop-node { background: var(--panel); border-color: var(--stop-road); }
-.flow-stop-node-active { background: var(--stop-road); box-shadow: 0 0 0 4px var(--stop-fill); }
 [data-route-stage="design"] { --stop-ink: #ad4058; --stop-fill: #fce8ed; --stop-road: #e3657d; }
 [data-route-stage="design_done"] { --stop-ink: #2867a2; --stop-fill: #e5f0fc; --stop-road: #4c9ae1; }
 [data-route-stage="spk"] { --stop-ink: #1d7078; --stop-fill: #dcf1f2; --stop-road: #35a5ae; }

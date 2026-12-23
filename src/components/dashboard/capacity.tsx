@@ -179,11 +179,13 @@ export function StationRings({ capacity, measure }: { capacity: Capacity; measur
   return <ul className="grid min-h-0 flex-1 grid-cols-3 gap-2" aria-label={measure === 'utilization' ? 'Utilisasi per stasiun' : 'Efisiensi per stasiun'}>
     {STATIONS.map(({ process, name }) => {
       const item = processes[process], value = item[measure]
-      return <li key={process} tabIndex={0} className="group relative flex min-h-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500">
-        <div className="flex min-h-0 w-full flex-1 justify-center"><Ring value={value} label={name} /></div>
-        <p className="flex items-center gap-1 text-xs font-semibold text-slate-800">{name}{system.bottleneck === process && <span className="h-1.5 w-1.5 rounded-full bg-brand-600" aria-label="Pembatas lini" />}</p>
-        <p className="text-[11px] tabular-nums text-slate-500">{measure === 'utilization' ? `${rounded(item.capacity)} m/hari` : `${rounded(item.dailyOutput)} / ${rounded(item.capacity)} m`}</p>
-        {value !== null && <StatusLabel value={value} />}
+      return <li key={process} tabIndex={0} className="group relative flex min-h-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1 outline-none short:flex-row short:gap-2 transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-brand-500">
+        <div className="flex min-h-0 w-full flex-1 justify-center short:h-14 short:w-auto short:flex-none"><Ring value={value} label={name} /></div>
+        <div className="flex flex-col items-center gap-1 short:items-start short:gap-0.5">
+          <p className="flex items-center gap-1 text-xs font-semibold text-slate-800">{name}{system.bottleneck === process && <span className="h-1.5 w-1.5 rounded-full bg-brand-600" aria-label="Pembatas lini" />}</p>
+          <p className="text-[11px] tabular-nums text-slate-500">{measure === 'utilization' ? `${rounded(item.capacity)} m/hari` : `${rounded(item.dailyOutput)} / ${rounded(item.capacity)} m`}</p>
+          {value !== null && <StatusLabel value={value} />}
+        </div>
         <Tip side="top">
           <span className="block font-semibold text-slate-900">{name}</span>
           {item.capacity === null ? <span className="block">Belum ada data pada periode ini</span> : <>

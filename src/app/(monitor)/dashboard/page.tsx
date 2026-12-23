@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { ChartColumn, ClipboardList, Info, Route, Settings2 } from 'lucide-react'
+import { ChartColumn, Info, Route, Settings2 } from 'lucide-react'
 import { paperLabel, paperOutput, PAPER_WIDTHS } from '@/lib/paper-output'
 import { storedPaper } from '@/lib/report-summaries'
 import ReportStatus from '@/components/reports/report-status'
@@ -14,13 +14,12 @@ import { CapacityEditor, CapacitySummary } from '@/components/dashboard/capacity
 import MetricDetails from '@/components/dashboard/metric-details'
 import { BottleneckView, EfficiencyView, ProductivityView } from '@/components/dashboard/efficiency-views'
 import { useProductionMetrics, type ProductionMetrics } from '@/components/dashboard/use-production-metrics'
-import { AttentionList, OrderList, type AttentionKind } from '@/components/dashboard/dashboard-lists'
+import TeamPerformance from '@/components/dashboard/team-performance'
 
 const icon = 'h-4 w-4 text-brand-600'
 const PRINT = [{ label: 'DTF', color: '#bb2026' }, { label: 'Sublim', color: '#64748b' }]
 const PAPER_COLORS = { '0.6': '#8b5cf6', '1.2': '#0ea5e9', '1.6': '#10b981', '1.8': '#f43f5e' }
 const PAPER = PAPER_WIDTHS.map(width => ({ label: paperLabel(width), color: PAPER_COLORS[width] }))
-type ListTab = AttentionKind | 'order'
 
 function OutputPanel() {
   const { output, trend, orders, history, start, end, saved } = useDashboard()
@@ -63,15 +62,8 @@ function CapacityPanel({ metrics }: { metrics: ProductionMetrics }) {
 
 export default function DashboardPage() {
   const dashboard = useDashboard()
-  const { saved, ready, message, overdue, dueInPeriod } = dashboard
-  const [listTab, setListTab] = useState<ListTab>('late')
+  const { saved, ready, message, overdue } = dashboard
   const metrics = useProductionMetrics(dashboard.paperWidth)
-  const tabs = [
-    { id: 'late', label: 'Terlambat', count: overdue.length },
-    { id: 'period', label: 'Tenggat', count: dueInPeriod.length },
-    { id: 'longest', label: 'Terlama' },
-    { id: 'order', label: 'Semua' },
-  ] as { id: ListTab; label: string; count?: number }[]
   if (!ready) return <div className="flex h-full flex-col gap-3">
     {saved.enabled && saved.error && <ReportStatus report={saved} />}
     <p role="status" className="flex flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">{message}</p>
@@ -79,16 +71,13 @@ export default function DashboardPage() {
   return <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
     <KpiTiles output={dashboard.output} pending={dashboard.pendingOrders.length} overdue={overdue.length} efficiency={metrics.capacity.result.system.efficiency} labor={metrics.recorded ? metrics.labor?.perManHour ?? null : undefined} laborGrowth={metrics.growth.perManHour} />
     {/* Two rows of panels share the remaining height, so the page never scrolls. */}
-    <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_minmax(0,1.3fr)]">
+    <div className="grid gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]">
       <Panel title="Alur produksi" icon={<Route aria-hidden="true" className={icon} />} className="lg:col-span-7" bodyClassName="p-2.5">
-        <FlowStrip bottleneck={metrics.bottleneckStage} onSelect={stage => { dashboard.setStage(stage); setListTab('order') }} />
+        <FlowStrip bottleneck={metrics.bottleneckStage} />
       </Panel>
       <CapacityPanel metrics={metrics} />
       <OutputPanel />
-      <Panel title={<span className="sr-only xl:not-sr-only">Order</span>} icon={<ClipboardList aria-hidden="true" className={icon} />} className="lg:col-span-5" bodyClassName=""
-        aside={<Tabs label="Daftar order" value={listTab} onChange={setListTab} items={tabs} />}>
-        {listTab === 'order' ? <OrderList /> : <AttentionList key={listTab} kind={listTab} />}
-      </Panel>
+      <TeamPerformance className="lg:col-span-5" />
     </div>
   </div>
 }
