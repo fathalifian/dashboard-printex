@@ -5,12 +5,15 @@ export type DueAlert<T extends AlertOrder = AlertOrder> = { order: T; level: 'ov
 const DAY = 86_400_000
 const dayNumber = (day: string) => Date.parse(`${day.slice(0, 10)}T00:00:00Z`) / DAY
 
+/** Still being worked on: every stage before Order Selesai. Used by the bell and by the dashboard's headline numbers. */
+export function isInProcess(order: AlertOrder) { return order.order_state === 'active' && order.board_stage !== 'done' && order.board_stage !== 'archive' }
+
 /** `today` is YYYY-MM-DD in Asia/Jakarta. Most urgent first: longest overdue, then today, then tomorrow. */
 export function dueAlerts<T extends AlertOrder>(orders: readonly T[], today: string): DueAlert<T>[] {
   const now = dayNumber(today)
   const alerts: DueAlert<T>[] = []
   for (const order of orders) {
-    if (!order.due_at || order.order_state !== 'active' || order.board_stage === 'done' || order.board_stage === 'archive') continue
+    if (!order.due_at || !isInProcess(order)) continue
     const due = dayNumber(order.due_at)
     if (!Number.isFinite(due)) continue
     const days = now - due

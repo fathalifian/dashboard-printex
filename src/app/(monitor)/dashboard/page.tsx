@@ -75,7 +75,7 @@ export default function DashboardPage() {
     <p role="status" className="flex flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white p-8 text-sm text-slate-500">{message}</p>
   </div>
   return <div className="flex flex-1 flex-col gap-3">
-    <KpiTiles output={dashboard.output} pending={dashboard.pendingOrders.length} overdue={overdue.length} efficiency={metrics.capacity.result.system.efficiency} labor={metrics.recorded ? metrics.labor?.perManHour ?? null : undefined} laborGrowth={metrics.growth.perManHour} />
+    <KpiTiles output={dashboard.output} pending={dashboard.inProcess} overdue={overdue} efficiency={metrics.capacity.result.system.efficiency} labor={metrics.recorded ? metrics.labor?.perManHour ?? null : undefined} laborGrowth={metrics.growth.perManHour} />
     {/* Three rows fill the screen; each keeps the height its content needs, so only a low window scrolls. */}
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 xl:min-h-0 xl:flex-[1_0_42rem] xl:grid-rows-[9.25rem_minmax(17.25rem,1fr)_minmax(14rem,1.25fr)]">
       <Panel title="Alur produksi" icon={<Route aria-hidden="true" className={icon} />} className="sm:col-span-2 lg:col-span-12" bodyClassName="p-1.5">

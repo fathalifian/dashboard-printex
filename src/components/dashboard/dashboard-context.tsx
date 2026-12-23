@@ -6,6 +6,7 @@ import { jakartaDate } from '@/lib/process-metrics'
 import { outputForCompletions, printCompletions } from '@/lib/daily-output'
 import { useDailySummary, storedOutput, storedTrend } from '@/lib/report-summaries'
 import { shiftDate } from '@/lib/pending-orders'
+import { dueAlerts, isInProcess } from '@/lib/due-alerts'
 import { performanceBars } from '@/lib/team-performance'
 import { todayRange, type DateRange } from '@/components/ui/date-range-filter'
 import type { ProductivityPaperWidth } from '@/lib/productivity'
@@ -36,9 +37,10 @@ function useDashboardState() {
       const day = shiftDate(start, index)
       return { day, ...outputForCompletions(orders, completions, day, day) }
     })
-    const pendingOrders = orders.filter(order => order.order_date >= start && order.order_date <= end && order.order_state !== 'completed' && order.order_state !== 'cancelled' && !order.archive?.finalizedAt)
-    const overdue = pendingOrders.filter(order => order.due_at && order.due_at < today).sort((a, b) => a.due_at.localeCompare(b.due_at))
-    return { output, trend, pendingOrders, overdue }
+    // The state right now, whatever the period: an order that is late today was nearly always received on an earlier day.
+    const inProcess = orders.filter(isInProcess).length
+    const overdue = today ? dueAlerts(orders, today).filter(alert => alert.level === 'overdue').length : 0
+    return { output, trend, inProcess, overdue }
   }, [orders, history, start, end, today, saved.enabled, saved.rows])
   const ready = connection.state === 'ready' && !!today && !(saved.enabled && (saved.loading || !!saved.error))
   const message = saved.enabled && saved.error ? 'Ringkasan belum tersedia.' : connection.state === 'error' ? 'Data belum tersedia. Periksa koneksi data.' : 'Memuat dashboard...'

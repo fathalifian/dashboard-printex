@@ -20,3 +20,10 @@ test('late orders first (longest first), then due today and tomorrow; later, fin
     ['late5', 'overdue', 5], ['late1', 'overdue', 1], ['today', 'today', 0], ['tomorrow', 'tomorrow', -1],
   ])
 })
+
+test('an order counts as in process until it reaches Order Selesai, whatever day it was received', () => {
+  const stages = ['design', 'design_done', 'spk', 'printing', 'press', 'done', 'archive']
+  const orders = stages.map(board_stage => order(board_stage, '2026-12-01', { board_stage, order_date: '2026-11-20', order_state: board_stage === 'done' || board_stage === 'archive' ? 'completed' : 'active' }))
+  assert.deepEqual(orders.filter(exports.isInProcess).map(item => item.id), ['design', 'design_done', 'spk', 'printing', 'press'])
+  assert.equal(exports.isInProcess(order('cancelled', '', { order_state: 'cancelled' })), false)
+})
