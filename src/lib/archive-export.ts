@@ -4,7 +4,7 @@ import type { ProcessEvent, ProcessStage } from './process-metrics'
 // Order arsip seperti tersimpan di laporan (payload) maupun di board.
 export type ArchiveOrder = {
   id: string; spk_code: string; customer: { name: string }; production_type: string; meter: number
-  paper_width?: string | number | null; customer_type: string; order_date: string; due_at: string | null
+  paper_width?: string | number | null; order_date: string; due_at: string | null
   archive: { archivedAt: string; deliveryMethod: string; finalizedAt?: string } | null
 }
 
@@ -17,7 +17,7 @@ export const TIMED_STAGES = ['design', 'design_done', 'spk', 'printing', 'press'
 const DELIVERY_LABEL: Record<string, string> = { pickup: 'Diambil', delivery: 'Dikirim', received: 'Diterima' }
 
 export type ArchiveSummary = {
-  spk: string; customer: string; productionType: string; meter: number; paperWidth: number | null; priority: boolean
+  spk: string; customer: string; productionType: string; meter: number; paperWidth: number | null
   orderDate: string; dueDate: string | null
   entries: Record<typeof ENTRY_STAGES[number], string | null>
   archivedAt: string | null; finalizedAt: string | null; delivery: string
@@ -47,7 +47,7 @@ export function archiveRecords(orders: ArchiveOrder[], history: ProcessEvent[]) 
     const created = entered[0]?.occurredAt // Proses Desain, or Penerbitan SPK for an order that already had its design.
     summaries.push({
       spk: order.spk_code, customer: order.customer.name, productionType: order.production_type, meter: Number(order.meter),
-      paperWidth: order.paper_width == null ? null : Number(order.paper_width), priority: order.customer_type === 'priority',
+      paperWidth: order.paper_width == null ? null : Number(order.paper_width),
       orderDate: order.order_date, dueDate: order.due_at || null,
       entries: Object.fromEntries(ENTRY_STAGES.map(stage => [stage, firstEntry(stage)])) as ArchiveSummary['entries'],
       archivedAt: order.archive?.archivedAt ?? null, finalizedAt: order.archive?.finalizedAt ?? null,

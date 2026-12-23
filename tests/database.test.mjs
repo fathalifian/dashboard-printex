@@ -26,7 +26,7 @@ await db.query(`INSERT INTO auth.users(id,email) VALUES($1,'admin@example.test')
 await db.query(`UPDATE public.profiles SET role='manager',is_active=true WHERE id=$1`,[admin])
 await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[admin])
 await db.exec('SET ROLE authenticated')
-const input={customerName:'Test Customer',productionType:'DTF',meter:20,customerType:'regular',orderDate:'2026-09-07',dueDate:'2026-09-09',notes:''}
+const input={customerName:'Test Customer',productionType:'DTF',meter:20,orderDate:'2026-09-07',dueDate:'2026-09-09',notes:''}
 const id='11111111-0000-4000-8000-000000000001'
 async function mutate(action,data={},version=null,orderId=id) { return db.query('SELECT public.printex_mutate_order($1,$2,$3,$4)',[action,orderId,version,data]) }
 async function order(){return (await db.query('SELECT * FROM orders WHERE id=$1',[id])).rows[0]}

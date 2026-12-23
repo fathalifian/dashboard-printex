@@ -24,8 +24,9 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 | [`../schema/17_hapus_owner_admin.sql`](../schema/17_hapus_owner_admin.sql) | Menghapus role Owner dan Admin. Akun Owner otomatis menjadi **Manager Branch**, akun Admin menjadi **Customer Service**. Login dan password tetap. |
 | [`../schema/18_judul_file_spk_otomatis.sql`](../schema/18_judul_file_spk_otomatis.sql) | Kode SPK otomatis berurutan dan tidak dapat diubah; **judul file** untuk pelacakan internal. Order lama tidak berubah. |
 | [`../schema/19_alur_pra_produksi.sql`](../schema/19_alur_pra_produksi.sql) | Alur pra-produksi: **Proses Desain → Menunggu Pembayaran → Penerbitan SPK → Proses Sublim → Proses Press → Order Selesai**. Status desain (Order Masuk, Proses Desain, Review Customer, Revisi), **Tambah Design**, dan penerbitan SPK dengan kode yang sama. Tahap Order Masuk dihapus; order di dalamnya pindah ke Proses Desain. |
+| [`../schema/20_hapus_tipe_customer.sql`](../schema/20_hapus_tipe_customer.sql) | Menghapus tipe customer (Prioritas/Biasa) dari order, laporan, dan riwayat aktivitas. Data lain tetap. |
 
-Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, lalu 19 sesudahnya karena keempatnya memperbarui fungsi yang sama. File 19 selalu yang terakhir.
+Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, 19, lalu 20 sesudahnya karena kelimanya memperbarui fungsi yang sama. File 20 selalu yang terakhir.
 
 Selama file 19 belum dijalankan, website tetap dapat dibaca dan order tetap dapat dipindahkan di tahap produksi, tetapi Tambah Design, Tambah Order, status desain, dan Penerbitan SPK ditolak dengan pemberitahuan.
 

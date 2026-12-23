@@ -47,7 +47,6 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
     meter: designOrder ? '' : order.meter,
     paperWidth: order.paper_width ?? null,
     fabricType: order.fabric_type ?? null,
-    customerType: order.customer_type,
     orderDate: order.order_date,
     dueDate: order.due_at,
     notes: order.notes,

@@ -11,7 +11,7 @@ const TITLES: Record<string, string> = {
 }
 const FIELDS: Record<string, string> = {
   stage: 'Tahap', spk: 'SPK', customer: 'Customer', phone: 'No. WhatsApp', type: 'Jenis produksi', meter: 'Meter',
-  paper: 'Lebar kertas', fabric: 'Jenis kain', file_title: 'Judul file', customer_type: 'Tipe customer', order_date: 'Tanggal order', due: 'Tenggat',
+  paper: 'Lebar kertas', fabric: 'Jenis kain', file_title: 'Judul file', order_date: 'Tanggal order', due: 'Tenggat',
   notes: 'Catatan', machine: 'Mesin print', delivery: 'Penyerahan', design: 'Desain',
 }
 const DELIVERY: Record<string, string> = { pickup: 'Diambil', delivery: 'Dikirim', received: 'Diterima customer' }
@@ -24,7 +24,6 @@ function day(value: string) {
 function show(field: string, value: unknown) {
   if (value === null || value === undefined || value === '') return '—'
   if (field === 'phone') return value ? 'ada' : 'kosong'
-  if (field === 'customer_type') return value === 'priority' ? 'Prioritas' : 'Reguler'
   if (field === 'order_date' || field === 'due') return day(String(value))
   if (field === 'paper') return `${String(value).replace('.', ',')} m`
   if (field === 'meter') return `${String(value).replace('.', ',')} m`

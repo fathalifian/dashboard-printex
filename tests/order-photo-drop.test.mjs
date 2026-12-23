@@ -38,7 +38,7 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
     '@/lib/machines-store': { useBoardMachine: () => [boardMachine, id => { boardMachine = id }], useMachines: () => machines ? { machines, loaded: true, available: true } : { machines: [], loaded: true, available: false } },
     '@/lib/utils': { formatDueDate: () => 'Hari ini', isOverdue: () => false, cn: (...values) => values.filter(Boolean).join(' ') },
     '@/lib/production-board': {
-      useProductionOrders: () => orders ?? [{ id: 'order1', spk_code: 'SPK-1', customer: { name: 'Customer' }, production_type: productionType, meter: 3, customer_type: 'regular', board_stage: stage }],
+      useProductionOrders: () => orders ?? [{ id: 'order1', spk_code: 'SPK-1', customer: { name: 'Customer' }, production_type: productionType, meter: 3, board_stage: stage }],
       useOnlineConnection: () => ({ profile: { role }, state: 'ready', busy }),
       setPrintMachine: async (id, machineId, move) => { assignments.push({ id, machineId, move }); return true },
       saveOrderPhoto: async (id, file) => { uploads.push({ id, file }); if (fail) throw new Error('Gagal menyimpan foto') },
@@ -174,7 +174,7 @@ test('the board locks stages for Operator and hides Tambah Order', () => {
 })
 
 test('the design board has one column per design status; Selesai is Menunggu Pembayaran on the main board', async () => {
-  const row = (id, board_stage, design_status = 'incoming', extra = {}) => ({ id, spk_code: id, customer: { name: 'C' }, production_type: '', meter: 0, customer_type: 'regular', board_stage, design_status, ...extra })
+  const row = (id, board_stage, design_status = 'incoming', extra = {}) => ({ id, spk_code: id, customer: { name: 'C' }, production_type: '', meter: 0, board_stage, design_status, ...extra })
   const orders = [row('order1', 'design', 'process', { photo_path: 'x/a.webp' }), row('a', 'design'), row('r', 'design', 'review'), row('v', 'design', 'revision'), row('c', 'design_done', 'review'), row('s', 'spk', 'process', { production_type: 'DTF', photo_path: 'x/d.webp' }), row('e', 'done', 'process', { production_type: 'DTF' })]
   const board = harness({ role: 'designer', designBoard: true, runs: [], orders, machines: productionMachines, boardMachine: 'f2' })
   const all = predicate => { const found = []; board.find(board.render(), node => { if (predicate(node)) found.push(node); return false }); return found }
@@ -204,7 +204,7 @@ test('the design board has one column per design status; Selesai is Menunggu Pem
 })
 
 test('the main board runs from Proses Desain to Order Selesai and asks for the SPK data after payment', async () => {
-  const row = (id, board_stage, production_type, design_status = 'review') => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, customer_type: 'regular', board_stage, design_status })
+  const row = (id, board_stage, production_type, design_status = 'review') => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, board_stage, design_status })
   const orders = [row('d', 'design', ''), row('paid', 'design_done', ''), row('old', 'design_done', 'DTF')]
   const main = role => {
     const board = harness({ role, orders })
@@ -239,7 +239,7 @@ test('Operator opens an order from its card but gets no edit, delete or archive 
 })
 
 test('the machine dropdown lists one machine for every role: its orders and the ones still waiting for a machine', () => {
-  const row = (id, board_stage, production_type, print_machine_id = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, customer_type: 'regular', board_stage, print_machine_id })
+  const row = (id, board_stage, production_type, print_machine_id = null) => ({ id, spk_code: id, customer: { name: 'C' }, production_type, meter: 1, board_stage, print_machine_id })
   const orders = [row('own', 'press', 'Sublim', 'f2'), row('other', 'printing', 'Sublim', 'f1'), row('waiting', 'spk', 'Jersey'), row('waiting-dtf', 'spk', 'DTF'), row('design', 'design', ''), row('unknown', 'done', 'Sublim'), row('unassigned', 'printing', 'Jersey')]
   for (const role of ['operator', 'manager', 'customer_service', 'designer']) {
     const board = harness({ role, orders, machines: productionMachines })

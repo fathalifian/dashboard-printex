@@ -75,7 +75,7 @@ function backend(incremental = false, scoped = false, summaries = false) {
       if(args.p_action==='create'){
         state.customers.push({id:'customer',name:args.p_data.customerName})
         const design=args.p_data.design===true
-        state.orders.push({id:args.p_order_id,spk_code:'SPK-1100',customer_id:'customer',current_step_id:design?'0':'2',design_status:'incoming',production_type:design?'':'DTF',meter:design?0:1,customer_type:'regular',order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
+        state.orders.push({id:args.p_order_id,spk_code:'SPK-1100',customer_id:'customer',current_step_id:design?'0':'2',design_status:'incoming',production_type:design?'':'DTF',meter:design?0:1,order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
       }else{
         if(row.version!==args.p_expected_version)return {error:{message:'Order sudah diubah perangkat lain',code:'40001'}}
         if (args.p_action === 'delete') state.orders.splice(state.orders.indexOf(row), 1)
@@ -198,7 +198,7 @@ test('a primary-key-only delete removes a cached order through incremental sync'
  const b=backend(true);b.state.profiles[0].role='customer_service'
  const a=device(b.client);a.board.useOnlineConnection()
  await waitFor(()=>a.board.useOnlineConnection().realtime)
- await a.board.addOrder({customerName:'Test',productionType:'DTF',meter:1,customerType:'regular',orderDate:'2026-10-01',dueDate:'2026-10-02',notes:''},'delete-me')
+ await a.board.addOrder({customerName:'Test',productionType:'DTF',meter:1,orderDate:'2026-10-01',dueDate:'2026-10-02',notes:''},'delete-me')
  assert.equal(a.board.useAllOrders().length,1)
  b.state.orders=[]
  b.subscriptions.find(item=>item.channel===b.channels.at(-1)&&item.filter.table==='orders'&&item.filter.event==='*').callback({old:{id:'delete-me'}})
@@ -227,7 +227,7 @@ test('photo upload, replacement and removal synchronize while failure preserves 
   const api = backend(), a = device(api.client), b = device(api.client)
   a.board.useOnlineConnection(); b.board.useOnlineConnection()
   await waitFor(() => a.board.useOnlineConnection().state === 'ready' && b.board.useOnlineConnection().state === 'ready')
-  await a.board.addOrder({ customerName: 'Photo', productionType: 'DTF', meter: 1, customerType: 'regular', orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'photo-order')
+  await a.board.addOrder({ customerName: 'Photo', productionType: 'DTF', meter: 1, orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'photo-order')
   assert.equal(a.board.useAllOrders()[0].photo_path, null)
   await a.board.saveOrderPhoto('photo-order', { type: 'image/jpeg', size: 100 })
   const first = a.board.useAllOrders()[0].photo_path
@@ -256,7 +256,7 @@ test('failed photo links clean orphan uploads, lost responses preserve committed
   const api = backend(), a = device(api.client)
   a.board.useOnlineConnection()
   await waitFor(() => a.board.useOnlineConnection().state === 'ready')
-  await a.board.addOrder({ customerName: 'Cleanup', productionType: 'DTF', meter: 1, customerType: 'regular', orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'cleanup-order')
+  await a.board.addOrder({ customerName: 'Cleanup', productionType: 'DTF', meter: 1, orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'cleanup-order')
   const rpc = api.client.rpc
   api.client.rpc = async (name, args) => name === 'printex_set_order_photo' ? { error: { message: 'Version conflict', code: '40001' } } : rpc(name, args)
   await assert.rejects(() => a.board.saveOrderPhoto('cleanup-order', { type: 'image/png', size: 100 }), { message: 'Version conflict' })
@@ -285,7 +285,7 @@ test('two devices refresh from realtime, never write offline data, reject stage 
   const api=backend(),a=device(api.client),b=device(api.client)
   a.board.useOnlineConnection();b.board.useOnlineConnection()
   await waitFor(()=>a.board.useOnlineConnection().state==='ready'&&b.board.useOnlineConnection().state==='ready')
-  await a.board.addOrder({customerName:'Online',productionType:'DTF',meter:1,customerType:'regular',orderDate:'2026-09-07',dueDate:'2026-09-08',notes:''},'order-1')
+  await a.board.addOrder({customerName:'Online',productionType:'DTF',meter:1,orderDate:'2026-09-07',dueDate:'2026-09-08',notes:''},'order-1')
   await waitFor(()=>b.board.useAllOrders().length===1)
   assert.equal(a.writes(),0);assert.equal(b.writes(),0)
   assert.equal(await a.board.moveOrderToStage('order-1','done'),false)
@@ -309,7 +309,7 @@ test('a live demotion removes create/edit/archive permissions and restricts both
   const api=backend(),a=device(api.client)
   a.board.useOnlineConnection()
   await waitFor(()=>a.board.useOnlineConnection().state==='ready')
-  const input={customerName:'Operator Test',productionType:'DTF',meter:1,customerType:'regular',orderDate:'2026-09-07',dueDate:'2026-09-08',notes:''}
+  const input={customerName:'Operator Test',productionType:'DTF',meter:1,orderDate:'2026-09-07',dueDate:'2026-09-08',notes:''}
   await a.board.addOrder(input,'restricted')
   api.state.profiles[0].role='operator';api.emit()
   await waitFor(()=>a.board.useOnlineConnection().profile.role==='operator')
@@ -347,7 +347,7 @@ test('a design order goes through its statuses, payment and the SPK under one co
   assert.deepEqual(calls.at(-1),['edit',{customerName:'Sinar Jaya',dueDate:'2026-09-09'}])
   api.state.orders[0].current_step_id='1';await a.board.refreshOnlineData()
   const code=row().spk_code
-  await a.board.issueSpk('design-1',{customerName:'Sinar Jaya',productionType:'DTF',meter:4,customerType:'regular',orderDate:'2026-09-07',dueDate:'2026-09-09',notes:''})
+  await a.board.issueSpk('design-1',{customerName:'Sinar Jaya',productionType:'DTF',meter:4,orderDate:'2026-09-07',dueDate:'2026-09-09',notes:''})
   assert.deepEqual([row().board_stage,row().spk_code,row().production_type,row().meter],['spk',code,'DTF',4])
   assert.deepEqual(calls[0],['create',{customerName:'Sinar',dueDate:'2026-09-08',design:true}])
 })
@@ -355,7 +355,7 @@ test('a design order goes through its statuses, payment and the SPK under one co
 test('a database without the new flow still reads and moves orders, and names the file to run for the rest',async()=>{
   const api=backend()
   api.state.production_steps=['ORDER_IN','DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE','ARCHIVE'].map((code,index)=>({id:'old-'+index,code}))
-  const order=(id,step)=>({id,spk_code:id,customer_id:'customer',current_step_id:'old-'+step,production_type:'DTF',meter:1,customer_type:'regular',order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
+  const order=(id,step)=>({id,spk_code:id,customer_id:'customer',current_step_id:'old-'+step,production_type:'DTF',meter:1,order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
   api.state.orders.push(order('waiting',0),order('paid',2),order('printed',3))
   const rpc=api.client.rpc,moves=[]
   api.client.rpc=(name,args)=>{
@@ -418,7 +418,7 @@ test('finalizing archives removes photos and retries failed storage deletion wit
     const api = backend(), a = device(api.client)
     a.board.useOnlineConnection()
     await waitFor(() => a.board.useOnlineConnection().state === 'ready')
-    await a.board.addOrder({ customerName: 'Archive', productionType: 'DTF', meter: 1, customerType: 'regular', orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'archive-photo')
+    await a.board.addOrder({ customerName: 'Archive', productionType: 'DTF', meter: 1, orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'archive-photo')
     await a.board.saveOrderPhoto('archive-photo', { type: 'image/png', size: 100 })
     api.state.orders[0].current_step_id = '6'
     api.state.orders[0].archived_at = '2026-09-25T11:00:00Z'
@@ -444,7 +444,7 @@ test('incremental sync skips unchanged tables and merges edits and deletions',as
  api.client.from=table=>{reads.push(table);return from(table)}
  a.board.useOnlineConnection()
  await waitFor(()=>a.board.useOnlineConnection().state==='ready')
- const input={customerName:'Delta',productionType:'DTF',meter:1,customerType:'regular',orderDate:'2026-09-25',dueDate:'2026-09-26',notes:''}
+ const input={customerName:'Delta',productionType:'DTF',meter:1,orderDate:'2026-09-25',dueDate:'2026-09-26',notes:''}
  await a.board.addOrder(input,'delta')
  reads.length=0
  await a.board.refreshOnlineData()
@@ -463,7 +463,7 @@ test('failed incremental read does not advance cursor and retry recovers changes
  const api=backend(true),a=device(api.client)
  a.board.useOnlineConnection()
  await waitFor(()=>a.board.useOnlineConnection().state==='ready')
- await a.board.addOrder({customerName:'Retry',productionType:'DTF',meter:1,customerType:'regular',orderDate:'2026-09-25',dueDate:'2026-09-26',notes:''},'retry')
+ await a.board.addOrder({customerName:'Retry',productionType:'DTF',meter:1,orderDate:'2026-09-25',dueDate:'2026-09-26',notes:''},'retry')
  api.state.orders[0].meter=42
  const from=api.client.from
  api.client.from=table=>table==='orders'?{select(){throw new Error('Network failed')}}:from(table)

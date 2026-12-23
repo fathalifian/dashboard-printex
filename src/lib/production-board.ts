@@ -17,11 +17,11 @@ export const BOARD_STAGE_META: Record<BoardStageId, {code:string;name:string;col
   done:{code:'DONE',name:'Order Selesai',color:'emerald',orderState:'completed'},
   archive:{code:'ARCHIVE',name:'Order Diterima Customer',color:'slate',orderState:'completed'},
 }
-export type OrderEditInput = {fileTitle?:string|null;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;customerType:string;orderDate:string;dueDate:string;notes:string}
+export type OrderEditInput = {fileTitle?:string|null;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;orderDate:string;dueDate:string;notes:string}
 /** A design order has only these until its SPK is issued: no production type, meters or fabric yet. */
 export type DesignOrderInput = {customerName:string;dueDate:string;notes?:string}
 export type BoardOrder = {
-  id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;fabric_type?:string|null;/** Undefined while the database lacks schema/18. */file_title?:string|null;customer_type:string;
+  id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;fabric_type?:string|null;/** Undefined while the database lacks schema/18. */file_title?:string|null;
   order_state:string;current_step:{code:string;name:string};order_date:string;due_at:string;notes:string;created_at:string;
   /** Column on the design board; only meaningful while board_stage is 'design'. */design_status:DesignStatus;
   board_stage:BoardStageId;color_token:string;version:number;photo_path:string|null;print_machine_id?:string|null;archive:{archivedAt:string;deliveryMethod:DeliveryMethod;finalizedAt?:string}|null
@@ -239,7 +239,7 @@ async function fetchSnapshot() {
     if (previous && previousOrderRows.get(row.id) === row && previousCustomers.get(row.customer_id) === customerMap.get(row.customer_id) && previousSteps.get(row.current_step_id) === stepMap.get(row.current_step_id)) return previous
     const stage=stageFromStep(row.current_step_id), meta=BOARD_STAGE_META[stage], customer=customerMap.get(row.customer_id)
     return {id:String(row.id),spk_code:String(row.spk_code),customer:{name:String(customer?.name??''),phone:String(customer?.phone??'')},
-      production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),fabric_type:row.fabric_type == null ? null : String(row.fabric_type),file_title:row.file_title as string|null|undefined,customer_type:String(row.customer_type),order_state:meta.orderState,
+      production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),fabric_type:row.fabric_type == null ? null : String(row.fabric_type),file_title:row.file_title as string|null|undefined,order_state:meta.orderState,
       current_step:{code:meta.code,name:meta.name},board_stage:stage,design_status:DESIGN_STATUSES.find(status=>status===row.design_status)??'incoming',color_token:meta.color,order_date:String(row.order_date),due_at:String(row.due_at??''),
       notes:String(row.notes??''),created_at:String(row.created_at),version:Number(row.version),photo_path:row.photo_path?String(row.photo_path):null,print_machine_id:row.print_machine_id?String(row.print_machine_id):null,
       archive:row.archived_at?{archivedAt:String(row.archived_at),deliveryMethod:row.delivery_method as DeliveryMethod,finalizedAt:row.archive_finalized_at?String(row.archive_finalized_at):undefined}:null}
@@ -363,6 +363,8 @@ export function useProductionOrders(){return useSyncExternalStore(subscribe,()=>
 export function useProcessHistory(){return useSyncExternalStore(subscribe,()=>history,()=>EMPTY_HISTORY)}
 export function useOnlineConnection(){return useSyncExternalStore(subscribe,()=>connection,()=>INITIAL_CONNECTION)}
 
+/** Databases without schema/20 still require this field; newer ones ignore it. */
+const OLD_FIELDS = {customerType:'regular'}
 async function mutate(action:string,id:string,data:unknown={}) {
   if(connection.state!=='ready'||connection.busy||connection.dataLoading) throw new Error('Tunggu sinkronisasi selesai sebelum mengubah order.')
   const order=orders.find(item=>item.id===id)
@@ -387,18 +389,18 @@ async function mutate(action:string,id:string,data:unknown={}) {
 /** An order that already has its design: starts at Penerbitan SPK. */
 export async function addOrder(input:OrderEditInput,id=crypto.randomUUID()){
   // The database numbers the SPK. The empty code makes a database without schema/18 refuse instead of dropping the file title.
-  await mutate('create',id,{...input,spkCode:''});return orders.find(order=>order.id===id)}
+  await mutate('create',id,{...input,...OLD_FIELDS,spkCode:''});return orders.find(order=>order.id===id)}
 /** An order that still needs a design: starts in Order Masuk of the design board. */
 export async function addDesignOrder(input:DesignOrderInput,id=crypto.randomUUID()){
   await mutate('create',id,{...input,design:true});return orders.find(order=>order.id===id)}
 export async function updateDesignOrder(id:string,input:DesignOrderInput){await mutate('edit',id,input)}
 /** Fills in the production data of a paid design and moves it to Penerbitan SPK under the same SPK code. */
-export async function issueSpk(id:string,input:OrderEditInput){await mutate('issue',id,input)}
+export async function issueSpk(id:string,input:OrderEditInput){await mutate('issue',id,{...input,...OLD_FIELDS})}
 export async function setDesignStatus(id:string,status:DesignStatus){await mutate('design',id,{status})}
 export async function updateOrder(id:string,input:OrderEditInput){
   if(orders.some(order=>order.id===id&&order.file_title===undefined)&&input.fileTitle)throw new Error(OLD_DATABASE)
   // The code cannot change; it is sent for databases without schema/18, which require it.
-  await mutate('edit',id,{...input,spkCode:orders.find(order=>order.id===id)?.spk_code})}
+  await mutate('edit',id,{...input,...OLD_FIELDS,spkCode:orders.find(order=>order.id===id)?.spk_code})}
 export async function deleteOrder(id:string){await mutate('delete',id)}
 export function canMoveOrder(from:BoardStageId,to:BoardStageId,productionType:string){
   if(from==='archive'||to==='archive'||from===to)return false

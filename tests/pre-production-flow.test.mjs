@@ -46,12 +46,25 @@ await go(old.returned, 'DESIGN', 'ORDER_IN', 'DESIGN_DONE', 'PRINTING')
 await go(old.skipped, 'DESIGN_DONE', 'PRINTING')
 await go(old.archived, 'DESIGN', 'DESIGN_DONE', 'PRINTING', 'DONE'); await mutate('archive', old.archived, { deliveryMethod: 'received' })
 await go(old.paid, 'DESIGN_DONE')
+await mutate('edit', old.paid, { ...input, customerType: 'priority' })
+await mutate('edit', old.paid, { ...input, meter: 6 })
 await db.query("SELECT printex_daily_report('2026-09-01','2026-09-30')")
 await db.exec('RESET ROLE')
 const before = Object.fromEntries(await Promise.all(Object.entries(old).map(async ([name, id]) => [name, await order(id)])))
 const activity = (await db.query('SELECT count(*)::int AS n FROM order_activity')).rows[0].n
 await db.exec(schema(FLOW))
 await db.exec(schema(FLOW))
+const queued = (await db.query('SELECT count(*)::int AS n FROM report_refresh_queue')).rows[0].n
+// Between file 19 and file 20 the app still sends the customer type, which file 19 requires.
+await as('manager')
+const between = uid(150)
+await assert.rejects(mutate('create', between, { ...input, customerType: undefined }), /tidak lengkap/)
+await mutate('create', between, input); await mutate('delete', between)
+await db.exec('RESET ROLE')
+const NO_TYPE = '20_hapus_tipe_customer.sql'
+const logged = (await db.query('SELECT count(*)::int AS n FROM order_activity')).rows[0].n
+await db.exec(schema(NO_TYPE))
+await db.exec(schema(NO_TYPE))
 
 test('the new stages replace Order Masuk and stay in one fixed order, also when the file runs twice', async () => {
   assert.deepEqual((await db.query('SELECT code FROM production_steps ORDER BY sequence')).rows.map(row => row.code),
@@ -65,7 +78,19 @@ test('running orders keep their data; Order Masuk and unstarted designs wait in 
   assert.equal(now.paid.code, 'DESIGN_DONE'); assert.equal(now.skipped.code, 'PRINTING'); assert.equal(now.archived.code, 'ARCHIVE')
   for (const name of Object.keys(old)) for (const field of ['spk_code', 'production_type', 'meter', 'customer', 'version']) assert.equal(now[name][field], before[name][field], `${name} ${field}`)
   assert.equal(String(now.archived.archive_finalized_at), String(before.archived.archive_finalized_at))
-  assert.equal((await db.query('SELECT count(*)::int AS n FROM order_activity')).rows[0].n, activity, 'The migration is not logged as user activity')
+  assert.equal(logged, activity + 2, 'The migration is not logged as user activity')
+})
+
+test('the customer type is gone from orders, stored reports and the activity log; everything else stays', async () => {
+  const count = async sql => (await db.query('SELECT count(*)::int AS n FROM ' + sql)).rows[0].n
+  assert.equal(await count("information_schema.columns WHERE table_schema='public' AND column_name='customer_type'"), 0)
+  assert.equal(await count("report_order_payloads WHERE data ? 'customer_type'"), 0)
+  assert.ok(await count('report_order_payloads') > 0)
+  assert.equal(await count("order_activity WHERE changes ? 'customer_type'"), 0)
+  const edits = (await db.query("SELECT changes FROM order_activity WHERE order_identity=$1 AND action='edit'", [old.paid])).rows
+  assert.deepEqual(edits, [{ changes: { meter: [5, 6] } }], 'An edit of only the customer type has nothing left to show')
+  assert.equal(await count('order_activity'), logged - 1)
+  assert.equal(await count("pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.prokind='f' AND p.prosrc ~ 'customer_?[tT]ype'"), 0, 'No function mentions it any more')
 })
 
 test('the history of old orders reads as the new flow and reports no longer mention Order Masuk', async () => {
@@ -74,7 +99,7 @@ test('the history of old orders reads as the new flow and reports no longer ment
   assert.deepEqual(await trail(old.returned), ['DESIGN entered', 'DESIGN completed DESIGN_DONE', 'DESIGN_DONE completed PRINTING'])
   assert.deepEqual(await trail(old.skipped), ['DESIGN_DONE entered', 'DESIGN_DONE completed PRINTING'])
   assert.deepEqual(await trail(old.archived), ['DESIGN entered', 'DESIGN completed DESIGN_DONE', 'DESIGN_DONE completed PRINTING', 'PRINTING completed DONE', 'DONE completed ARCHIVE'])
-  assert.equal((await db.query('SELECT count(*)::int AS n FROM report_refresh_queue')).rows[0].n, 0, 'Reports are rebuilt by the file itself')
+  assert.equal(queued, 0, 'Reports are rebuilt by the file itself')
   const metrics = (await db.query("SELECT dimension,order_count::int AS n FROM report_daily_summaries WHERE metric='process' AND order_count>0 ORDER BY dimension")).rows
   assert.deepEqual(metrics, [{ dimension: 'DESIGN', n: 2 }, { dimension: 'DESIGN_DONE', n: 3 }, { dimension: 'DONE', n: 1 }, { dimension: 'PRINTING', n: 1 }])
 })

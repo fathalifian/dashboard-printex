@@ -17,7 +17,7 @@
 --      TIDAK dicatat dan TIDAK dihitung di stasiun Press dashboard.
 --    - Sebagian order mulai dari desain (Tambah Design), sebagian langsung Penerbitan SPK.
 --    - Kesibukan berbeda tiap hari; ada desain baru, sedang desain, direview customer, revisi,
---      menunggu pembayaran, SPK baru terbit, antre cetak, terlambat, prioritas, selesai, dan diambil customer.
+--      menunggu pembayaran, SPK baru terbit, antre cetak, terlambat, tenggat singkat, selesai, dan diambil customer.
 --    Nomor order SPK-0000000001 dst. (tanpa tanda uji), tanpa catatan, dengan source='manual' seperti order biasa.
 --    Hapus dengan langkah 3.
 --
@@ -43,7 +43,7 @@ DECLARE
  j_ps timestamptz[]; j_pe timestamptz[]; j_qs timestamptz[]; j_qe timestamptz[]; j_ds timestamptz[]; j_de timestamptz[];
  customer_ids uuid[]; cidx integer; oid uuid; spk text; seq integer := 0;
  stages text[]; times timestamptz[]; reached integer; done_at timestamptz; finalized timestamptz; entry timestamptz;
- t1 timestamptz; t2 timestamptz; t3 timestamptz; t4 timestamptz; direct boolean; design text; prio boolean; order_day date;
+ t1 timestamptz; t2 timestamptz; t3 timestamptz; t4 timestamptz; direct boolean; design text; singkat boolean; order_day date;
  step_ids jsonb;
 BEGIN
  -- ===== Pemeriksaan =====
@@ -194,7 +194,7 @@ BEGIN
    END IF;
    -- Masuk Proses Sublim/DTF saat mulai cetak; yang belum mulai antre sejak siap cetak.
    entry := greatest(coalesce(j_ps[idx], ready), t3 + interval '1 minute');
-   prio := random() < 0.15;
+   singkat := random() < 0.15;
    -- SPK diterbitkan setelah pembayaran, sebelum masuk cetak. Sebagian order sudah punya desain: langsung Penerbitan SPK.
    t4 := t3 + (entry - t3) * 0.7;
    direct := random() < 0.35;
@@ -222,12 +222,12 @@ BEGIN
    FOR k IN 1..array_length(times,1) LOOP EXIT WHEN times[k] > cutoff; reached := k; END LOOP;
    seq := seq+1; oid := gen_random_uuid(); cidx := 1+floor(random()*array_length(customer_ids,1))::integer;
    spk := 'SPK-'||lpad(seq::text,10,'0');
-   INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,customer_type,order_state,
+   INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,order_state,
     current_step_id,order_date,due_at,archived_at,archive_finalized_at,delivery_method,notes,source,
     created_at,updated_at,print_machine_id)
-   VALUES(oid,spk,customer_ids[cidx],j_type[idx],j_meter[idx],j_width[idx],CASE WHEN prio THEN 'priority' ELSE 'regular' END,
+   VALUES(oid,spk,customer_ids[cidx],j_type[idx],j_meter[idx],j_width[idx],
     CASE WHEN stages[reached] IN ('DONE','ARCHIVE') THEN 'completed' ELSE 'active' END,
-    (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN prio THEN 1 ELSE 2+floor(random()*2)::integer END,
+    (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN singkat THEN 1 ELSE 2+floor(random()*2)::integer END,
     CASE WHEN stages[reached]='ARCHIVE' THEN finalized END, CASE WHEN stages[reached]='ARCHIVE' THEN finalized END,
     CASE WHEN stages[reached]='ARCHIVE' THEN 'received' END,
     '','manual',t1,times[reached],j_machine[idx]);
@@ -278,14 +278,14 @@ BEGIN
    reached := 0;
    FOR d IN 1..array_length(times,1) LOOP EXIT WHEN times[d] > cutoff; reached := d; END LOOP;
    CONTINUE WHEN reached = 0;
-   prio := k IN (3,7);
+   singkat := k IN (3,7);
    order_day := (t1 AT TIME ZONE 'Asia/Jakarta')::date;
    seq := seq+1; oid := gen_random_uuid(); cidx := 1+floor(random()*array_length(customer_ids,1))::integer;
    spk := 'SPK-'||lpad(seq::text,10,'0');
-   INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,customer_type,order_state,
+   INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,paper_width,order_state,
     current_step_id,order_date,due_at,notes,source,created_at,updated_at)
-   VALUES(oid,spk,customer_ids[cidx],prod_type,meters,width,CASE WHEN prio THEN 'priority' ELSE 'regular' END,'active',
-    (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN prio THEN 1 ELSE 2 END,
+   VALUES(oid,spk,customer_ids[cidx],prod_type,meters,width,'active',
+    (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN singkat THEN 1 ELSE 2 END,
     '','manual',t1,times[reached]);
    INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,occurred_at)
    VALUES(oid,oid::text,spk,(step_ids->>stages[1])::uuid,'entered',names[cidx],t1);

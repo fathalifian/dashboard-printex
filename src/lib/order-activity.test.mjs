@@ -28,7 +28,7 @@ test('moves, photos, system changes and unknown fields', () => {
     { action: 'move', changes: { stage: ['Proses Desain', 'Menunggu Pembayaran'] }, actor_name: 'Rina', occurred_at: at },
     { action: 'photo', changes: { photo: [false, true] }, actor_name: null, occurred_at: at },
     { action: 'photo', changes: { photo: [true, false] }, actor_name: 'Rina', occurred_at: at },
-    { action: 'edit', changes: { notes: ['', ''], version: [1, 2], customer_type: ['regular', 'priority'] }, actor_name: 'Rina', occurred_at: '2026-12-08T04:00:00Z' },
+    { action: 'edit', changes: { notes: ['', ''], version: [1, 2], paper: [1.2, 1.6], customer_type: ['regular', 'priority'] }, actor_name: 'Rina', occurred_at: '2026-12-08T04:00:00Z' },
   ])
   assert.deepEqual(entries[0].details, ['Tahap: Proses Desain → Menunggu Pembayaran'])
   const [status, issued] = activityEntries([
@@ -40,5 +40,5 @@ test('moves, photos, system changes and unknown fields', () => {
   assert.equal(entries[1].title, 'Foto ditambahkan')
   assert.equal(entries[1].actor, 'Sistem')
   assert.equal(entries[2].title, 'Foto dihapus')
-  assert.deepEqual(entries[3].details, ['Catatan diubah (dikosongkan)', 'Tipe customer: Reguler → Prioritas'])
+  assert.deepEqual(entries[3].details, ['Catatan diubah (dikosongkan)', 'Lebar kertas: 1,2 m → 1,6 m'])
 })

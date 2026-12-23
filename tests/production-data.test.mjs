@@ -29,7 +29,7 @@ const today = (await one(`SELECT (now() AT TIME ZONE 'Asia/Jakarta')::date::text
 const machine = async name => (await one('SELECT id FROM production_machines WHERE name=$1', [name])).id
 const version = async id => (await one('SELECT version FROM orders WHERE id=$1', [id])).version
 async function create(id, productionType, meter) {
-  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { customerName: 'Customer ' + id.slice(-2), productionType, meter, customerType: 'regular', orderDate: today, dueDate: today, notes: '', fileTitle: 'FILE-' + id.slice(-4) + '.cdr' }])
+  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { customerName: 'Customer ' + id.slice(-2), productionType, meter, orderDate: today, dueDate: today, notes: '', fileTitle: 'FILE-' + id.slice(-4) + '.cdr' }])
 }
 async function move(id, code) {
   await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['move', id, await version(id), { code }])

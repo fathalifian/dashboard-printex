@@ -68,7 +68,7 @@ export async function buildArchiveWorkbook(Excel: Excel, records: { summaries: A
   const dataColumns: Column[] = [
     { header: 'No', width: 5, align: 'center' }, { header: 'SPK', width: 16 }, { header: 'Customer', width: 24 },
     { header: 'Jenis Produksi', width: 14 }, { header: 'Meter', width: 10, format: METER, align: 'right' },
-    { header: 'Lebar Kertas (m)', width: 10, format: '0.0' }, { header: 'Prioritas', width: 10, align: 'center' },
+    { header: 'Lebar Kertas (m)', width: 10, format: '0.0' },
     { header: 'Tanggal Order', width: 13, format: DATE }, { header: 'Tenggat', width: 13, format: DATE },
     { header: 'Penyerahan', width: 12, align: 'center' },
   ]
@@ -82,7 +82,7 @@ export async function buildArchiveWorkbook(Excel: Excel, records: { summaries: A
       { title: 'Lama di Tiap Tahap', span: durationColumns.length + 1 }],
     [...dataColumns, ...entryColumns, ...durationColumns, { header: 'Dikembalikan (kali)', width: 12, align: 'center' }],
     summaries.map((order, index) => [
-      index + 1, order.spk, order.customer, order.productionType, order.meter, order.paperWidth, order.priority ? 'Ya' : 'Tidak',
+      index + 1, order.spk, order.customer, order.productionType, order.meter, order.paperWidth,
       day(order.orderDate), day(order.dueDate), order.delivery,
       ...ENTRY_STAGES.map(stage => moment(order.entries[stage])), moment(order.archivedAt), moment(order.finalizedAt),
       ...TIMED_STAGES.map(stage => span(order.durations[stage])), span(order.productionMilliseconds), span(order.totalMilliseconds),

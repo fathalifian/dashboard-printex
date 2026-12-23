@@ -89,7 +89,6 @@ function OrderDetail() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className={BADGE}>{order.current_step.name}</span>
             {order.board_stage === 'design' && <span className={BADGE}>{DESIGN_STATUS_LABEL[order.design_status]}</span>}
-            <span className={BADGE}>{order.customer_type === 'priority' ? 'Customer Prioritas' : 'Customer Biasa'}</span>
             {overdue && <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />Terlambat</span>}
           </div>
         </div>

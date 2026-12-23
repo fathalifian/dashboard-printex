@@ -31,29 +31,3 @@ export function StatusBadge(props: StatusBadgeProps) {
     </span>
   )
 }
-
-interface CustomerTypeBadgeProps {
-  customerType: string
-  size?: 'sm' | 'md'
-}
-
-export function CustomerTypeBadge({ customerType, size = 'md' }: CustomerTypeBadgeProps) {
-  if (customerType === 'priority') {
-    return (
-      <span className={cn(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-md border font-semibold bg-white text-slate-800 border-slate-300',
-        size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
-      )}>
-        Customer Prioritas
-      </span>
-    )
-  }
-  return (
-    <span className={cn(
-      'inline-flex items-center whitespace-nowrap rounded-md border font-medium bg-slate-50 text-slate-600 border-slate-200',
-      size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
-    )}>
-      Customer Biasa
-    </span>
-  )
-}

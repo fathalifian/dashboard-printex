@@ -4,7 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import IntentLink from '@/components/ui/intent-link'
 import { Palette, Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2, X } from 'lucide-react'
-import { StatusBadge, CustomerTypeBadge } from '@/components/ui/badges'
+import { StatusBadge } from '@/components/ui/badges'
 import { formatDueDate, isOverdue } from '@/lib/utils'
 import { deleteOrder, useBoardOrders } from '@/lib/production-board'
 import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
@@ -111,7 +111,6 @@ export default function OrdersPage() {
                 <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Proses Sekarang</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Jenis</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Meter</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Tipe Customer</th>
                 <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Tenggat</th>
                 <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Aksi</th>
               </tr>
@@ -119,7 +118,7 @@ export default function OrdersPage() {
             <tbody className="divide-y divide-slate-100 bg-white">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-5 py-12 text-center text-sm text-slate-400">
+                  <td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-400">
                     {search || activeFilter !== 'all' ? 'Order tidak ditemukan dengan filter ini.' : 'Belum ada order.'}
                   </td>
                 </tr>
@@ -150,9 +149,6 @@ export default function OrdersPage() {
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-700">{order.production_type || '—'}</td>
                     <td className="px-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.production_type ? `${order.meter} m` : '—'}</td>
-                    <td className="px-5 py-3.5">
-                      <CustomerTypeBadge customerType={order.customer_type} size="sm" />
-                    </td>
                     <td className="px-5 py-3.5">
                       <span className={`whitespace-nowrap text-xs font-medium ${overdue && order.order_state !== 'completed' ? 'text-red-600' : 'text-slate-600'}`}>
                         {formatDueDate(order.due_at, order.order_state)}

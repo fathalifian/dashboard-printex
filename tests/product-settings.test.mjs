@@ -31,9 +31,9 @@ const widthId = async meters => (await one('SELECT id FROM paper_widths WHERE me
 const manage = (action, id, value) => db.query('SELECT printex_manage_product_setting($1,$2,$3)', [action, id ?? null, value ?? null])
 const version = async id => (await one('SELECT version FROM orders WHERE id=$1', [id])).version
 async function create(id, productionType, paperWidth) {
-  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { customerName: 'Customer ' + id.slice(-2), productionType, meter: 10, paperWidth, customerType: 'regular', orderDate: today, dueDate: today, notes: '', spkCode: 'P-' + id.slice(-4) }])
+  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { customerName: 'Customer ' + id.slice(-2), productionType, meter: 10, paperWidth, orderDate: today, dueDate: today, notes: '', spkCode: 'P-' + id.slice(-4) }])
 }
-const data = (productionType, paperWidth) => ({ spkCode: 'P-EDIT', customerName: 'Customer', productionType, meter: 10, paperWidth, customerType: 'regular', orderDate: today, dueDate: today, notes: '' })
+const data = (productionType, paperWidth) => ({ spkCode: 'P-EDIT', customerName: 'Customer', productionType, meter: 10, paperWidth, orderDate: today, dueDate: today, notes: '' })
 
 test('defaults: jenis Sublim, DTF, Umbul-umbul, Batik, Jersey; kertas 1,2, 1,6, 1,8 m; schema version 12', async () => {
   await as(owner)

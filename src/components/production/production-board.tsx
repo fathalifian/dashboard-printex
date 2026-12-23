@@ -19,7 +19,7 @@ import type { WorkRun } from '@/lib/process-timing'
 import { DESIGN_STATUSES, DESIGN_STATUS_LABEL, type DesignStatus } from '@/lib/process-metrics'
 
 type StageId = BoardStageId
-type BoardOrder = { id: string; spkCode: string; fileTitle: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null; designStatus: DesignStatus; photoPath: string | null }
+type BoardOrder = { id: string; spkCode: string; fileTitle: string; customer: string; productionType: string; meter: number; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null; designStatus: DesignStatus; photoPath: string | null }
 type ColumnId = StageId | DesignStatus
 /** `column` names a design board column: the part of Proses Desain with that design status. */
 type Stage = { id: StageId; column?: DesignStatus; label: string; note?: string }
@@ -71,7 +71,7 @@ const boardOrders = new WeakMap<SharedOrder, BoardOrder>()
 function toBoardOrder(order: SharedOrder): BoardOrder {
   let item = boardOrders.get(order)
   if (!item) {
-    item = { id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null, designStatus: order.design_status, photoPath: order.photo_path ?? null }
+    item = { id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null, designStatus: order.design_status, photoPath: order.photo_path ?? null }
     boardOrders.set(order, item)
   }
   return item
@@ -125,7 +125,6 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5">
             <span title={order.spkCode} className="board-spk break-all font-mono text-[11px] font-bold leading-4">{order.spkCode}</span>
-            {order.customerType === 'priority' && <span title="Customer prioritas" className="rounded-md border border-slate-300 px-1 text-[10px] leading-[14px] font-semibold text-slate-700">Prioritas</span>}
           </div>
           {/* The file title leads; an order without one shows its customer there. */}
           <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
