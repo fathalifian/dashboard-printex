@@ -36,18 +36,20 @@ function Team({ icon: Icon, name, detail, unit, count, bars, peak }: { icon: Luc
 
 /** Finished work per team in the chosen period, with the course of it per day or week. All rows share one scale. */
 export default function TeamPerformance({ className }: { className: string }) {
-  const { orders, history, start, end } = useDashboard()
+  const { orders, history, start, end, connection } = useDashboard()
   const { total, unit, bars, parts, peak } = useMemo(() => {
     const work = createTeamPerformance(orders, history), { unit, bars } = performanceBars(start, end)
     const parts = bars.map(work)
     return { total: work({ start, end }), unit, bars, parts, peak: Math.max(1, ...parts.flatMap(part => [part.designer.count, part.customerService.count, part.sublim.count, part.press.count])) }
   }, [orders, history, start, end])
+  // A longer period arrives after the page itself; until then its totals would be too low.
+  const loading = !connection.dataRange || connection.dataRange.start > bars[0].start
   const labels = bars.map(bar => bar.start === bar.end ? date.format(noon(bar.start)) : `${date.format(noon(bar.start))} – ${date.format(noon(bar.end))}`)
   const row = (team: 'designer' | 'customerService' | 'sublim' | 'press') => ({ peak, count: total[team].count, bars: parts.map((part, index) => ({ label: labels[index], count: part[team].count, muted: bars[index].end < start })) })
   const { sublim, dtf, press } = total
   return <Panel title="Performa" icon={<Trophy aria-hidden="true" className="h-4 w-4 text-brand-600" />} className={className} bodyClassName="flex flex-col"
-    aside={<span className="text-xs text-slate-500">{CAPTION[unit]}</span>}>
-    <ul className="flex min-h-0 flex-1 flex-col divide-y divide-slate-100">
+    aside={<span role="status" className="text-xs text-slate-500">{loading ? 'Menghitung...' : CAPTION[unit]}</span>}>
+    <ul aria-busy={loading} className={`flex min-h-0 flex-1 flex-col divide-y divide-slate-100 ${loading ? 'invisible' : ''}`}>
       <Team icon={PenTool} name="Designer" detail="Desain selesai" unit="desain" {...row('designer')} />
       <Team icon={FileText} name="Customer Service" detail="SPK diterbitkan" unit="SPK" {...row('customerService')} />
       <Team icon={Printer} name="Operator Sublim" detail={`${number.format(sublim.meter)} m selesai${dtf.count ? ` · DTF ${dtf.count}` : ''}`} unit="order" {...row('sublim')} />

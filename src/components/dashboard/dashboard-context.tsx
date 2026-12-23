@@ -25,8 +25,8 @@ function useDashboardState() {
   const today = now ? jakartaDate(now) : ''
   const start = range.period === 'today' ? today || range.start : range.start
   const end = range.period === 'today' ? today || range.end : range.end
-  // Performa reads orders and their history. The date filter only loads today when daily summaries are on.
-  useDataRange(performanceBars(start, end).bars[0].start, end)
+  // Performa reads orders and their history. The other panels use the daily summaries and need not wait for them.
+  useDataRange(performanceBars(start, end).bars[0].start, end, true)
   const saved = useDailySummary(start, end)
   const summary = useMemo(() => {
     const completions = saved.enabled ? [] : printCompletions(history)

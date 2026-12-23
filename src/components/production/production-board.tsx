@@ -350,7 +350,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
       onDrop={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); setPhotoDropTarget(null); setNotice('Letakkan foto tepat pada kartu order yang dituju.') } }}>
       {/* Boxes of one size: a grid in narrow places, one row from 56rem. The row's own width counts, so an open sidebar is included. */}
       <div className="@container">
-      <div className="grid grid-cols-2 gap-2 @min-[40rem]:grid-cols-4 @min-[56rem]:flex">
+      <div className="grid grid-cols-2 gap-2 @min-[44rem]:grid-cols-[1.15fr_repeat(4,1fr)] @min-[56rem]:flex">
         <div role="search" className={cn('col-span-full min-w-0 @min-[56rem]:min-w-32 @min-[56rem]:flex-[1_1_22px]', !designBoard && '@min-[56rem]:max-w-sm')}>
           <div className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -370,15 +370,14 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
         </label>}
         {!designBoard && <StockShortcuts className={TOOLBAR_BUTTON} />}
         {manageOrders && <>
-          <Link href="/archives" title="Laporan Arsip" className={TOOLBAR_BUTTON}><Archive aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Arsip</Link>
           <Link href={`/orders/new/desain${designBoard ? '?from=schedule/desain' : ''}`} title="Order yang belum punya desain" className={TOOLBAR_ADD}><Palette aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Design</span></Link>
-          {!designBoard && <Link href="/orders/new" title="Order yang sudah punya desain, langsung ke Penerbitan SPK" className={TOOLBAR_ADD}><PlusCircle aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Order</span></Link>}
+          {!designBoard && <Link href="/orders/new" title="Order yang sudah punya desain, langsung ke Penerbitan SPK" className={cn(TOOLBAR_ADD, '@max-[44rem]:col-span-2')}><PlusCircle aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Order</span></Link>}
         </>}
       </div>
       </div>
       {notice && <p role="status" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">{notice}</p>}
       <div ref={boardViewport} data-board-viewport tabIndex={0} aria-label="Board produksi, geser untuk melihat seluruh tahap" className="min-w-0 overflow-x-auto pb-3">
-        <div data-board-canvas className={cn('grid gap-2.5', designBoard ? 'grid-cols-5' : 'grid-cols-6')} style={{ zoom, width: Math.max(boardWidth, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>
+        <div data-board-canvas className={cn('grid gap-2.5', designBoard ? 'grid-cols-5' : 'grid-cols-6')} style={{ zoom, width: Math.max(boardWidth, viewportWidth / zoom), visibility: viewportWidth ? undefined : 'hidden' }}>
           {stages.map((stage) => {
             const column = columnId(stage)
             const stageOrders = ordersByStage[column]

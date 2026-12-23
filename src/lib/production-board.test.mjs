@@ -540,10 +540,63 @@ test('saved reports and settings avoid raw snapshots; returning to board restore
  await waitFor(()=>!a.board.useOnlineConnection().dataLoading)
  assert.equal(a.board.useAllOrders()[0].spk_code,'ACTIVE')
  assert.equal(scopedReads,1)
+ // The rows stay for the next page: a visit to a report costs no reload and never hides the board again.
+ const orders=a.board.useAllOrders()
  a.board.selectDataView(true)
- await waitFor(()=>!a.board.useOnlineConnection().dataLoading)
+ assert.equal(a.board.useOnlineConnection().dataLoading,false)
+ await a.board.refreshOnlineData()
+ assert.equal(a.board.useAllOrders(),orders)
+ api.state.orders[0].meter=7
+ a.board.selectDataView(false)
+ assert.equal(a.board.useOnlineConnection().dataLoading,false)
+ await waitFor(()=>a.board.useAllOrders()[0].meter===7)
+ assert.equal(a.board.useOnlineConnection().syncMode,'incremental')
+ // Another role must not keep rows it was not given itself.
+ a.board.selectDataView(true)
+ api.state.profiles[0]={...api.state.profiles[0],role:'operator'}
+ await a.board.refreshOnlineData()
  assert.equal(a.board.useAllOrders().length,0)
- assert.equal(a.board.useProcessHistory().length,0)
+})
+
+test('switching pages reuses the loaded rows; only an old archive or an earlier period is fetched',async()=>{
+ const api=backend(true,true,true),reads=[]
+ const now=new Date().toISOString()
+ api.state.orders.push({id:'active',spk_code:'ACTIVE',current_step_id:'0',version:1,production_type:'DTF',meter:1,order_date:now.slice(0,10)})
+ for(const id of ['old','older'])api.state.orders.push({id,spk_code:id,current_step_id:'6',version:1,production_type:'DTF',meter:1,order_date:'2020-01-01',archived_at:'2020-01-02T00:00:00Z',archive_finalized_at:'2020-01-02T00:00:00Z'})
+ const rpc=api.client.rpc.bind(api.client)
+ let hold
+ api.client.rpc=async(name,args)=>{const result=await rpc(name,args);if(name==='printex_scoped_snapshot'){reads.push(args);await hold}return result}
+ const a=device(api.client),pending=()=>a.board.useOnlineConnection().dataLoading===true
+ a.board.useOnlineConnection()
+ await waitFor(()=>a.board.useOnlineConnection().state==='ready')
+ await a.board.refreshOnlineData()
+ assert.equal(reads.length,1)
+ const {start,end}=a.board.useOnlineConnection().dataRange
+ assert.equal((Date.parse(end)-Date.parse(start))/86400000,6)
+ // The dashboard period and the details of a loaded order.
+ a.board.useDataRange(start,end)
+ a.board.selectDataOrder('active')
+ await new Promise(resolve=>setTimeout(resolve,10))
+ assert.equal(pending(),false)
+ await a.board.refreshOnlineData()
+ assert.equal(reads.length,1)
+ // An old archive opened while another load is under way still arrives.
+ let release;hold=new Promise(resolve=>{release=resolve})
+ a.board.useDataRange('2021-01-01',end,true)
+ await waitFor(()=>reads.length===2)
+ assert.equal(pending(),false,'A background period leaves the page usable')
+ a.board.selectDataOrder('old')
+ assert.equal(pending(),true)
+ hold=undefined;release()
+ await waitFor(()=>!pending())
+ assert.ok(a.board.useAllOrders().some(order=>order.id==='old'))
+ a.board.selectDataOrder(null)
+ hold=new Promise(resolve=>{release=resolve})
+ a.board.useDataRange('2019-01-01',end)
+ await waitFor(pending)
+ hold=undefined;release()
+ await waitFor(()=>!pending())
+ assert.equal(a.board.useAllOrders().length,3)
 })
 
 test('archiving and deleting finish on the save itself; a reload already under way cannot bring the order back', async () => {

@@ -4,6 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { DESIGN_STATUSES, jakartaDate, PROCESS_STAGES, type DesignStatus, type ProcessEvent } from '@/lib/process-metrics'
 import { ACCESS_SCHEMA_VERSION, canManageOrders, canMoveBetweenStages, normalizeRole } from '@/lib/access-control'
+import { shiftDate } from '@/lib/pending-orders'
 import { ORDER_PHOTO_BUCKET, compressOrderPhoto } from '@/lib/order-photo'
 
 export type BoardStageId = typeof PROCESS_STAGES[number]
@@ -36,17 +37,25 @@ let connection = INITIAL_CONNECTION
 let metadataView = false
 export function selectDataView(metadata:boolean) {
   if(metadataView===metadata)return
-  metadataView=metadata;dataRevision++
-  if(started&&connection.profile){setConnection({dataLoading:true});void refreshOnlineData().catch(()=>{})}
+  metadataView=metadata
+  if(!started||!connection.profile)return
+  // Report pages leave the rows alone. Coming back shows them at once and fetches only what changed meanwhile.
+  if(metadata)return
+  if(!cacheScope){dataRevision++;setConnection({dataLoading:connection.state!=='loading'})}
+  void refreshOnlineData().catch(()=>{})
 }
 let dataRevision = 0
-const initialDay = jakartaDate(new Date())
-let dataWindow = {start:initialDay,end:initialDay,orderId:null as string|null}
-const requestedRanges = new Map<symbol, {start:string;end:string}>()
+/** Every page starts with the last seven days, the period Performa shows, so switching pages needs no other data. */
+function recentDays() { const end = jakartaDate(new Date()); return {start:shiftDate(end,-6),end} }
+let dataWindow = {...recentDays(),orderId:null as string|null}
+const requestedRanges = new Map<symbol, {start:string;end:string;background:boolean}>()
 let rangeUpdateQueued = false
 let syncCursor: string | null = null
 let rowCache: Record<string, Record<string, unknown>[]> = {}
 let cacheScope = ''
+let cacheWindow = dataWindow
+/** Read while starting up and used by the first snapshot, which then needs no second round trip for it. */
+let firstRead: {profile:Awaited<ReturnType<typeof readProfile>>;sync:Awaited<ReturnType<typeof readChanges>>|null} | undefined
 let started = false
 let client: ReturnType<typeof createClient> | undefined
 let fetching: Promise<void> | undefined
@@ -74,36 +83,38 @@ function queueRangeUpdate() {
   rangeUpdateQueued = true
   void Promise.resolve().then(() => {
     rangeUpdateQueued = false
-    const today = jakartaDate(new Date())
-    const ranges = requestedRanges.size ? [...requestedRanges.values()] : [{start:today,end:today}]
+    const ranges = [recentDays(), ...requestedRanges.values()]
     const start = ranges.reduce((day, range) => range.start < day ? range.start : day, ranges[0].start)
     const end = ranges.reduce((day, range) => range.end > day ? range.end : day, ranges[0].end)
-    // Reuse identical periods across menus. Shrink again after leaving a broad
-    // report, so a monthly history does not stay in browser memory indefinitely.
+    // Shrink again after leaving a broad period, so a monthly history does not
+    // stay in browser memory indefinitely.
     if (dataWindow.start === start && dataWindow.end === end) return
     dataWindow = {...dataWindow,start,end}
     dataRevision++
     if (started && connection.profile) {
-      setConnection({dataLoading:connection.state !== 'loading'})
+      // Only a period that starts before the loaded rows makes the page wait for them.
+      const missing = [...requestedRanges.values()].some(range => !range.background && (!cacheScope || range.start < cacheWindow.start))
+      if (missing) setConnection({dataLoading:connection.state !== 'loading'})
       void refreshOnlineData().catch(() => {})
     }
   })
 }
-export function useDataRange(start:string,end:string) {
+/** Loads a period for as long as the page is open. `background` keeps the page usable meanwhile; compare `dataRange`. */
+export function useDataRange(start:string,end:string,background=false) {
   const token = useRef(Symbol('data-range'))
   useEffect(() => {
     if (!Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || start > end) return
     const key = token.current
-    requestedRanges.set(key,{start,end}); queueRangeUpdate()
+    requestedRanges.set(key,{start,end,background}); queueRangeUpdate()
     return () => { requestedRanges.delete(key); queueRangeUpdate() }
-  },[start,end])
+  },[start,end,background])
 }
 export function selectDataOrder(id:string|null) {
   if (dataWindow.orderId === id) return
   dataWindow = {...dataWindow,orderId:id}
-  // Leaving details can reuse the current data; entering an old archive must
-  // explicitly include its complete order/history even outside the report dates.
-  if (!id) return
+  // Loaded orders carry their complete history. Only an old archive, outside the
+  // loaded dates, must be fetched explicitly.
+  if (!id || cacheScope && orders.some(order => order.id === id)) return
   dataRevision++
   if (started && connection.profile) {
     setConnection({dataLoading:connection.state !== 'loading'})
@@ -135,6 +146,8 @@ async function allRows(table: string, ids?: string[]) {
     after = String(data[data.length-1].id)
   }
 }
+function readProfile(id: string) { return readRequest(db().from('profiles').select('id,full_name,role,is_active').eq('id',id).maybeSingle()) }
+function readChanges(after: string | null) { return readRequest(db().rpc('printex_sync_changes', { p_after: after })) }
 async function fetchSnapshot() {
   const revision = dataRevision
   if (connection.dataLoading || connection.state === 'loading') setConnection({loadingRows:0})
@@ -143,9 +156,11 @@ async function fetchSnapshot() {
   // as a list of changes when the cache still belongs to that profile, role and period (`reuse`).
   const metadataOnly = connection.reportSummariesEnabled && metadataView && !snapshotWindow.orderId
   const requestedCursor = cacheScope ? syncCursor : null
-  const [{data:profile,error:profileError}, sync] = await Promise.all([
-    readRequest(db().from('profiles').select('id,full_name,role,is_active').eq('id',connection.profile?.id??'').maybeSingle()),
-    metadataOnly ? null : readRequest(db().rpc('printex_sync_changes', { p_after: requestedCursor })),
+  const known = firstRead && (metadataOnly || firstRead.sync) ? firstRead : undefined
+  firstRead = undefined
+  const [{data:profile,error:profileError}, sync] = known ? [known.profile, metadataOnly ? null : known.sync] : await Promise.all([
+    readProfile(connection.profile?.id ?? ''),
+    metadataOnly ? null : readChanges(requestedCursor),
   ])
   if(profileError)throw profileError
   if(!profile?.is_active)throw new Error('Akses akun sudah dinonaktifkan. Hubungi admin.')
@@ -153,13 +168,15 @@ async function fetchSnapshot() {
   if (!role) throw new Error('Role akun tidak valid. Hubungi Manager Branch.')
   if(!sync) {
     if(revision!==dataRevision){refreshAgain=true;return}
-    orders=EMPTY_ORDERS;active=EMPTY_ORDERS;production=EMPTY_ORDERS;history=EMPTY_HISTORY;rowCache={};cacheScope='';syncCursor=null
+    // Keep the rows for the next page, unless they belong to another account or role.
+    if(!cacheScope.startsWith(`${profile.id}:${role}:`)){orders=EMPTY_ORDERS;active=EMPTY_ORDERS;production=EMPTY_ORDERS;history=EMPTY_HISTORY;rowCache={};cacheScope='';syncCursor=null}
     setConnection({state:'ready',profile:{id:profile.id,full_name:profile.full_name,role},dataLoading:false,loadingRows:0,error:'',lastSyncedAt:Date.now()})
     return
   }
   // Role changes invalidate all cached rows, including any newly inaccessible data.
-  const scope = `${profile.id}:${role}:${snapshotWindow.start}:${snapshotWindow.end}:${snapshotWindow.orderId ?? ''}`
-  const reuse = cacheScope === scope
+  const scope = `${profile.id}:${role}:${snapshotWindow.start}:${snapshotWindow.end}`
+  const orderId = snapshotWindow.orderId
+  const reuse = cacheScope === scope && (!orderId || orderId === cacheWindow.orderId || !!rowCache.orders?.some(row => row.id === orderId))
   let cursor: string | null = null
   let changes: {table: string; id: string}[] | null = null
   {
@@ -220,7 +237,10 @@ async function fetchSnapshot() {
     const changed = new Set(ids)
     return [...rowCache[table].filter(row => !changed.has(String(row.id))), ...updated]
   }))
-  if (revision !== dataRevision) { refreshAgain=true; return }
+  // An order opened while this was loading may lie outside the dates that were asked for.
+  const opened = dataWindow.orderId
+  if (opened && opened !== orderId && !snapshots[0].some(row => row.id === opened)) refreshAgain = true
+  if (revision !== dataRevision || refreshAgain && opened !== orderId) { refreshAgain=true; return }
   if (reuse && snapshots.every((rows,index) => rows === rowCache[tables[index]])) {
     syncCursor = cursor
     setConnection({state:'ready',dataLoading:false,scopedLoading,dataRange:snapshotWindow,syncMode:cursor === null ? 'full' : 'incremental',lastSyncedAt:Date.now(),error:'',profile:{...profile,role}})
@@ -262,7 +282,7 @@ async function fetchSnapshot() {
   })
   if (revision !== dataRevision) { refreshAgain=true; return }
   rowCache = Object.fromEntries(tables.map((table,index) => [table,snapshots[index]]))
-  cacheScope = scope; syncCursor = cursor
+  cacheScope = scope; cacheWindow = snapshotWindow; syncCursor = cursor
   if (orders !== nextOrders) {
     orders=nextOrders;active=orders.filter(order=>order.board_stage!=='archive');production=orders.filter(order=>!order.archive?.finalizedAt)
   }
@@ -335,15 +355,16 @@ function ensureRealtime() {
 }
 async function start() {
   try {
-    const {data:{user},error}=await readRequest(db().auth.getUser())
+    // Requests that do not need each other's answer go out together: every round trip delays the first page.
+    const [{data:{user},error},{data:ready,error:setupError}]=await Promise.all([readRequest(db().auth.getUser()),readRequest(db().rpc('printex_online_status'))])
     if(error||!user) throw new Error('Silakan login untuk membuka data online.')
-    const {data:profile,error:profileError}=await readRequest(db().from('profiles').select('id,full_name,role,is_active').eq('id',user.id).maybeSingle())
+    const [profileRead,sync]=await Promise.all([readProfile(user.id),metadataView&&ready?.daily_summaries_enabled===true?null:readChanges(null)])
+    const {data:profile,error:profileError}=profileRead
     if(profileError) throw profileError
     if(!profile?.is_active) throw new Error('Akun belum diaktifkan sebagai karyawan. Hubungi admin.')
     const role = normalizeRole(profile.role)
     if (!role) throw new Error('Role akun tidak valid. Hubungi Manager Branch.')
     setConnection({profile:{...profile,role}})
-    const {data:ready,error:setupError}=await readRequest(db().rpc('printex_online_status'))
     // An older structure (including the multi-branch one) reports another schema version.
     const outdated=ready?.schema_version===ACCESS_SCHEMA_VERSION-1
     if(setupError||(ready?.schema_version!==ACCESS_SCHEMA_VERSION&&!outdated)) throw new Error('Struktur database Supabase belum diperbarui. Jalankan berkas supabase/schema yang belum dijalankan, berurutan sampai 19_alur_pra_produksi.sql, di Supabase SQL Editor (tidak menghapus data), lalu muat ulang halaman.')
@@ -360,6 +381,7 @@ async function start() {
       schedulePoll()
       resume()
     })
+    firstRead={profile:profileRead,sync}
     await refreshOnlineData()
   } catch(error) {setConnection({state:'error',error:errorMessage(error)})}
 }

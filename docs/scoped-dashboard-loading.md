@@ -8,7 +8,12 @@ dan output tidak berubah. Arsip di luar periode tidak diunduh ke browser.
 `printex_scoped_snapshot` (di `supabase/schema/04_sinkronisasi.sql`) adalah RPC baca dengan `SECURITY INVOKER`.
 Semua query tetap mengikuti RLS. Detail order di luar periode dimuat berdasarkan
 ID pada URL. Pergantian periode memuat data baru tanpa menghapus state filter.
-Menu dengan periode yang sudah tersedia menggunakan cache yang sama.
+Semua halaman memakai periode dasar yang sama, yaitu tujuh hari terakhir, sehingga
+pindah menu, membuka detail order yang sudah dimuat, dan kembali dari laporan,
+arsip, atau pengaturan tidak memuat ulang data; hanya baris yang berubah yang diambil.
+Layar "Memuat data" hanya muncul saat pertama dibuka, untuk arsip lama di luar
+periode, dan saat laporan tanpa ringkasan harian meminta periode lebih awal.
+Periode panjang untuk panel Performa dimuat di latar belakang.
 Saat meninggalkan laporan dengan periode luas, data kembali dipersempit agar
 riwayat bulanan tidak terus bertahan dalam memori browser.
 

@@ -18,7 +18,7 @@ function syncHarness() {
   const exports = {}
   const document = { visibilityState: 'visible' }
   runInNewContext(compiled, {
-    exports, require: () => ({jakartaDate: () => '2026-10-01'}), document,
+    exports, require: () => ({jakartaDate: () => '2026-10-01', shiftDate: () => '2026-09-25'}), document,
     setTimeout: callback => { const id = ++nextId; timers.set(id, callback); return id },
     clearTimeout: id => timers.delete(id),
   })
