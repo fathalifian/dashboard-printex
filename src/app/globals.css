@@ -162,6 +162,8 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .board-due-overdue { color: #aa3939; font-weight: 600; }
 .board-card .board-edit-button { display: inline-flex; height: 24px; width: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 6px; }
 .board-card .board-edit-button:disabled { opacity: .4; }
+.board-card .board-archive-button { border-color: #059669; color: #059669; }
+.dark .board-card .board-archive-button { border-color: #6ee7b7; color: #6ee7b7; }
 .board-spk { color: var(--muted); }
 .board-empty { border-color: var(--line); }
 .dark .board-empty:not(.bg-brand-50) { background: transparent; }

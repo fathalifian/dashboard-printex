@@ -29,7 +29,7 @@ function harness({ role = 'manager', stage = 'done', busy = false, fail = false,
   const Page = compile('src/components/production/production-board.tsx', {
     react, 'react/jsx-runtime': { jsx, jsxs: jsx }, 'next/link': { default: 'Link' }, 'next/navigation': { useRouter: () => ({ push: path => pages.push(path) }) }, '@/components/ui/intent-link': { default: 'Link' }, 'lucide-react': {},
     '@/components/production/production-timers': { WorkTimer: 'WorkTimer' },
-    '@/components/orders/order-photo': { default: 'OrderPhoto' },
+    '@/components/orders/card-photo': { default: 'CardPhoto' },
     '@/components/production/stock-shortcuts': { default: 'StockShortcuts' },
     // Print runs (migration 0014) are not part of these drop and machine tests.
     '@/lib/production-records': { useRecentRuns: () => ({ loaded: true, runs: runs ?? [], available: !!runs }), reloadRecentRuns: async () => {} },
@@ -183,7 +183,7 @@ test('the design board has one column per design status; Selesai is Menunggu Pem
   assert.deepEqual(columns.map(node => board.find(node, child => child.type === 'h3').props.children), ['Order Masuk', 'Proses Desain', 'Review Customer', 'Revisi', 'Selesai'])
   const cards = node => { const found = []; board.find(node, child => { if (child.type === 'article') found.push(board.find(child, item => /board-spk/.test(item.props?.className ?? '')).props.children); return false }); return found }
   assert.deepEqual(columns.map(cards), [['a'], ['order1'], ['r'], ['v'], ['c']], 'Penerbitan SPK and later are not on the design board')
-  assert.deepEqual(all(node => node.type === 'OrderPhoto').map(node => node.props.path), ['x/a.webp'])
+  assert.deepEqual(all(node => node.type === 'CardPhoto').map(node => node.props.path), ['x/a.webp'])
   assert.equal(all(node => /board-card-tag/.test(node.props?.className ?? '')).length, 0, 'A design has no production type yet')
   assert.deepEqual(all(node => /^\/orders\/new/.test(node.props?.href ?? '')).map(node => node.props.href), ['/orders/new/desain?from=schedule/desain'])
   const dropOn = async (index, id) => { board.find(columns[index], node => node.type === 'div' && node.props?.onDrop).props.onDrop({ ...event([], ['text/plain']), dataTransfer: { types: ['text/plain'], files: [], getData: () => id } }); await tick() }
@@ -212,7 +212,7 @@ test('the main board runs from Proses Desain to Order Selesai and asks for the S
   const { board, all, drop } = main('customer_service')
   assert.deepEqual(all(node => node.props?.['data-board-stage']).map(node => node.props['data-board-stage']), ['design', 'design_done', 'spk', 'printing', 'press', 'done'])
   assert.deepEqual(all(node => node.props?.['data-design-status']).map(node => node.props.children), ['Review Customer'])
-  assert.equal(all(node => node.type === 'OrderPhoto').length, 0, 'No photos on the main board')
+  assert.equal(all(node => node.type === 'CardPhoto').length, 0, 'No photos on the main board')
   assert.deepEqual(all(node => /^\/orders\/new/.test(node.props?.href ?? '')).map(node => node.props.href), ['/orders/new/desain', '/orders/new'])
   assert.deepEqual(all(node => /terbitkan$/.test(node.props?.href ?? '')).map(node => node.props.href), ['/orders/paid/terbitkan'])
   await drop('spk', 'paid')

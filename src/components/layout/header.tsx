@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, roleLabel } from '@/lib/access-control'
 import { pageBack } from '@/lib/page-back'
+import { clearOrderPhotoThumbs } from '@/lib/order-photo-thumb'
 import { createClient } from '@/lib/supabase/client'
 import { whatsappUrl } from '@/lib/customer-service'
 import { useCustomerService } from './customer-service-provider'
@@ -162,7 +163,7 @@ export default function Header({ leading, actions, toolbar }: { leading?: ReactN
               {supportUrl && <a href={supportUrl} target="_blank" rel="noopener noreferrer" onClick={() => setShowMenu(false)} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"><Headset className="h-4 w-4" />Hubungi Kami</a>}
               {/* A full navigation clears the in-memory production store on sign-out. */}
               {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
-              <button onClick={async()=>{await createClient().auth.signOut();window.location.assign('/login')}} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50">
+              <button onClick={async()=>{await createClient().auth.signOut();await clearOrderPhotoThumbs();window.location.assign('/login')}} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50">
                 <LogOut className="h-4 w-4" />
                 Keluar
               </button>

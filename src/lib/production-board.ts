@@ -139,12 +139,19 @@ async function fetchSnapshot() {
   const revision = dataRevision
   if (connection.dataLoading || connection.state === 'loading') setConnection({loadingRows:0})
   const snapshotWindow = {...dataWindow}
-  const {data:profile,error:profileError}=await readRequest(db().from('profiles').select('id,full_name,role,is_active').eq('id',connection.profile?.id??'').maybeSingle())
+  // Report pages need no rows. Elsewhere the change list is requested together with the profile; it only counts
+  // as a list of changes when the cache still belongs to that profile, role and period (`reuse`).
+  const metadataOnly = connection.reportSummariesEnabled && metadataView && !snapshotWindow.orderId
+  const requestedCursor = cacheScope ? syncCursor : null
+  const [{data:profile,error:profileError}, sync] = await Promise.all([
+    readRequest(db().from('profiles').select('id,full_name,role,is_active').eq('id',connection.profile?.id??'').maybeSingle()),
+    metadataOnly ? null : readRequest(db().rpc('printex_sync_changes', { p_after: requestedCursor })),
+  ])
   if(profileError)throw profileError
   if(!profile?.is_active)throw new Error('Akses akun sudah dinonaktifkan. Hubungi admin.')
   const role = normalizeRole(profile.role)
   if (!role) throw new Error('Role akun tidak valid. Hubungi Manager Branch.')
-  if(connection.reportSummariesEnabled && metadataView && !snapshotWindow.orderId) {
+  if(!sync) {
     if(revision!==dataRevision){refreshAgain=true;return}
     orders=EMPTY_ORDERS;active=EMPTY_ORDERS;production=EMPTY_ORDERS;history=EMPTY_HISTORY;rowCache={};cacheScope='';syncCursor=null
     setConnection({state:'ready',profile:{id:profile.id,full_name:profile.full_name,role},dataLoading:false,loadingRows:0,error:'',lastSyncedAt:Date.now()})
@@ -156,10 +163,10 @@ async function fetchSnapshot() {
   let cursor: string | null = null
   let changes: {table: string; id: string}[] | null = null
   {
-    const { data, error } = await readRequest(db().rpc('printex_sync_changes', { p_after: reuse ? syncCursor : null }))
+    const { data, error } = sync
     if (error?.code === 'PGRST202' || error?.code === '42883') { /* Retry on the next refresh, so an installed migration is picked up without reloading. */ }
     else if (error) throw error
-    else { cursor = data.cursor; if (reuse && syncCursor !== null && !data.reset) changes = data.changes }
+    else { cursor = data.cursor; if (reuse && requestedCursor !== null && !data.reset) changes = data.changes }
   }
   const tables = ['orders','customers','production_steps','process_history']
   // An order newly entering this window needs its entire earlier history, not
@@ -363,6 +370,13 @@ export function useProductionOrders(){return useSyncExternalStore(subscribe,()=>
 export function useProcessHistory(){return useSyncExternalStore(subscribe,()=>history,()=>EMPTY_HISTORY)}
 export function useOnlineConnection(){return useSyncExternalStore(subscribe,()=>connection,()=>INITIAL_CONNECTION)}
 
+function dropOrder(id: string, deleted: boolean) {
+  const others = (list: BoardOrder[]) => list.filter(order => order.id !== id)
+  if (deleted) orders = others(orders)
+  active = others(active); production = others(production)
+  // A reload that started before the save would bring the order back; this makes it start over.
+  dataRevision++
+}
 /** Databases without schema/20 still require this field; newer ones ignore it. */
 const OLD_FIELDS = {customerType:'regular'}
 async function mutate(action:string,id:string,data:unknown={}) {
@@ -382,7 +396,13 @@ async function mutate(action:string,id:string,data:unknown={}) {
   try {
     const {error}=await db().rpc('printex_mutate_order',{p_action:action,p_order_id:id,p_expected_version:order?.version??null,p_data:data})
     if(error) throw error
-    if ((action === 'delete' || action === 'finish' || action === 'archive' && data && typeof data === 'object' && 'deliveryMethod' in data && data.deliveryMethod === 'received') && order?.photo_path) await cleanupOrderPhotos(order.photo_path).catch(() => {})
+    if (order && (action === 'delete' || action === 'finish' || action === 'archive' && data && typeof data === 'object' && 'deliveryMethod' in data && data.deliveryMethod === 'received')) {
+      // Saved, and the order leaves the board: take it off now. The photo and the reload follow in the background.
+      dropOrder(id, action === 'delete')
+      if (order.photo_path) void cleanupOrderPhotos(order.photo_path).catch(() => {})
+      void refreshOnlineData().catch(() => {})
+      return
+    }
     await refreshOnlineData()
   } catch(error) {setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
 }
@@ -497,8 +517,7 @@ export async function saveOrderPhoto(id: string, file: File | null) {
     const { error } = await db().rpc('printex_set_order_photo', { p_order_id: id, p_expected_version: order.version, p_path: path })
     if (error) throw error
     // Cleanup is best-effort; the committed order must stay visible even if cleanup fails.
-    if (order.photo_path && order.photo_path !== path) await cleanupOrderPhotos(order.photo_path).catch(() => {})
-    await refreshOnlineData()
+    await Promise.all([order.photo_path && order.photo_path !== path && cleanupOrderPhotos(order.photo_path).catch(() => {}), refreshOnlineData()])
   } catch (error) {
     // Even after a lost RPC response, claim checks the committed reference before deletion.
     if (path) await cleanupOrderPhotos(path).catch(() => {})

@@ -427,9 +427,12 @@ test('finalizing archives removes photos and retries failed storage deletion wit
     const from = api.client.storage.from
     if (failDelete) api.client.storage.from = () => ({ remove: async () => ({ error: { message: 'Offline' } }) })
     await a.board.archiveOrder('archive-photo')
+    assert.equal(a.board.useProductionOrders().length, 0, 'Off the board as soon as it is saved')
+    assert.equal(a.board.useOnlineConnection().busy, false)
+    await waitFor(() => a.board.useAllOrders()[0]?.photo_path === null)
     assert.equal(a.board.useAllOrders().length, 1)
-    assert.equal(a.board.useAllOrders()[0].photo_path, null)
     assert.equal(a.board.useProductionOrders().length, 0)
+    if (!failDelete) await waitFor(() => api.photos.size === 0)
     assert.equal(api.photos.size, failDelete ? 1 : 0)
     api.client.storage.from = from
     await a.board.cleanupOrderPhotos()
@@ -541,4 +544,37 @@ test('saved reports and settings avoid raw snapshots; returning to board restore
  await waitFor(()=>!a.board.useOnlineConnection().dataLoading)
  assert.equal(a.board.useAllOrders().length,0)
  assert.equal(a.board.useProcessHistory().length,0)
+})
+
+test('archiving and deleting finish on the save itself; a reload already under way cannot bring the order back', async () => {
+  for (const action of ['archiveOrder', 'deleteOrder']) {
+    const api = backend(false, true), a = device(api.client)
+    a.board.useOnlineConnection()
+    await waitFor(() => a.board.useOnlineConnection().state === 'ready')
+    await a.board.addOrder({ customerName: 'Leaving', productionType: 'DTF', meter: 1, orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'leaving')
+    api.state.orders[0].current_step_id = '6'
+    api.state.orders[0].archived_at = '2026-09-25T11:00:00Z'
+    await a.board.refreshOnlineData()
+    assert.equal(a.board.useProductionOrders().length, 1)
+    // The rows are read before the save but arrive after it, as on a slow connection.
+    const rpc = api.client.rpc, late = []
+    let read = 0
+    api.client.rpc = async (name, args) => {
+      const result = await rpc(name, args)
+      if (name === 'printex_scoped_snapshot') { read++; if (read === 1) await new Promise(resolve => late.push(resolve)) }
+      return result
+    }
+    const reload = a.board.refreshOnlineData()
+    await waitFor(() => late.length === 1)
+    await a.board[action]('leaving')
+    assert.equal(a.board.useProductionOrders().length, 0)
+    assert.equal(a.board.useOnlineConnection().busy, false, 'The next order can be saved right away')
+    api.client.rpc = async (name, args) => {
+      if (name === 'printex_scoped_snapshot') assert.equal(a.board.useProductionOrders().length, 0, 'The late rows were dropped')
+      return rpc(name, args)
+    }
+    late[0]()
+    await reload
+    assert.equal(a.board.useProductionOrders().length, 0)
+  }
 })

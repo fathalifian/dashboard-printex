@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import IntentLink from '@/components/ui/intent-link'
 import { WorkTimer } from '@/components/production/production-timers'
 import { AlertTriangle, Archive, CalendarClock, Eye, FileText, Lock, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
-import OrderPhoto from '@/components/orders/order-photo'
+import CardPhoto from '@/components/orders/card-photo'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
 import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, showsLocks } from '@/lib/access-control'
@@ -119,7 +119,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
       className={cn('group relative select-none rounded-2xl border p-2.5 shadow-sm transition-shadow hover:shadow-md', movable ? 'cursor-grab active:cursor-grabbing' : 'cursor-default', 'board-card', overdue && 'board-card-overdue', searching && 'ring-2 ring-brand-400', dragged && 'scale-95 ring-2 ring-brand-500', photoTarget && 'ring-2 ring-brand-500 ring-offset-2')}
     >
       {photoTarget && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/90 p-3 text-center text-xs font-semibold text-brand-700">Lepaskan untuk menyimpan foto</div>}
-      {designBoard && <div className="mb-2">{order.photoPath ? <OrderPhoto orderId={order.id} spkCode={order.spkCode} path={order.photoPath} editable={false} card />
+      {designBoard && <div className="mb-2">{order.photoPath ? <CardPhoto spkCode={order.spkCode} path={order.photoPath} />
         : <p className="board-empty flex h-24 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-slate-500"><span>Belum ada foto desain<span className="hidden md:inline">. Seret foto ke kartu ini.</span></span></p>}</div>}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
@@ -147,7 +147,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
           <IntentLink href={`/orders/${order.id}?from=${designBoard ? 'schedule/desain' : 'schedule'}`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></IntentLink>
           {manageOrders && !order.archived && <IntentLink href={`/orders/${order.id}/edit${designBoard ? '?from=schedule/desain' : ''}`} draggable={false} onPointerDown={(event) => event.stopPropagation()} aria-label={`Edit ${order.spkCode}`} title="Edit order" className="board-edit-button"><Pencil className="h-3.5 w-3.5" /></IntentLink>}
           {manageOrders && !order.archived && <button type="button" draggable={false} onPointerDown={(event) => event.stopPropagation()} onClick={() => actions.current.setPendingDelete(order)} aria-label={`Hapus ${order.spkCode}`} title="Hapus order" className="board-edit-button"><Trash2 className="h-3.5 w-3.5" /></button>}
-          {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { actions.current.setPendingArchive(order); actions.current.setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button"><Archive className="h-3.5 w-3.5" /></button>}
+          {manageOrders && stage.id === 'done' && <button type="button" draggable={false} onPointerDown={event => event.stopPropagation()} onClick={() => { actions.current.setPendingArchive(order); actions.current.setArchiveError('') }} aria-label={`Konfirmasi diterima ${order.spkCode}`} title="Masukkan ke arsip" className="board-edit-button board-archive-button"><Archive className="h-3.5 w-3.5" /></button>}
         </div>}
 
       </div>
@@ -455,7 +455,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
           <p className="mt-5 font-medium text-emerald-700">Order diterima customer</p>
           <p className="mt-3 text-xs leading-5 text-slate-500">Konfirmasi barang telah diterima pelanggan.</p>
           {archiveError && <p role="alert" className="mt-3 text-sm text-red-600">{archiveError}</p>}
-          <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setPendingArchive(null)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-600">Batal</button><button type="button" disabled={busy} onClick={async () => { try { if (await archiveOrder(pendingArchive.id)) setPendingArchive(null); else setArchiveError('Order harus berada di Order Selesai dan belum diarsipkan. Periksa kembali board.'); } catch { setArchiveError('Arsip belum tersimpan. Periksa koneksi database lalu coba lagi.') } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white">Masukkan ke arsip</button></div>
+          <div className="mt-6 flex justify-end gap-3"><button type="button" onClick={() => setPendingArchive(null)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-600">Batal</button><button type="button" disabled={busy} onClick={async () => { try { if (await archiveOrder(pendingArchive.id)) setPendingArchive(null); else setArchiveError('Order harus berada di Order Selesai dan belum diarsipkan. Periksa kembali board.'); } catch { setArchiveError('Arsip belum tersimpan. Periksa koneksi database lalu coba lagi.') } }} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? 'Menyimpan...' : 'Masukkan ke arsip'}</button></div>
         </div>
       </div>}
 
