@@ -1,9 +1,9 @@
--- LANGKAH 3 (NANTI, SAAT MULAI DIPAKAI SUNGGUHAN) — RESET GO-LIVE PRINTEX
--- Menghapus SELURUH data order (termasuk data uji) secara permanen.
--- Jalankan sekali di Supabase SQL Editor, di luar jam kerja.
+-- LANGKAH 3 — HAPUS SEMUA DATA SPK / ORDER (RESET GO-LIVE PRINTEX)
+-- Menghapus SELURUH data order (termasuk data uji) secara permanen. TIDAK DAPAT DIBATALKAN.
+-- Jalankan di Supabase SQL Editor, di luar jam kerja. Kode SPK mulai lagi dari SPK-0000000001.
 -- Seluruh pekerjaan ada dalam SATU blok: semua berhasil, atau tidak ada yang berubah.
 --
--- DIHAPUS : order, customer, riwayat proses, catatan Mulai/Selesai cetak, jam operator per hari,
+-- DIHAPUS : order, customer, riwayat proses, riwayat aktivitas, catatan Mulai/Selesai cetak, jam operator per hari,
 --           antrean foto, seluruh ringkasan & rincian laporan, log sinkronisasi.
 -- DISIMPAN: akun login & profil, nomor Customer Service, link stok,
 --           tahapan produksi, mesin, waktu kerja & operator standar.
@@ -20,7 +20,7 @@ BEGIN
   END IF;
   -- Tanpa CASCADE: bila ada tabel lain yang masih mereferensikan data ini, semuanya dibatalkan.
   TRUNCATE TABLE public.orders, public.customers, public.process_history, public.print_runs, public.operator_shifts,
-    public.order_photo_cleanup, public.photo_cleanup_requests, public.report_contributions, public.report_daily_summaries,
+    public.order_activity, public.order_photo_cleanup, public.photo_cleanup_requests, public.report_contributions, public.report_daily_summaries,
     public.report_order_payloads, public.report_refresh_queue, public.printex_row_changes;
   -- Nomor SPK otomatis mulai lagi dari awal.
   ALTER SEQUENCE public.printex_spk_seq RESTART;
@@ -36,5 +36,6 @@ SELECT
   (SELECT count(*) FROM public.orders)           AS total_order,
   (SELECT count(*) FROM public.customers)        AS total_customer,
   (SELECT count(*) FROM public.process_history)  AS total_riwayat,
+  (SELECT count(*) FROM public.order_activity)   AS total_aktivitas,
   (SELECT count(*) FROM public.profiles)         AS akun_tersimpan,
   (SELECT count(*) FROM public.production_machines WHERE removed_at IS NULL) AS mesin_tersimpan;

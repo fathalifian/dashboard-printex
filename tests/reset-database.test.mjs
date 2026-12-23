@@ -89,3 +89,31 @@ test('a reset from a database that still has Owner and Admin converts both', asy
   assert.deepEqual(await rows(db, 'SELECT id,role,is_active FROM profiles ORDER BY id'),
     [{ id: owner, role: 'manager', is_active: true }, { id: operator, role: 'customer_service', is_active: true }])
 })
+
+test('the go-live file removes every trace of the orders and keeps accounts, machines and settings', async () => {
+  const db = await supabase()
+  await db.exec(reset)
+  await db.query(`INSERT INTO auth.users(id,email) VALUES($1,'rowi@x.test')`, [owner])
+  await db.query(`UPDATE profiles SET role='manager',is_active=true WHERE id=$1`, [owner])
+  await db.exec(readFileSync('supabase/manual/2_DATA_UJI_7_HARI.sql', 'utf8'))
+  // Every table that is not an account, a setting or the sync clock holds order data.
+  const kept = ['customer_service_settings', 'fabric_types', 'paper_widths', 'printex_sync_clock', 'production_machines', 'production_settings', 'production_steps', 'production_types', 'profiles', 'stock_shortcuts']
+  const counts = async () => {
+    const tables = (await rows(db, "SELECT tablename t FROM pg_tables WHERE schemaname='public' ORDER BY 1")).map(row => row.t)
+    return Object.fromEntries(await Promise.all(tables.map(async t => [t, (await rows(db, `SELECT count(*)::int n FROM public."${t}"`))[0].n])))
+  }
+  const before = await counts()
+  for (const t of ['orders', 'customers', 'process_history', 'print_runs']) assert.ok(before[t] > 0, t + ' has test data')
+  // An edit leaves customer names and SPK codes in the activity log.
+  await db.exec(`UPDATE customers SET name=name||' x' WHERE id=(SELECT customer_id FROM orders LIMIT 1)`)
+  assert.ok((await counts()).order_activity > 0)
+  const goLive = readFileSync('supabase/manual/3_RESET_GO_LIVE.sql', 'utf8')
+  await db.exec(goLive)
+  await db.exec(goLive)
+  const after = await counts()
+  for (const [t, n] of Object.entries(after)) assert.equal(n, kept.includes(t) ? before[t] : 0, t)
+  // The first new order starts again at number 1.
+  await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`, [owner])
+  await db.query(`SELECT printex_mutate_order('create','11111111-0000-4000-8000-000000000009',NULL,'{"design":true,"customerName":"Baru","dueDate":"2027-01-09"}')`)
+  assert.equal((await rows(db, 'SELECT spk_code FROM orders'))[0].spk_code, 'SPK-0000000001')
+})
