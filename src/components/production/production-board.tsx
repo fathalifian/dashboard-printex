@@ -160,6 +160,10 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
 })
 
 /** The main board, or with `designBoard` only the design stages with photos. */
+const TOOLBAR_BOX = 'inline-flex h-11 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border bg-white px-2.5 text-sm font-semibold transition-colors @min-[56rem]:min-w-max @min-[56rem]:max-w-56 @min-[56rem]:flex-[1_1_0%]'
+const TOOLBAR_BUTTON = `${TOOLBAR_BOX} border-slate-200 text-slate-700 hover:bg-slate-50`
+const TOOLBAR_ADD = `${TOOLBAR_BOX} border-brand-200 text-brand-700 hover:bg-brand-50`
+
 export default function ProductionBoard({ designBoard = false }: { designBoard?: boolean }) {
   const router = useRouter()
   const sharedOrders = useProductionOrders()
@@ -178,6 +182,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   const manageOrders = canManageOrders(role)
   // The Designer has one button more than the other roles: shorter labels keep the toolbar on one row on a laptop.
   const crowded = !designBoard && manageOrders && usesDesignBoard(role)
+  const addLabel = designBoard ? undefined : crowded ? '@min-[56rem]:@max-[76rem]:sr-only' : '@min-[56rem]:@max-[67rem]:sr-only'
   const locks = showsLocks(role)
   const boardViewport = useRef<HTMLDivElement>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
@@ -344,33 +349,35 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
     <div className="flex flex-1 flex-col gap-4"
       onDragOver={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); event.dataTransfer.dropEffect = 'none' } }}
       onDrop={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); setPhotoDropTarget(null); setNotice('Letakkan foto tepat pada kartu order yang dituju.') } }}>
-      {/* One row on desktop: the search box gives way first, then the Laporan Arsip label (also in the sidebar). */}
-      <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
-        <div role="search" className="flex min-w-0 flex-1 max-md:basis-full md:max-xl:min-w-64 xl:min-w-32">
-          <div className="relative min-w-0 flex-1 max-w-sm">
+      {/* Boxes of one size: a grid in narrow places, one row from 56rem. The row's own width counts, so an open sidebar is included. */}
+      <div className="@container">
+      <div className="grid grid-cols-2 gap-2 @min-[40rem]:grid-cols-4 @min-[56rem]:flex">
+        <div role="search" className="col-span-full min-w-0 @min-[56rem]:min-w-32 @min-[56rem]:max-w-sm @min-[56rem]:flex-[1_1_22px]">
+          <div className="relative">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input suppressHydrationWarning type="search" value={search} onChange={event => changeSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') changeSearch('') }}
-              aria-label="Cari SPK, nama customer, atau judul file di board" placeholder="Cari SPK / customer / judul file..." className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-16 text-ellipsis text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden" />
+              aria-label="Cari SPK, nama customer, atau judul file di board" placeholder="Cari SPK / customer / judul file..." className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-ellipsis text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 [&::-webkit-search-cancel-button]:hidden" />
             {search && <button type="button" onClick={() => changeSearch('')} aria-label="Hapus pencarian" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
             {query && <span role="status" title={`${matches.length} order ditemukan`} className={cn('absolute right-8 top-1/2 -translate-y-1/2 rounded-md px-1.5 py-0.5 text-xs font-semibold', matches.length ? 'bg-brand-50 text-brand-700' : 'bg-slate-100 text-slate-600')}>{matches.length}<span className="sr-only"> order ditemukan</span></span>}
           </div>
         </div>
-        {machineOptions.length > 0 && <label className="relative shrink-0">
+        {machineOptions.length > 0 && <label className="relative min-w-0 @min-[56rem]:min-w-40 @min-[56rem]:max-w-56 @min-[56rem]:flex-[1_1_22px]">
           <span className="sr-only">Tampilkan order per mesin</span>
           <Printer aria-hidden="true" className={cn('pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2', boardMachine ? 'text-brand-700' : 'text-slate-400')} />
-          <select value={boardMachine?.id ?? ''} onChange={event => { setBoardMachine(event.target.value); setStagePages({}) }} className={cn('rounded-xl border py-2.5 pl-9 pr-3 text-sm font-semibold focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500', boardMachine ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700')}>
+          <select value={boardMachine?.id ?? ''} onChange={event => { setBoardMachine(event.target.value); setStagePages({}) }} className={cn('h-11 w-full rounded-xl border pl-8 pr-1.5 text-sm font-semibold focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500', boardMachine ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-slate-200 bg-white text-slate-700')}>
             <option value="">Semua mesin</option>
             {machineOptions.map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>)}
           </select>
         </label>}
-        {!designBoard && <StockShortcuts />}
-        {manageOrders && <div className="ml-auto flex max-w-full shrink-0 flex-wrap xl:flex-nowrap items-stretch justify-end gap-2 whitespace-nowrap">
-          {designBoard ? <Link href="/schedule" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Columns3 aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Utama</Link>
-            : usesDesignBoard(role) && <Link href="/schedule/desain" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Palette aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Desain</Link>}
-          <Link href="/archives" title="Laporan Arsip" className={cn('inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50', crowded && 'xl:max-[1439px]:hidden')}><Archive aria-hidden="true" className="h-4 w-4 text-slate-500" /><span className="xl:max-[1679px]:sr-only">Laporan Arsip</span></Link>
-          <Link href={`/orders/new/desain${designBoard ? '?from=schedule/desain' : ''}`} title="Order yang belum punya desain" className={cn('inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors', designBoard ? 'bg-brand-600 text-white shadow-sm hover:bg-brand-700' : 'border border-brand-200 bg-white text-brand-700 hover:bg-brand-50')}><Palette aria-hidden="true" className="h-4 w-4" /><span><span className={cn(crowded && 'xl:max-[1535px]:sr-only')}>Tambah </span>Design</span></Link>
-          {!designBoard && <Link href="/orders/new" title="Order yang sudah punya desain, langsung ke Penerbitan SPK" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"><PlusCircle aria-hidden="true" className="h-4 w-4" /><span><span className={cn(crowded && 'xl:max-[1535px]:sr-only')}>Tambah </span>Order</span></Link>}
-        </div>}
+        {!designBoard && <StockShortcuts className={TOOLBAR_BUTTON} />}
+        {manageOrders && <>
+          {designBoard ? <Link href="/schedule" className={TOOLBAR_BUTTON}><Columns3 aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Board Utama</Link>
+            : usesDesignBoard(role) && <Link href="/schedule/desain" className={TOOLBAR_BUTTON}><Palette aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Board Desain</Link>}
+          <Link href="/archives" title="Laporan Arsip" className={cn(TOOLBAR_BUTTON, crowded && '@min-[56rem]:@max-[63rem]:hidden')}><Archive aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500" /> Arsip</Link>
+          <Link href={`/orders/new/desain${designBoard ? '?from=schedule/desain' : ''}`} title="Order yang belum punya desain" className={TOOLBAR_ADD}><Palette aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Design</span></Link>
+          {!designBoard && <Link href="/orders/new" title="Order yang sudah punya desain, langsung ke Penerbitan SPK" className={TOOLBAR_ADD}><PlusCircle aria-hidden="true" className="h-4 w-4 shrink-0" /><span><span className={addLabel}>Tambah </span>Order</span></Link>}
+        </>}
+      </div>
       </div>
       {notice && <p role="status" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">{notice}</p>}
       <div ref={boardViewport} data-board-viewport tabIndex={0} aria-label="Board produksi, geser untuk melihat seluruh tahap" className="min-w-0 overflow-x-auto pb-3">

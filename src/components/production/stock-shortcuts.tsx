@@ -1,58 +1,16 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Pencil, Sheet, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Sheet } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
-import { canManageOrders } from '@/lib/access-control'
 import { DEFAULT_STOCK_SHORTCUTS, validateStockShortcut, type StockShortcut } from '@/lib/stock-shortcuts'
 import { createClient } from '@/lib/supabase/client'
-import { saveStockShortcut } from '@/app/(dashboard)/schedule/shortcut-actions'
+import { cn } from '@/lib/utils'
 
-function ShortcutEditor({ shortcut, onClose, onSaved }: { shortcut: StockShortcut; onClose: () => void; onSaved: (shortcut: StockShortcut) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const submitting = useRef(false)
-  const [label, setLabel] = useState(shortcut.label)
-  const [url, setUrl] = useState(shortcut.url)
-  const [version, setVersion] = useState(shortcut.version)
-  const [latest, setLatest] = useState<StockShortcut | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => { dialog.current?.showModal() }, [])
-  function close() { if (!submitting.current) { dialog.current?.close(); onClose() } }
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (submitting.current) return
-    submitting.current = true; setSaving(true); setError('')
-    try {
-      const result = await saveStockShortcut({ ...shortcut, label, url, version })
-      if (!result.shortcut) { setError(result.error); setLatest(result.latest ?? null); return }
-      dialog.current?.close()
-      onSaved(result.shortcut)
-    } catch { setError('Shortcut belum tersimpan. Periksa koneksi dan coba lagi.') }
-    finally { submitting.current = false; setSaving(false) }
-  }
-  return <dialog ref={dialog} aria-labelledby="shortcut-editor-title" onCancel={event => { event.preventDefault(); close() }} className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 shadow-xl backdrop:bg-slate-950/50">
-    <div className="mb-5 flex items-center justify-between gap-3"><h2 id="shortcut-editor-title" className="font-semibold text-slate-900">Edit shortcut spreadsheet</h2><button type="button" disabled={saving} onClick={close} aria-label="Tutup editor shortcut" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-50"><X size={18} /></button></div>
-    <form onSubmit={submit} className="space-y-4">
-      <fieldset disabled={saving} className="space-y-4">
-        <label className="block text-sm font-medium text-slate-700">Nama tombol<input autoFocus required maxLength={60} value={label} onChange={event => setLabel(event.target.value)} className="mt-1.5 block w-full rounded-lg border border-slate-200 px-3 py-2.5" /></label>
-        <label className="block text-sm font-medium text-slate-700">Link shortcut<input type="url" maxLength={2048} value={url} onChange={event => setUrl(event.target.value)} placeholder="https://docs.google.com/spreadsheets/..." className="mt-1.5 block w-full rounded-lg border border-slate-200 px-3 py-2.5" /></label>
-      </fieldset>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {latest && <button type="button" disabled={saving} className="text-sm font-semibold text-brand-600" onClick={() => {
-        setLabel(latest.label); setUrl(latest.url); setVersion(latest.version); setLatest(null); setError('')
-      }}>Muat data terbaru</button>}
-      <div className="flex justify-end gap-2"><button type="button" disabled={saving} onClick={close} className="rounded-lg border border-slate-200 px-4 py-2 text-sm text-slate-700">Batal</button><button type="submit" disabled={saving} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? 'Menyimpan...' : 'Simpan'}</button></div>
-    </form>
-  </dialog>
-}
-
-export default function StockShortcuts() {
+/** The two stock spreadsheets as toolbar buttons. Their names and links are edited in Pusat Admin → Link spreadsheet stok. */
+export default function StockShortcuts({ className }: { className?: string }) {
   const { profile } = useOnlineConnection()
-  const canEdit = canManageOrders(profile?.role)
   const [shortcuts, setShortcuts] = useState<StockShortcut[]>(DEFAULT_STOCK_SHORTCUTS.map(item => ({ ...item, url: '' })))
-  const [editing, setEditing] = useState<StockShortcut | null>(null)
-  const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
   const request = useRef(0)
   useEffect(() => {
@@ -69,8 +27,8 @@ export default function StockShortcuts() {
         if (error || data?.length !== 2) throw new Error('Shortcut belum dapat dimuat.')
         const shortcuts = data.map(row => validateStockShortcut(row as StockShortcut))
         if (cancelled || current !== request.current) return
-        setShortcuts(shortcuts); setLoaded(true); setError('')
-      } catch { if (!cancelled && current === request.current) setError('Shortcut belum dapat disinkronkan.') }
+        setShortcuts(shortcuts); setLoaded(true)
+      } catch { /* Keeps the last known links; the next refresh tries again. */ }
       finally { refreshing = false }
     }
     void refresh()
@@ -79,18 +37,9 @@ export default function StockShortcuts() {
     return () => { cancelled = true; window.clearInterval(timer); window.removeEventListener('focus', refresh) }
   }, [profile?.id, profile?.role])
 
-  return <div className="max-w-full shrink-0">
-    <div aria-busy={!loaded} role="group" aria-label="Spreadsheet stok produksi" className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-      {shortcuts.map(shortcut => <div key={shortcut.id} className="inline-flex shrink-0 items-stretch rounded-xl border border-slate-200 bg-white text-slate-700">
-        <a href={shortcut.url || undefined} aria-disabled={!shortcut.url} target="_blank" rel="noopener noreferrer" title={!loaded ? 'Memuat shortcut...' : shortcut.url ? `Buka ${shortcut.label} di tab baru` : 'Link belum diatur'} className="inline-flex min-w-0 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors hover:bg-slate-50"><Sheet aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 max-sm:hidden xl:max-[1439px]:hidden" /><span className="whitespace-nowrap">{shortcut.label}</span></a>
-        {canEdit && <button type="button" disabled={!loaded} onClick={() => setEditing(shortcut)} aria-label={`Edit shortcut ${shortcut.label}`} title={loaded ? `Edit ${shortcut.label}` : 'Memuat shortcut terbaru'} className="flex shrink-0 items-center rounded-r-xl border-l border-slate-200 px-2.5 text-slate-500 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-40"><Pencil size={14} /></button>}
-      </div>)}
-    </div>
-    {canEdit && error && <p role="status" className="mt-2 text-xs text-red-600 lg:text-center">{error}</p>}
-    {canEdit && editing && <ShortcutEditor key={editing.id} shortcut={editing} onClose={() => setEditing(null)} onSaved={shortcut => {
-      request.current++
-      setShortcuts(current => current.map(item => item.id === shortcut.id ? shortcut : item))
-      setError(''); setEditing(null)
-    }} />}
+  return <div aria-busy={!loaded} role="group" aria-label="Spreadsheet stok produksi" className="contents">
+    {shortcuts.map(shortcut => <a key={shortcut.id} href={shortcut.url || undefined} aria-disabled={!shortcut.url} target="_blank" rel="noopener noreferrer" title={!loaded ? 'Memuat link stok...' : shortcut.url ? `Buka ${shortcut.label} di tab baru` : 'Link belum diatur'} className={cn(className, '@min-[56rem]:min-w-0')}>
+      <Sheet aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-500 @min-[56rem]:@max-[60rem]:hidden" /><span className="line-clamp-2 min-w-0 whitespace-normal text-center leading-4">{shortcut.label}</span>
+    </a>)}
   </div>
 }

@@ -61,7 +61,7 @@ function Toolbar() {
     </div>
     {canManageOrders(connection.profile?.role) && <>
       <Link href="/orders/new/desain" title="Tambah Design: order yang belum punya desain" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-brand-200 bg-white px-3 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"><Palette aria-hidden="true" className="h-4 w-4" /><span className="sr-only min-[400px]:max-md:not-sr-only min-[1700px]:not-sr-only">Tambah Design</span></Link>
-      <Link href="/orders/new" title="Tambah Order: order yang sudah punya desain" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"><PlusCircle aria-hidden="true" className="h-4 w-4" /><span><span className="hidden min-[400px]:inline">Tambah </span>Order</span></Link>
+      <Link href="/orders/new" title="Tambah Order: order yang sudah punya desain" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-brand-200 bg-white px-3 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"><PlusCircle aria-hidden="true" className="h-4 w-4" /><span><span className="hidden min-[400px]:inline">Tambah </span>Order</span></Link>
     </>}
   </>
 }

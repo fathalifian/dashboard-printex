@@ -75,7 +75,7 @@ test('invalid inputs and concurrent edits cannot silently overwrite saved shortc
   assert.match((await actions('customer_service', { conflict: true }).saveStockShortcut(input)).error, /diubah/)
 })
 
-test('all roles get arrow-free links; every role except Operator sees edit buttons', () => {
+test('all roles get plain links; editing happens in Pusat Admin, not on the board', () => {
   const jsx = (type, props) => ({ type, props })
   function all(node, predicate) {
     if (!node || typeof node !== 'object') return []
@@ -84,16 +84,15 @@ test('all roles get arrow-free links; every role except Operator sees edit butto
   for (const role of ['manager', 'customer_service', 'designer', 'operator']) {
     const { default: Shortcuts } = compile('src/components/production/stock-shortcuts.tsx', {
       react: { useState: value => [Array.isArray(value) ? shortcuts.DEFAULT_STOCK_SHORTCUTS : value, () => {}], useRef: value => ({ current: value }), useEffect() {} },
-      'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': { Sheet: 'Sheet', Pencil: 'Pencil', X: 'X' },
+      'react/jsx-runtime': { jsx, jsxs: jsx }, 'lucide-react': { Sheet: 'Sheet' },
       '@/lib/production-board': { useOnlineConnection: () => ({ profile: { id: 'user', role } }) },
-      '@/lib/access-control': access, '@/lib/stock-shortcuts': shortcuts,
-      '@/app/(dashboard)/schedule/shortcut-actions': {},
+      '@/lib/stock-shortcuts': shortcuts, '@/lib/utils': { cn: (...names) => names.join(' ') },
     })
-    const tree = Shortcuts()
+    const tree = Shortcuts({ className: 'box' })
     const links = all(tree, node => node.type === 'a')
     assert.equal(links.length, 2)
     assert.ok(links.every(link => link.props.target === '_blank' && link.props.rel.includes('noopener')))
-    assert.equal(all(tree, node => node.type === 'button').length, role !== 'operator' ? 2 : 0)
+    assert.equal(all(tree, node => node.type === 'button').length, 0)
     assert.equal(all(tree, node => node.type === 'ExternalLink').length, 0)
   }
 })
@@ -111,15 +110,14 @@ test('stock loads through one direct read without server action requests', async
       'react/jsx-runtime': { jsx: () => null, jsxs: () => null },
       'lucide-react': {},
       '@/lib/production-board': { useOnlineConnection: () => ({ profile: { id: 'user', role: 'manager' } }) },
-      '@/lib/access-control': access, '@/lib/stock-shortcuts': shortcuts,
-      '@/app/(dashboard)/schedule/shortcut-actions': {},
+      '@/lib/stock-shortcuts': shortcuts, '@/lib/utils': { cn: (...names) => names.join(' ') },
       '@/lib/supabase/client': { createClient: () => ({ from(table) {
         reads.push(table)
         const query = { select: () => query, eq: (key, value) => { reads.push([key, value]); return query }, order: async () => { queries++; return { data: shortcuts.DEFAULT_STOCK_SHORTCUTS } } }
         return query
       } }) },
     })
-    Shortcuts()
+    Shortcuts({})
     const cleanup = effects[0]()
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(queries, 1)

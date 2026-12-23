@@ -58,7 +58,7 @@ export default function OrdersPage() {
         <Link href="/orders/new/desain" className="inline-flex items-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"><Palette aria-hidden="true" className="h-4 w-4" />Tambah Design</Link>
         <Link
           href="/orders/new"
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors"
+          className="inline-flex items-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"
         >
           <PlusCircle className="h-4 w-4" />
           Tambah Order
