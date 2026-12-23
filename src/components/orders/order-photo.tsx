@@ -8,7 +8,7 @@ import { orderPhotoExtension } from '@/lib/order-photo'
 import { getOrderPhotoUrl, invalidateOrderPhotoUrl } from '@/lib/order-photo-url'
 import DeleteConfirmation from '@/components/ui/delete-confirmation'
 
-/** With `card`, the photo sits on a board card: fixed height, and dragging it drags the card. */
+/** With `card`, the photo sits on a board card: it takes the shape of the picture, and dragging it drags the card. */
 export default function OrderPhoto({ orderId, spkCode, path, editable, card = false }: {
   orderId: string; spkCode: string; path: string | null; editable: boolean; card?: boolean
 }) {
@@ -78,7 +78,7 @@ export default function OrderPhoto({ orderId, spkCode, path, editable, card = fa
   const loadError = photo.path === path ? photo.error : ''
 
   if (!path && !editable) return null
-  return <div ref={container} className={card ? 'flex h-64 flex-col justify-center' : `${editable ? 'mt-3 rounded-xl border-2 border-dashed border-slate-100 p-4' : 'mt-4'} ${dragging ? 'border-brand-500 bg-brand-50' : ''}`} draggable={card ? undefined : false} onDragStart={card ? undefined : event => { event.preventDefault(); event.stopPropagation() }} onPointerDown={card ? undefined : event => event.stopPropagation()}
+  return <div ref={container} className={card ? '' : `${editable ? 'mt-3 rounded-xl border-2 border-dashed border-slate-100 p-4' : 'mt-4'} ${dragging ? 'border-brand-500 bg-brand-50' : ''}`} draggable={card ? undefined : false} onDragStart={card ? undefined : event => { event.preventDefault(); event.stopPropagation() }} onPointerDown={card ? undefined : event => event.stopPropagation()}
     onDragOver={event => {
       if (!editable || !Array.from(event.dataTransfer.types).includes('Files')) return
       event.preventDefault(); event.stopPropagation()
@@ -98,8 +98,8 @@ export default function OrderPhoto({ orderId, spkCode, path, editable, card = fa
       <p role="status">{loadError}</p>
       <button type="button" onClick={() => { invalidateOrderPhotoUrl(path); setRetry(value => value + 1) }} className="mt-2 inline-flex items-center gap-1 text-brand-600"><RefreshCw size={12} />Coba lagi</button>
     </div> : url ? <a href={url} target="_blank" rel="noreferrer" draggable={false} aria-label={`Lihat foto ${spkCode} ukuran penuh`} className="block overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
-      <Image unoptimized loading="lazy" src={url} alt={`Foto order ${spkCode}`} width={640} height={480} draggable={false} className={card ? 'h-64 w-full object-contain' : 'max-h-96 w-full object-contain'} onError={() => { invalidateOrderPhotoUrl(path); setPhoto({ path, url: '', error: 'Foto belum dapat dimuat.' }) }} />
-    </a> : <p role="status" className="py-4 text-center text-xs text-slate-500">Memuat foto...</p>)}
+      <Image unoptimized loading="lazy" src={url} alt={`Foto order ${spkCode}`} width={640} height={480} draggable={false} className={card ? 'h-auto max-h-[32rem] w-full object-contain' : 'max-h-96 w-full object-contain'} onError={() => { invalidateOrderPhotoUrl(path); setPhoto({ path, url: '', error: 'Foto belum dapat dimuat.' }) }} />
+    </a> : <p role="status" className={`text-center text-xs text-slate-500 ${card ? 'flex aspect-[4/3] items-center justify-center rounded-lg bg-slate-50' : 'py-4'}`}>Memuat foto...</p>)}
     {editable && <>
       <input ref={input} id={inputId} type="file" accept="image/jpeg,image/png,image/webp" onChange={select} disabled={saving} className="sr-only" tabIndex={-1} aria-label={`Pilih foto ${spkCode}`} />
       <div className="mt-2 flex flex-wrap gap-2">
