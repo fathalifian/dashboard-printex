@@ -24,6 +24,18 @@ const FILTERS = [
   { label: 'Terlama', value: 'longest' },
 ]
 
+// Fixed widths: the columns stay in place whichever orders a filter shows. The file title takes the rest.
+const COLUMNS = [
+  { label: 'Kode SPK', width: 'w-40 min-[1600px]:w-[12%]' },
+  { label: 'Judul File', width: '' },
+  { label: 'Customer', width: 'w-[13%] min-[1600px]:w-[16%]' },
+  { label: 'Proses Sekarang', width: 'w-48 min-[1600px]:w-[15%]' },
+  { label: 'Jenis', width: 'w-20 min-[1600px]:w-[9%]' },
+  { label: 'Meter', width: 'w-22 min-[1600px]:w-[8%]' },
+  { label: 'Tenggat', width: 'w-26 min-[1600px]:w-[9%]' },
+  { label: 'Aksi', width: 'w-36 min-[1600px]:w-[10%]' },
+]
+
 function duration(ms: number) {
   const hours = Math.floor(ms / 3600000)
   if (hours >= 24) return `${Math.floor(hours / 24)} hari ${hours % 24} jam`
@@ -123,22 +135,16 @@ export default function OrdersPage() {
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100">
+          <table className="w-full min-w-[66rem] table-fixed divide-y divide-slate-100">
             <thead className="bg-slate-50">
               <tr>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Kode SPK</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Customer</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Proses Sekarang</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Jenis</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Meter</th>
-                <th className="px-5 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Tenggat</th>
-                <th className="px-5 py-3 text-right text-xs font-semibold text-slate-500 uppercase tracking-wider">Aksi</th>
+                {COLUMNS.map(column => <th key={column.label} className={`${column.width} px-3 first:pl-5 last:pr-5 py-3 text-xs font-semibold uppercase tracking-wider text-slate-500 ${column.label === 'Aksi' ? 'text-right' : 'text-left'}`}>{column.label}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-5 py-12 text-center text-sm text-slate-400">
+                  <td colSpan={COLUMNS.length} className="px-4 py-12 text-center text-sm text-slate-400">
                     {search || activeFilter !== 'all' ? 'Order tidak ditemukan dengan filter ini.' : 'Belum ada order.'}
                   </td>
                 </tr>
@@ -149,7 +155,7 @@ export default function OrdersPage() {
                     key={order.id}
                     className={`hover:bg-slate-50 transition-colors `}
                   >
-                    <td className="px-5 py-3.5">
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5">
                       <div className="flex items-center gap-2">
                         {overdue && order.order_state !== 'completed' && (
                           <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />
@@ -157,25 +163,28 @@ export default function OrdersPage() {
                         <IntentLink href={`/orders/${order.id}?from=orders`} className="whitespace-nowrap font-mono text-sm font-semibold text-slate-900 hover:underline">{order.spk_code}</IntentLink>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5">
-                      <p className="text-sm font-medium text-slate-900">{order.customer.name}</p>
-                      <p className="text-xs text-slate-400">{order.customer.phone}</p>
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5">
+                      <p title={order.file_title ?? undefined} className="line-clamp-2 break-words text-sm font-medium text-slate-900">{order.file_title || '—'}</p>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5">
+                      <p title={order.customer.name} className="line-clamp-2 break-words text-sm text-slate-700">{order.customer.name}</p>
+                      <p className="truncate text-xs text-slate-500">{order.customer.phone}</p>
+                    </td>
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5">
                       <StatusBadge
                         stepName={order.board_stage === 'design' ? `Desain · ${DESIGN_STATUS_LABEL[order.design_status]}` : order.current_step.name}
                         size="sm"
                       />
                       {activeFilter === 'longest' && <p className="mt-1 whitespace-nowrap text-xs text-slate-500">Menunggu {duration(waiting.get(order.id)!)}</p>}
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-700">{order.production_type || '—'}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.production_type ? `${order.meter} m` : '—'}</td>
-                    <td className="px-5 py-3.5">
-                      <span className={`whitespace-nowrap text-xs font-medium ${overdue && order.order_state !== 'completed' ? 'text-red-600' : 'text-slate-600'}`}>
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5 break-words text-sm text-slate-700">{order.production_type || '—'}</td>
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.production_type ? `${order.meter} m` : '—'}</td>
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5">
+                      <span className={`text-xs font-medium ${overdue && order.order_state !== 'completed' ? 'text-red-600' : 'text-slate-600'}`}>
                         {formatDueDate(order.due_at, order.order_state)}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-3 first:pl-5 last:pr-5 py-3.5">
                       <div className="flex items-center justify-end gap-1.5">
                         <IntentLink href={`/orders/${order.id}?from=orders`} aria-label={`Lihat detail ${order.spk_code}`} title="Detail" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Eye className="h-4 w-4" />

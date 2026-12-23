@@ -1,11 +1,12 @@
 'use client'
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useAllOrders, useOnlineConnection, useProcessHistory } from '@/lib/production-board'
+import { useAllOrders, useDataRange, useOnlineConnection, useProcessHistory } from '@/lib/production-board'
 import { jakartaDate } from '@/lib/process-metrics'
 import { outputForCompletions, printCompletions } from '@/lib/daily-output'
 import { useDailySummary, storedOutput, storedTrend } from '@/lib/report-summaries'
 import { shiftDate } from '@/lib/pending-orders'
+import { performanceBars } from '@/lib/team-performance'
 import { todayRange, type DateRange } from '@/components/ui/date-range-filter'
 import type { ProductivityPaperWidth } from '@/lib/productivity'
 
@@ -24,6 +25,8 @@ function useDashboardState() {
   const today = now ? jakartaDate(now) : ''
   const start = range.period === 'today' ? today || range.start : range.start
   const end = range.period === 'today' ? today || range.end : range.end
+  // Performa reads orders and their history. The date filter only loads today when daily summaries are on.
+  useDataRange(performanceBars(start, end).bars[0].start, end)
   const saved = useDailySummary(start, end)
   const summary = useMemo(() => {
     const completions = saved.enabled ? [] : printCompletions(history)
