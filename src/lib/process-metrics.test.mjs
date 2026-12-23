@@ -24,7 +24,7 @@ test('six-stage completion reports exclude intake and finish Done on customer re
 })
 
 test('a completion today is counted independently from yesterday intake in WIB', () => {
-  const events = [...transitionEvents(order, 'incoming', 'design', '2026-09-06T16:00:00Z'), ...transitionEvents(order, 'design', 'design_done', '2026-09-06T18:00:00Z')]
+  const events = [...transitionEvents(order, null, 'design', '2026-09-06T16:00:00Z'), ...transitionEvents(order, 'design', 'design_done', '2026-09-06T18:00:00Z')]
   const daily = summarizeEvents(events, 'design', '2026-09-07', '2026-09-07')
   assert.equal(daily.entered, 0)
   assert.equal(daily.completed, 1)
@@ -40,9 +40,9 @@ test('same-stage moves do not duplicate work and backwards moves are revisions',
   assert.equal(events.filter(e => e.kind === 'completed').length, 0)
 })
 test('skipped stages are not reported as completed; new orders only have intake', () => {
-  const events = transitionEvents(order, 'incoming', 'printing', '2026-09-07T00:00:00Z')
-  assert.deepEqual(events.map(e => e.stage), ['incoming', 'printing'])
-  assert.equal(transitionEvents(order, null, 'incoming', '2026-09-07T00:00:00Z').length, 1)
+  const events = transitionEvents(order, 'spk', 'printing', '2026-09-07T00:00:00Z')
+  assert.deepEqual(events.map(e => e.stage), ['spk', 'printing'])
+  assert.equal(transitionEvents(order, null, 'design', '2026-09-07T00:00:00Z').length, 1)
 })
 test('WIB midnight, inclusive date boundaries and empty ranges', () => {
   assert.equal(jakartaDate('2026-09-06T17:00:00Z'), '2026-09-07')
@@ -53,7 +53,7 @@ test('WIB midnight, inclusive date boundaries and empty ranges', () => {
 
 test('repeated back-and-forth movements count one order per process metric', () => {
   const events = [
-    ...transitionEvents(order, 'incoming', 'design', '2026-09-07T01:00:00Z'),
+    ...transitionEvents(order, null, 'design', '2026-09-07T01:00:00Z'),
     ...transitionEvents(order, 'design', 'design_done', '2026-09-07T02:00:00Z'),
     ...transitionEvents(order, 'design_done', 'design', '2026-09-07T03:00:00Z'),
     ...transitionEvents(order, 'design', 'design_done', '2026-09-07T04:00:00Z'),
@@ -66,7 +66,7 @@ test('repeated back-and-forth movements count one order per process metric', () 
 
 test('deduplicate before date filtering; daily counts add up to weekly totals', () => {
   const events = [
-    ...transitionEvents(order, 'incoming', 'design', '2026-09-06T01:00:00Z'),
+    ...transitionEvents(order, null, 'design', '2026-09-06T01:00:00Z'),
     ...transitionEvents(order, 'design', 'design_done', '2026-09-06T02:00:00Z'),
     ...transitionEvents(order, 'design_done', 'design', '2026-09-07T01:00:00Z'),
     ...transitionEvents(order, 'design', 'design_done', '2026-09-07T02:00:00Z'),
@@ -85,16 +85,16 @@ test('identity survives renamed SPK; distinct IDs are still distinct orders', ()
   const renamed = { ...order, spk_code: 'SPK-NEW' }
   const second = { ...order, id: '2' }
   const events = [
-    ...transitionEvents(order, 'incoming', 'design', '2026-09-07T01:00:00Z'),
-    ...transitionEvents(renamed, 'incoming', 'design', '2026-09-07T02:00:00Z'),
-    ...transitionEvents(second, 'incoming', 'design', '2026-09-07T03:00:00Z'),
+    ...transitionEvents(order, null, 'design', '2026-09-07T01:00:00Z'),
+    ...transitionEvents(renamed, null, 'design', '2026-09-07T02:00:00Z'),
+    ...transitionEvents(second, null, 'design', '2026-09-07T03:00:00Z'),
   ]
   assert.equal(summarizeEvents(events, 'design', '2026-09-07', '2026-09-07').entered, 2)
 })
 
 test('first actor owns milestone even when a different employee repeats the move', () => {
-  const first = transitionEvents(order, 'incoming', 'design', '2026-09-07T01:00:00Z').map(e => ({ ...e, actorName: 'A' }))
-  const repeat = transitionEvents(order, 'incoming', 'design', '2026-09-07T02:00:00Z').map(e => ({ ...e, actorName: 'B' }))
+  const first = transitionEvents(order, null, 'design', '2026-09-07T01:00:00Z').map(e => ({ ...e, actorName: 'A' }))
+  const repeat = transitionEvents(order, null, 'design', '2026-09-07T02:00:00Z').map(e => ({ ...e, actorName: 'B' }))
   const unique = metrics.uniqueProcessEvents([...repeat, ...first])
   assert.equal(unique.filter(e => e.actorName === 'B').length, 0)
   assert.equal(summarizeEvents(unique.filter(e => e.actorName === 'A'), 'design', '2026-09-07', '2026-09-07').entered, 1)
@@ -124,7 +124,7 @@ test('pending archives are not completed; duplicate archive records count only o
 })
 
 test('skipped design and Press have no report intake or completion',()=>{
-  const events=[...transitionEvents(order,'incoming','design_done','2026-09-08T01:00:00Z'),...transitionEvents(order,'printing','done','2026-09-08T02:00:00Z')]
+  const events=[...transitionEvents(order,null,'design_done','2026-09-08T01:00:00Z'),...transitionEvents(order,'printing','done','2026-09-08T02:00:00Z')]
   for(const stage of ['design','press']) {
     const summary=summarizeEvents(events,stage,'2026-09-08','2026-09-08')
     assert.equal(summary.entered,0)

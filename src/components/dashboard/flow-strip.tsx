@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
-import { Handshake, Layers, PackageCheck, PackagePlus, PenTool, Printer, Wallet } from 'lucide-react'
+import { FileText, Handshake, Layers, PackageCheck, PenTool, Printer, Wallet } from 'lucide-react'
 import { BOARD_STAGE_META } from '@/lib/production-board'
 import { createProductionFlowReader } from '@/lib/production-flow'
 import { type ProcessStage } from '@/lib/process-metrics'
@@ -10,8 +10,8 @@ import { useDashboard } from './dashboard-context'
 import { Tip } from './fit'
 
 // Phones show one-word stage names so six columns fit without overlapping.
-const SHORT_NAMES: Record<ProcessStage, string> = { incoming: 'Masuk', design: 'Desain', design_done: 'Bayar', printing: 'Sublim', press: 'Press', done: 'Selesai', archive: 'Diterima' }
-const STATION_ICONS = { incoming: PackagePlus, design: PenTool, design_done: Wallet, printing: Printer, press: Layers, done: PackageCheck, archive: Handshake }
+const SHORT_NAMES: Record<ProcessStage, string> = { design: 'Desain', design_done: 'Bayar', spk: 'SPK', printing: 'Sublim', press: 'Press', done: 'Selesai', archive: 'Diterima' }
+const STATION_ICONS = { design: PenTool, design_done: Wallet, spk: FileText, printing: Printer, press: Layers, done: PackageCheck, archive: Handshake }
 
 export function duration(value: number | null) {
   if (value === null) return null

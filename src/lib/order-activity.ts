@@ -1,16 +1,18 @@
 // Riwayat aktivitas order (tabel order_activity, supabase/schema/14_riwayat_dan_lacak.sql): teks untuk tampilan.
 
+import { DESIGN_STATUS_LABEL, type DesignStatus } from './process-metrics'
+
 export type ActivityRow = { action: string; changes: Record<string, unknown> | null; actor_name: string | null; occurred_at: string }
 export type ActivityEntry = { title: string; actor: string; occurredAt: string; details: string[] }
 
 const TITLES: Record<string, string> = {
   create: 'Order dibuat', edit: 'Order diubah', move: 'Tahap dipindah', machine: 'Mesin print diganti',
-  photo: 'Foto diperbarui', archive: 'Masuk arsip', finish: 'Arsip diselesaikan', delete: 'Order dihapus',
+  photo: 'Foto diperbarui', archive: 'Masuk arsip', finish: 'Arsip diselesaikan', issue: 'SPK diterbitkan', design: 'Status desain diubah', delete: 'Order dihapus',
 }
 const FIELDS: Record<string, string> = {
   stage: 'Tahap', spk: 'SPK', customer: 'Customer', phone: 'No. WhatsApp', type: 'Jenis produksi', meter: 'Meter',
   paper: 'Lebar kertas', fabric: 'Jenis kain', file_title: 'Judul file', customer_type: 'Tipe customer', order_date: 'Tanggal order', due: 'Tenggat',
-  notes: 'Catatan', machine: 'Mesin print', delivery: 'Penyerahan',
+  notes: 'Catatan', machine: 'Mesin print', delivery: 'Penyerahan', design: 'Desain',
 }
 const DELIVERY: Record<string, string> = { pickup: 'Diambil', delivery: 'Dikirim', received: 'Diterima customer' }
 
@@ -26,6 +28,7 @@ function show(field: string, value: unknown) {
   if (field === 'order_date' || field === 'due') return day(String(value))
   if (field === 'paper') return `${String(value).replace('.', ',')} m`
   if (field === 'meter') return `${String(value).replace('.', ',')} m`
+  if (field === 'design') return DESIGN_STATUS_LABEL[value as DesignStatus] ?? String(value)
   if (field === 'delivery') return DELIVERY[String(value)] ?? String(value)
   return String(value)
 }

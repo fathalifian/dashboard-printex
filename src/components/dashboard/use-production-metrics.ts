@@ -38,8 +38,9 @@ export function useProductionMetrics(paperWidth: ProductivityPaperWidth) {
     // Design productivity counts finished designs (orders), not meters.
     const designOrders = stops.find(item => item.stage === 'design')?.samples ?? 0
     const design = { orders: designOrders, manHours: labor?.designManHours ?? 0, perManHour: designOrders > 0 && labor?.designManHours ? designOrders / labor.designManHours : null }
+    const designedIds = new Set(history.filter(event => event.stage === 'design').map(event => event.orderId))
     const loads = stationLoads({
-      orders, start, end, days, designPerDay, includeDesign,
+      orders, start, end, days, designPerDay, includeDesign, designed: order => designedIds.has((order as typeof orders[number]).id),
       capacityPerDay: { sublim: result.processes.sublim.capacity, press: result.processes.press.capacity, dtf: result.processes.dtf.capacity },
     })
     const stop = (stage: ProcessStage) => stops.find(item => item.stage === stage)
@@ -60,6 +61,6 @@ export function useProductionMetrics(paperWidth: ProductivityPaperWidth) {
       recorded: inputs.available, recordsLoaded: inputs.loaded,
       reload: () => { inputs.reload(); previousInputs.reload() },
     }
-  }, [capacity, result, settings, days, inputs, previousInputs, orders, start, end, includeDesign, stops])
+  }, [capacity, result, settings, days, inputs, previousInputs, orders, history, start, end, includeDesign, stops])
 }
 export type ProductionMetrics = ReturnType<typeof useProductionMetrics>

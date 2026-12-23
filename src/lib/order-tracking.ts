@@ -25,9 +25,9 @@ export type TrackedOrder = {
 }
 
 const STAGE_TEXT: Record<string, { label: string; description: string }> = {
-  ORDER_IN: { label: 'Order Diterima', description: 'Pesanan sudah tercatat di Printex.' },
-  DESIGN: { label: 'Proses Desain', description: 'Desain sedang dikerjakan.' },
+  DESIGN: { label: 'Proses Desain', description: 'Pesanan sudah tercatat dan desain sedang dikerjakan.' },
   DESIGN_DONE: { label: 'Menunggu Pembayaran', description: 'Desain siap. Menunggu pelunasan atau konfirmasi pembayaran.' },
+  SPK: { label: 'Penerbitan SPK', description: 'Pesanan sudah masuk antrean produksi.' },
   PRINTING: { label: 'Proses Sublim', description: 'Pesanan sedang dicetak.' },
   PRESS: { label: 'Proses Press', description: 'Hasil cetak sedang dipress.' },
   DONE: { label: 'Order Selesai', description: 'Pesanan sudah selesai dan siap diambil atau dikirim.' },

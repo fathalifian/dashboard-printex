@@ -47,14 +47,14 @@ Status untuk utilisasi dan efisiensi: Rendah < 70%, Cukup 70–80%, Ideal 80–8
   - Order lain membebani Sublim dan Press.
 - Stasiun dengan beban tertinggi menjadi **bottleneck**. Beban di atas 100% ditandai **kritis**.
 - Alur produksi memberi badge "Bottleneck" pada tahap itu, dan rata-rata waktu tunggunya tampil di tooltip.
-- Menunggu Pembayaran bukan stasiun produksi; waktunya ditampilkan terpisah sebagai waktu tunggu administrasi.
+- Menunggu Pembayaran dan Penerbitan SPK bukan stasiun produksi; waktunya ditampilkan terpisah sebagai waktu tunggu administrasi.
 
 ## Data yang perlu dicatat
 
 | Data | Siapa | Di mana |
 |---|---|---|
 | Shift, jam per shift, istirahat & setup | Manager Branch | Pusat Admin → Waktu kerja |
-| Tombol Mulai (waktu tunggu → waktu pengerjaan; berhenti saat kartu digeser) | Operator | Kartu di Board Produksi (Proses Desain, Proses Sublim, Proses Press) |
+| Tombol Mulai (waktu tunggu → waktu pengerjaan; berhenti saat kartu digeser) | Operator | Kartu di Board Produksi (Proses Desain, Proses Sublim, Proses Press). Untuk desain sama dengan memindahkan kartu ke Proses Desain di Board Desain |
 | Operator standar per tahap | Manager Branch | Pusat Admin → Waktu kerja |
 | Hari dengan operator berbeda (opsional) | Manager Branch | Pusat Admin → Jam operator |
 | Kecepatan desain (order/jam), opsional | Manager Branch | Pusat Admin → Waktu kerja |

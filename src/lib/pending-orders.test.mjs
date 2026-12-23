@@ -10,10 +10,10 @@ const makeOrder=(id,extra={})=>({id,spk_code:id,customer:{name:'Customer',phone:
 const event=(id,orderId,stage,kind,occurredAt)=>({id,orderId,spkCode:orderId,stage,kind,occurredAt,actorName:null,customerName:'Customer'})
 
 test('longest stage uses the latest entry after a return and omits unknown timings',()=>{
- const orders=[makeOrder('return'),makeOrder('unknown'),makeOrder('incoming',{board_stage:'incoming',created_at:'2026-09-25T15:30:00Z'})]
+ const orders=[makeOrder('return'),makeOrder('unknown'),makeOrder('design',{board_stage:'design',created_at:'2026-09-25T15:30:00Z'})]
  const history=[event('old','return','printing','entered','2026-09-24T01:00:00Z'),event('new','return','printing','entered','2026-09-25T17:00:00Z')]
  const longest=longestPendingOrders(orders,history,now)
- assert.deepEqual(longest.map(row=>row.order.id),['incoming','return'])
+ assert.deepEqual(longest.map(row=>row.order.id),['design','return'])
  assert.equal(longest[1].milliseconds,30*60000)
 })
 

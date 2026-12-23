@@ -87,7 +87,7 @@ export default function NewOrderPage() {
         {/* Customer Section */}
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
           <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-1">Data Order dan Customer</h3>
-          <p className="text-xs text-slate-500">Kode SPK dibuat otomatis sesuai urutan saat order disimpan.</p>
+          <p className="text-xs text-slate-500">Untuk order yang sudah punya desain: langsung masuk Penerbitan SPK. Belum punya desain? <Link href="/orders/new/desain" className="font-semibold text-brand-600 hover:underline">Tambah Design</Link>. Kode SPK dibuat otomatis.</p>
           <div className="grid grid-cols-1 gap-3">
             <div>
               <label htmlFor="fileTitle" className="mb-1 block text-sm font-medium text-slate-700">Judul File <span className="text-red-500">*</span></label>

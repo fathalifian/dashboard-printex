@@ -23,17 +23,28 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 | [`../schema/16_role_akun.sql`](../schema/16_role_akun.sql) | Role **Manager Branch**, **Customer Service**, dan **Designer**, serta batas akses Operator. |
 | [`../schema/17_hapus_owner_admin.sql`](../schema/17_hapus_owner_admin.sql) | Menghapus role Owner dan Admin. Akun Owner otomatis menjadi **Manager Branch**, akun Admin menjadi **Customer Service**. Login dan password tetap. |
 | [`../schema/18_judul_file_spk_otomatis.sql`](../schema/18_judul_file_spk_otomatis.sql) | Kode SPK otomatis berurutan dan tidak dapat diubah; **judul file** untuk pelacakan internal. Order lama tidak berubah. |
+| [`../schema/19_alur_pra_produksi.sql`](../schema/19_alur_pra_produksi.sql) | Alur pra-produksi: **Proses Desain → Menunggu Pembayaran → Penerbitan SPK → Proses Sublim → Proses Press → Order Selesai**. Status desain (Order Masuk, Proses Desain, Review Customer, Revisi), **Tambah Design**, dan penerbitan SPK dengan kode yang sama. Tahap Order Masuk dihapus; order di dalamnya pindah ke Proses Desain. |
 
-Jalankan berurutan. Bila file 05, 06, 07, 12, 13, 14, atau 16 pernah dijalankan ulang, jalankan lagi file 16, 17, lalu 18 sesudahnya karena ketiganya memperbarui fungsi yang sama. File 18 selalu yang terakhir.
+Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, lalu 19 sesudahnya karena keempatnya memperbarui fungsi yang sama. File 19 selalu yang terakhir.
+
+Selama file 19 belum dijalankan, website tetap dapat dibaca dan order tetap dapat dipindahkan di tahap produksi, tetapi Tambah Design, Tambah Order, status desain, dan Penerbitan SPK ditolak dengan pemberitahuan.
+
+## Alur order
+
+1. **Belum punya desain**: **Tambah Design** (nama customer, estimasi selesai, foto). Order masuk ke Proses Desain dan langsung mendapat kode SPK.
+2. Di **Board Desain** statusnya: Order Masuk, Proses Desain, Review Customer, Revisi, Selesai. Waktu pengerjaan berjalan pada Proses Desain dan Revisi, dan berhenti pada Review Customer. Selesai berarti order pindah ke Menunggu Pembayaran.
+3. Setelah pembayaran diterima, geser kartu ke **Penerbitan SPK** (atau tekan **Terbitkan SPK**) dan isi data produksi. Kode SPK tetap sama.
+4. **Sudah punya desain**: **Tambah Order**. Order langsung masuk ke Penerbitan SPK.
+5. Dari Penerbitan SPK order dilanjutkan ke Proses Sublim, Proses Press, lalu Order Selesai.
 
 ## Role akun
 
 | Fitur | Manager Branch | Customer Service | Designer | Operator |
 |---|---|---|---|---|
-| Board Produksi | Ya | Ya | Ya, ditambah Board Desain dengan foto: Menunggu Desain (Proses Desain yang belum Mulai), Proses Desain (sudah Mulai), Selesai (Menunggu Pembayaran) | Ya, pindah antara Menunggu Pembayaran, Sublim, Press, dan Order Selesai |
+| Board Produksi | Ya | Ya | Ya, ditambah Board Desain dengan foto: Order Masuk, Proses Desain, Review Customer, Revisi, Selesai (Menunggu Pembayaran) | Ya, pindah antara Penerbitan SPK, Sublim, Press, dan Order Selesai |
 | Laporan Arsip | Ya | Ya | Ya | Ya |
 | Detail order dan SPK (PDF) | Ya | Ya | Ya | Hanya melihat, tanpa riwayat aktivitas |
-| Dashboard, Laporan Proses, tambah/edit/hapus order | Ya | Ya | Ya | Tidak |
+| Dashboard, Laporan Proses, Tambah Design, Tambah Order, Penerbitan SPK, edit/hapus order | Ya | Ya | Ya | Tidak |
 | Pengaturan produk, link stok | Ya | Ya | Ya | Tidak |
 | Mesin produksi, waktu kerja | Ya | Tidak | Tidak | Tidak |
 | Akun pengguna | Ya | Tidak | Tidak | Tidak |

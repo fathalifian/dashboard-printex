@@ -20,7 +20,7 @@ export function longestPendingOrders(pending: BoardOrder[], history: ProcessEven
     }
   }
   return pending.flatMap(order => {
-    const since = latestEntry.get(order.id) ?? (order.board_stage === 'incoming' ? Date.parse(order.created_at) : NaN)
+    const since = latestEntry.get(order.id) ?? (order.board_stage === 'design' ? Date.parse(order.created_at) : NaN)
     return Number.isFinite(since) && since <= now.getTime() ? [{order, milliseconds: now.getTime() - since}] : []
   }).sort((a,b) => b.milliseconds-a.milliseconds).slice(0,5)
 }

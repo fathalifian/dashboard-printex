@@ -47,13 +47,17 @@ test('Pusat Admin: each role opens only its own menus', () => {
 })
 
 test('operators must have both move endpoints inside their four stages', () => {
-  const all = ['incoming', 'design', 'design_done', 'printing', 'press', 'done', 'archive']
-  const allowed = ['design_done', 'printing', 'press', 'done']
+  const all = ['design', 'design_done', 'spk', 'printing', 'press', 'done', 'archive']
+  const allowed = ['spk', 'printing', 'press', 'done']
   for (const from of all) {
     assert.equal(access.canDragStage('operator', from), allowed.includes(from))
     for (const to of all) assert.equal(access.canMoveBetweenStages('operator', from, to), allowed.includes(from) && allowed.includes(to), `${from} -> ${to}`)
   }
   assert.equal(access.canManageOrders('operator'), false)
+  for (const path of ['/orders/new/desain', '/orders/abc/terbitkan', '/orders/abc/edit']) {
+    assert.equal(access.canAccessPage('operator', path), false, path)
+    assert.equal(access.canAccessPage('designer', path), true, path)
+  }
   for (const role of ['manager']) assert.equal(access.canManageUsers(role), true)
   for (const role of ['customer_service', 'designer', 'operator']) { assert.equal(access.canManageUsers(role), false); assert.equal(access.canManageProduction(role), false) }
   for (const role of ['manager', 'customer_service', 'designer']) for (const from of all) for (const to of all) assert.equal(access.canMoveBetweenStages(role, from, to), true)

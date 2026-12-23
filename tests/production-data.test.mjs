@@ -34,8 +34,11 @@ async function create(id, productionType, meter) {
 async function move(id, code) {
   await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['move', id, await version(id), { code }])
 }
+// Orders with full data start at Penerbitan SPK; design orders start at Proses Desain.
+async function createDesign(id) {
+  await db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', id, { design: true, customerName: 'Customer ' + id.slice(-2), dueDate: today }])
+}
 async function toPrinting(id, machineName) {
-  await move(id, 'DESIGN_DONE')
   await db.query('SELECT printex_set_print_machine($1,$2,$3,true)', [id, await version(id), await machine(machineName)])
 }
 
@@ -49,7 +52,7 @@ test('setup seeds one location: four machines, standard working time and crew, n
   assert.equal(await one(`SELECT to_regclass('public.branches') AS t`).then(row => row.t), null)
   await as(owner)
   const status = (await one('SELECT printex_online_status() AS s')).s
-  assert.equal(status.schema_version, 11)
+  assert.equal(status.schema_version, 12)
   assert.equal(status.daily_summaries_enabled, true)
 })
 
@@ -75,7 +78,6 @@ test('print machine must match the material; runs are one per order and per mach
   await as(owner)
   const sublim = 'bbbbbbbb-0000-4000-8000-000000000001', dtf = 'bbbbbbbb-0000-4000-8000-000000000002', other = 'bbbbbbbb-0000-4000-8000-000000000003'
   await create(sublim, 'Sublim', 40); await create(dtf, 'DTF', 6); await create(other, 'Jersey', 10)
-  await move(dtf, 'DESIGN_DONE')
   await assert.rejects(db.query('SELECT printex_set_print_machine($1,$2,$3,true)', [dtf, await version(dtf), await machine('Fedar 1')]), /DTF hanya dapat dicetak di mesin DTF/)
   await db.query('SELECT printex_set_print_machine($1,$2,$3,true)', [dtf, await version(dtf), await machine('DTF 1')])
   await toPrinting(sublim, 'Fedar 1'); await toPrinting(other, 'Fedar 1')
@@ -143,42 +145,48 @@ test('daily reports: output and intake per day, details, rename refresh and reta
   await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['delete', id, await version(id), {}])
   result = await report()
   assert.equal(total(result.rows, 'intake').count, 2)
-  assert.equal(total(result.rows, 'process', 'DESIGN_DONE').count, 3, 'Milestone of the deleted order is retained')
+  assert.equal(total(result.rows, 'process', 'SPK').count, 3, 'Milestone of the deleted order is retained')
   await as(operator)
   await assert.rejects(db.query('SELECT * FROM report_daily_summaries'), /permission denied/, 'Summary tables are read only through the RPC')
 })
 
 after(async () => { await db.close() })
 
-test('Mulai works in Desain without a machine, once per stage visit; moving the card ends the work time', async () => {
+test('design work time runs in Proses Design and Revisi, pauses during the review and ends when the card moves on', async () => {
   await as(owner)
   const design = 'bbbbbbbb-0000-4000-8000-000000000004'
-  await create(design, 'Sublim', 5)
+  const status = async value => db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['design', design, await version(design), { status: value }])
+  const runs = async () => (await db.query('SELECT ended_at IS NULL AS open FROM print_runs WHERE order_id=$1 ORDER BY started_at,ended_at NULLS LAST', [design])).rows.map(row => row.open)
+  await createDesign(design)
   await as(operator)
-  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /Mulai hanya untuk order di Proses Desain/)
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /tidak dapat mengerjakan desain/)
   await as(owner)
-  await move(design, 'DESIGN')
-  await as(operator)
   await db.query('SELECT printex_start_run($1)', [design])
+  assert.equal((await one('SELECT design_status FROM orders WHERE id=$1', [design])).design_status, 'process', 'Mulai moves the design to Proses Design')
   assert.equal((await one(`SELECT machine_id FROM print_runs WHERE order_id=$1 AND stage='design'`, [design])).machine_id, null)
-  await db.query('SELECT printex_finish_run($1)', [design])
-  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /sudah dimulai/)
-  await as(owner)
-  await move(design, 'ORDER_IN'); await move(design, 'DESIGN')
-  await as(operator)
-  await db.query('SELECT printex_start_run($1)', [design])
-  await as(owner)
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /sedang berjalan/)
+  await status('review')
+  assert.deepEqual(await runs(), [false])
+  await assert.rejects(db.query('SELECT printex_start_run($1)', [design]), /direview customer/)
+  await status('revision')
+  assert.deepEqual(await runs(), [false, true])
+  await assert.rejects(status('selesai'), /tidak valid/)
+  await move(design, 'DESIGN_DONE')
+  assert.deepEqual(await runs(), [false, false])
+  await assert.rejects(status('process'), /hanya dapat diubah di Proses Desain/)
+  await move(design, 'DESIGN')
+  assert.equal((await one('SELECT design_status FROM orders WHERE id=$1', [design])).design_status, 'revision', 'A design sent back continues in Revisi')
   await move(design, 'DESIGN_DONE')
   assert.equal((await one('SELECT count(*)::int AS n FROM print_runs WHERE order_id=$1 AND ended_at IS NULL', [design])).n, 0)
   const result = (await one('SELECT printex_efficiency_inputs($1,$1) AS r', [today])).r
-  assert.ok(result.runs.every(row => row.stage !== 'design' || Number(row.meter) === 10), 'Design runs never count as machine runs on the client')
+  assert.ok(result.runs.every(row => row.stage !== 'design' || Number(row.meter) === 0), 'Design runs never count as machine runs on the client')
 })
 
 test('the archive report finds an order by its file title and returns the title', async () => {
   await as(owner)
   const id = 'bbbbbbbb-0000-4000-8000-000000000042'
   await create(id, 'DTF', 3)
-  for (const code of ['DESIGN', 'DESIGN_DONE', 'PRINTING', 'PRESS', 'DONE']) await move(id, code)
+  for (const code of ['PRINTING', 'PRESS', 'DONE']) await move(id, code)
   await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['archive', id, await version(id), { deliveryMethod: 'received' }])
   await one('SELECT printex_daily_report($1,$1) AS r', [today])
   const find = async text => (await one("SELECT printex_report_details($1,$1,'archive','',0,50,$2) AS r", [today, text])).r

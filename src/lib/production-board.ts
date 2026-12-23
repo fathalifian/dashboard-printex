@@ -2,28 +2,31 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { jakartaDate, PROCESS_STAGES, type ProcessEvent } from '@/lib/process-metrics'
+import { DESIGN_STATUSES, jakartaDate, PROCESS_STAGES, type DesignStatus, type ProcessEvent } from '@/lib/process-metrics'
 import { ACCESS_SCHEMA_VERSION, canManageOrders, canMoveBetweenStages, normalizeRole } from '@/lib/access-control'
 import { ORDER_PHOTO_BUCKET, compressOrderPhoto } from '@/lib/order-photo'
 
 export type BoardStageId = typeof PROCESS_STAGES[number]
 export type DeliveryMethod = 'pickup' | 'delivery' | 'received'
 export const BOARD_STAGE_META: Record<BoardStageId, {code:string;name:string;color:string;orderState:string}> = {
-  incoming:{code:'ORDER_IN',name:'Order Masuk',color:'slate',orderState:'active'},
   design:{code:'DESIGN',name:'Proses Desain',color:'red',orderState:'active'},
   design_done:{code:'DESIGN_DONE',name:'Menunggu Pembayaran',color:'blue',orderState:'active'},
+  spk:{code:'SPK',name:'Penerbitan SPK',color:'teal',orderState:'active'},
   printing:{code:'PRINTING',name:'Proses Sublim',color:'amber',orderState:'active'},
   press:{code:'PRESS',name:'Proses Press',color:'violet',orderState:'active'},
   done:{code:'DONE',name:'Order Selesai',color:'emerald',orderState:'completed'},
   archive:{code:'ARCHIVE',name:'Order Diterima Customer',color:'slate',orderState:'completed'},
 }
 export type OrderEditInput = {fileTitle?:string|null;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;customerType:string;orderDate:string;dueDate:string;notes:string}
+/** A design order has only these until its SPK is issued: no production type, meters or fabric yet. */
+export type DesignOrderInput = {customerName:string;dueDate:string;notes?:string}
 export type BoardOrder = {
   id:string;spk_code:string;customer:{name:string;phone:string};production_type:string;meter:number;paper_width?:string|null;fabric_type?:string|null;/** Undefined while the database lacks schema/18. */file_title?:string|null;customer_type:string;
   order_state:string;current_step:{code:string;name:string};order_date:string;due_at:string;notes:string;created_at:string;
+  /** Column on the design board; only meaningful while board_stage is 'design'. */design_status:DesignStatus;
   board_stage:BoardStageId;color_token:string;version:number;photo_path:string|null;print_machine_id?:string|null;archive:{archivedAt:string;deliveryMethod:DeliveryMethod;finalizedAt?:string}|null
 }
-type Connection = {reportSummariesEnabled?:boolean;loadingRows?:number;dataLoading?:boolean;scopedLoading?:boolean;dataRange?:{start:string;end:string};syncMode?:'incremental'|'full';lastSyncedAt?:number;state:'loading'|'ready'|'error';realtime:boolean;busy:boolean;error:string;profile:{id:string;full_name:string;role:string}|null}
+type Connection = {/** The database still lacks schema/19: reading works, the new steps do not. */outdated?:boolean;reportSummariesEnabled?:boolean;loadingRows?:number;dataLoading?:boolean;scopedLoading?:boolean;dataRange?:{start:string;end:string};syncMode?:'incremental'|'full';lastSyncedAt?:number;state:'loading'|'ready'|'error';realtime:boolean;busy:boolean;error:string;profile:{id:string;full_name:string;role:string}|null}
 const INITIAL_CONNECTION: Connection = {state:'loading',realtime:false,busy:false,error:'',profile:null}
 const EMPTY_ORDERS: BoardOrder[] = []
 const EMPTY_HISTORY: ProcessEvent[] = []
@@ -107,6 +110,7 @@ export function selectDataOrder(id:string|null) {
     void refreshOnlineData().catch(() => {})
   }
 }
+export const FLOW_UPDATE = 'Alur baru (Proses Desain, Menunggu Pembayaran, Penerbitan SPK) memerlukan database terbaru. Jalankan supabase/schema/19_alur_pra_produksi.sql di Supabase SQL Editor (tidak menghapus data), lalu muat ulang halaman.'
 const OLD_DATABASE = 'Kode SPK otomatis dan judul file memerlukan database terbaru. Jalankan supabase/schema/18_judul_file_spk_otomatis.sql di Supabase SQL Editor.'
 export function errorMessage(error: unknown) {
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
@@ -218,9 +222,11 @@ async function fetchSnapshot() {
   const [orderRows,customers,steps,eventRows] = snapshots
   const stepMap = new Map(steps.map(step => [step.id,step]))
   const customerMap = new Map(customers.map(customer => [customer.id,customer]))
-  if(PROCESS_STAGES.some(stage => !steps.some(step=>step.code===BOARD_STAGE_META[stage].code))) throw new Error('Tahapan produksi belum lengkap. Jalankan supabase/SETUP.sql.')
+  if(PROCESS_STAGES.some(stage => !(connection.outdated&&stage==='spk') && !steps.some(step=>step.code===BOARD_STAGE_META[stage].code))) throw new Error('Tahapan produksi belum lengkap. Jalankan supabase/SETUP.sql.')
   const stageFromStep = (id: unknown): BoardStageId => {
-    const found = PROCESS_STAGES.find(stage=>BOARD_STAGE_META[stage].code===stepMap.get(id)?.code)
+    const code = stepMap.get(id)?.code
+    // Before schema/19 an order waited in Order Masuk, now the first column of the design board.
+    const found = connection.outdated&&code==='ORDER_IN' ? 'design' : PROCESS_STAGES.find(stage=>BOARD_STAGE_META[stage].code===code)
     if(!found) throw new Error('Ada order/riwayat dengan tahap tidak valid. Periksa database.')
     return found
   }
@@ -234,7 +240,7 @@ async function fetchSnapshot() {
     const stage=stageFromStep(row.current_step_id), meta=BOARD_STAGE_META[stage], customer=customerMap.get(row.customer_id)
     return {id:String(row.id),spk_code:String(row.spk_code),customer:{name:String(customer?.name??''),phone:String(customer?.phone??'')},
       production_type:String(row.production_type),meter:Number(row.meter),paper_width:row.paper_width == null ? null : String(Number(row.paper_width)),fabric_type:row.fabric_type == null ? null : String(row.fabric_type),file_title:row.file_title as string|null|undefined,customer_type:String(row.customer_type),order_state:meta.orderState,
-      current_step:{code:meta.code,name:meta.name},board_stage:stage,color_token:meta.color,order_date:String(row.order_date),due_at:String(row.due_at??''),
+      current_step:{code:meta.code,name:meta.name},board_stage:stage,design_status:DESIGN_STATUSES.find(status=>status===row.design_status)??'incoming',color_token:meta.color,order_date:String(row.order_date),due_at:String(row.due_at??''),
       notes:String(row.notes??''),created_at:String(row.created_at),version:Number(row.version),photo_path:row.photo_path?String(row.photo_path):null,print_machine_id:row.print_machine_id?String(row.print_machine_id):null,
       archive:row.archived_at?{archivedAt:String(row.archived_at),deliveryMethod:row.delivery_method as DeliveryMethod,finalizedAt:row.archive_finalized_at?String(row.archive_finalized_at):undefined}:null}
   })
@@ -332,8 +338,9 @@ async function start() {
     setConnection({profile:{...profile,role}})
     const {data:ready,error:setupError}=await readRequest(db().rpc('printex_online_status'))
     // An older structure (including the multi-branch one) reports another schema version.
-    if(setupError||ready?.schema_version!==ACCESS_SCHEMA_VERSION) throw new Error('Struktur database Supabase belum diperbarui. Jalankan supabase/schema/12_pengaturan_produk.sql lalu supabase/schema/13_jenis_kain.sql di Supabase SQL Editor (tidak menghapus data), lalu muat ulang halaman.')
-    setConnection({reportSummariesEnabled:ready.daily_summaries_enabled===true})
+    const outdated=ready?.schema_version===ACCESS_SCHEMA_VERSION-1
+    if(setupError||(ready?.schema_version!==ACCESS_SCHEMA_VERSION&&!outdated)) throw new Error('Struktur database Supabase belum diperbarui. Jalankan berkas supabase/schema yang belum dijalankan, berurutan sampai 19_alur_pra_produksi.sql, di Supabase SQL Editor (tidak menghapus data), lalu muat ulang halaman.')
+    setConnection({outdated,reportSummariesEnabled:ready.daily_summaries_enabled===true})
     const requiredTables=['orders','customers','production_steps','process_history','profiles']
     if(requiredTables.some(table=>!ready.realtime_tables?.includes(table))) throw new Error('Realtime belum diaktifkan untuk seluruh tabel.')
     realtimeEnabled = true
@@ -364,9 +371,11 @@ async function mutate(action:string,id:string,data:unknown={}) {
     const code = data && typeof data === 'object' && 'code' in data ? data.code : null
     const target = PROCESS_STAGES.find(stage => BOARD_STAGE_META[stage].code === code)
     if (action !== 'move' || !order || !target || !canMoveBetweenStages(connection.profile?.role, order.board_stage, target)) {
-      throw new Error('Operator hanya dapat memindahkan order di area Menunggu Pembayaran, Sublim, Press, dan Order Selesai.')
+      throw new Error('Operator hanya dapat memindahkan order di area Penerbitan SPK, Sublim, Press, dan Order Selesai.')
     }
   }
+  const target = data && typeof data === 'object' && 'code' in data ? data.code : null
+  if (connection.outdated && (['create','issue','design'].includes(action) || target === 'SPK' || target === 'DESIGN')) throw new Error(FLOW_UPDATE)
   setConnection({busy:true,error:''})
   try {
     const {error}=await db().rpc('printex_mutate_order',{p_action:action,p_order_id:id,p_expected_version:order?.version??null,p_data:data})
@@ -375,9 +384,17 @@ async function mutate(action:string,id:string,data:unknown={}) {
     await refreshOnlineData()
   } catch(error) {setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
 }
+/** An order that already has its design: starts at Penerbitan SPK. */
 export async function addOrder(input:OrderEditInput,id=crypto.randomUUID()){
   // The database numbers the SPK. The empty code makes a database without schema/18 refuse instead of dropping the file title.
   await mutate('create',id,{...input,spkCode:''});return orders.find(order=>order.id===id)}
+/** An order that still needs a design: starts in Order Masuk of the design board. */
+export async function addDesignOrder(input:DesignOrderInput,id=crypto.randomUUID()){
+  await mutate('create',id,{...input,design:true});return orders.find(order=>order.id===id)}
+export async function updateDesignOrder(id:string,input:DesignOrderInput){await mutate('edit',id,input)}
+/** Fills in the production data of a paid design and moves it to Penerbitan SPK under the same SPK code. */
+export async function issueSpk(id:string,input:OrderEditInput){await mutate('issue',id,input)}
+export async function setDesignStatus(id:string,status:DesignStatus){await mutate('design',id,{status})}
 export async function updateOrder(id:string,input:OrderEditInput){
   if(orders.some(order=>order.id===id&&order.file_title===undefined)&&input.fileTitle)throw new Error(OLD_DATABASE)
   // The code cannot change; it is sent for databases without schema/18, which require it.
@@ -386,13 +403,13 @@ export async function deleteOrder(id:string){await mutate('delete',id)}
 export function canMoveOrder(from:BoardStageId,to:BoardStageId,productionType:string){
   if(from==='archive'||to==='archive'||from===to)return false
   return Math.abs(PROCESS_STAGES.indexOf(to)-PROCESS_STAGES.indexOf(from))===1
-    || (from==='incoming'&&to==='design_done')
     || (from==='printing'&&to==='done'&&productionType==='DTF')
 }
-export async function moveOrderToStage(id:string,stage:BoardStageId){
+/** `designStatus` picks the design board column when an order goes back to Proses Desain; otherwise it lands in Revisi. */
+export async function moveOrderToStage(id:string,stage:BoardStageId,designStatus?:DesignStatus){
   const order=orders.find(item=>item.id===id)
   if(!order||order.board_stage==='archive'||stage==='archive'||!PROCESS_STAGES.includes(stage)||!canMoveBetweenStages(connection.profile?.role,order.board_stage,stage)||!canMoveOrder(order.board_stage,stage,order.production_type))return false
-  await mutate('move',id,{code:BOARD_STAGE_META[stage].code});return true
+  await mutate('move',id,{code:BOARD_STAGE_META[stage].code,...(designStatus&&{designStatus})});return true
 }
 /** Assigns the print machine; with move=true the order enters Proses Sublim in the same transaction. */
 export async function setPrintMachine(id:string,machineId:string,move:boolean){

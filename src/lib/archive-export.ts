@@ -9,11 +9,11 @@ export type ArchiveOrder = {
 }
 
 export const STAGE_LABEL: Record<ProcessStage, string> = {
-  incoming: 'Order Masuk', design: 'Desain', design_done: 'Menunggu Pembayaran', printing: 'Cetak',
+  design: 'Desain', design_done: 'Menunggu Pembayaran', spk: 'Penerbitan SPK', printing: 'Cetak',
   press: 'Press', done: 'Order Selesai', archive: 'Diterima Customer',
 }
-export const ENTRY_STAGES = ['incoming', 'design', 'design_done', 'printing', 'press', 'done'] as const
-export const TIMED_STAGES = ['design', 'design_done', 'printing', 'press'] as const
+export const ENTRY_STAGES = ['design', 'design_done', 'spk', 'printing', 'press', 'done'] as const
+export const TIMED_STAGES = ['design', 'design_done', 'spk', 'printing', 'press'] as const
 const DELIVERY_LABEL: Record<string, string> = { pickup: 'Diambil', delivery: 'Dikirim', received: 'Diterima' }
 
 export type ArchiveSummary = {
@@ -44,7 +44,7 @@ export function archiveRecords(orders: ArchiveOrder[], history: ProcessEvent[]) 
     const firstEntry = (stage: ProcessStage) => events.find(event => event.kind === 'entered' && event.stage === stage)?.occurredAt ?? null
     const timing = orderTiming({ id: order.id, created_at: order.order_date, board_stage: 'archive', archive: order.archive }, events, Date.now())
     const entered = events.filter(event => event.kind === 'entered')
-    const incoming = firstEntry('incoming')
+    const created = entered[0]?.occurredAt // Proses Desain, or Penerbitan SPK for an order that already had its design.
     summaries.push({
       spk: order.spk_code, customer: order.customer.name, productionType: order.production_type, meter: Number(order.meter),
       paperWidth: order.paper_width == null ? null : Number(order.paper_width), priority: order.customer_type === 'priority',
@@ -54,7 +54,7 @@ export function archiveRecords(orders: ArchiveOrder[], history: ProcessEvent[]) 
       delivery: DELIVERY_LABEL[order.archive?.deliveryMethod ?? ''] ?? '',
       durations: Object.fromEntries(TIMED_STAGES.map(stage => [stage, timing.stages[stage].visited ? timing.stages[stage].milliseconds : null])) as ArchiveSummary['durations'],
       productionMilliseconds: timing.totalMilliseconds,
-      totalMilliseconds: incoming && order.archive ? Math.max(0, Date.parse(order.archive.archivedAt) - Date.parse(incoming)) : null,
+      totalMilliseconds: created && order.archive ? Math.max(0, Date.parse(order.archive.archivedAt) - Date.parse(created)) : null,
       returns: events.filter(event => event.kind === 'returned').length,
     })
     entered.forEach((event, index) => {

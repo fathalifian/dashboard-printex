@@ -6,7 +6,7 @@ Realtime memberi notifikasi perubahan dan aplikasi mengambil ulang data dari dat
 
 - Order memiliki satu ID permanen meskipun SPK atau nama customer berubah.
 - Perpindahan hanya satu tahap maju atau mundur. Trigger database mencatat riwayat dalam transaksi yang sama.
-- Laporan dibuka pada Order Masuk, periode Hari Ini, zona waktu Asia/Jakarta.
+- Laporan dibuka pada Proses Desain, periode Hari Ini, zona waktu Asia/Jakarta.
 - Masuk dan selesai dihitung dari kejadian pertama per order dan tahap sebelum penyaringan tanggal. Perpindahan berulang tidak menggandakan laporan.
 - Revisi tidak ditampilkan sebagai metrik penyelesaian.
 - Order belum selesai tetap tersedia keesokan hari tanpa reset otomatis.
@@ -17,9 +17,9 @@ Lihat ONLINE_SETUP.md untuk setup database. Migrasi 0009 menghapus endpoint impo
 
 ## Timer dan durasi produksi
 
-Timer dimulai pada catatan masuk pertama ke Proses Desain atau Menunggu Pembayaran, dan berhenti pada catatan masuk pertama ke Order Selesai. Tidak menggunakan tanggal pembuatan order atau tanggal diterima customer sebagai pengganti timestamp yang hilang. Data yang tidak lengkap ditampilkan sebagai belum tercatat.
+Timer dimulai pada catatan masuk pertama ke Proses Desain, atau ke Penerbitan SPK untuk order yang sudah punya desain, dan berhenti pada catatan masuk pertama ke Order Selesai. Tidak menggunakan tanggal pembuatan order atau tanggal diterima customer sebagai pengganti timestamp yang hilang. Data yang tidak lengkap ditampilkan sebagai belum tercatat.
 
-Order Masuk tidak menampilkan timer berjalan. Tahap yang dihitung: Desain, Menunggu Pembayaran, Sublim, dan Press. Tahap dilewati tidak diberi durasi. Kunjungan ulang sebelum penyelesaian pertama dijumlahkan; total tetap durasi kalender antara awal dan akhir produksi, termasuk malam dan hari libur. Setelah penyelesaian pertama, total terkunci meskipun kartu dipindahkan kembali.
+Tahap yang dihitung: Desain, Menunggu Pembayaran, Penerbitan SPK, Sublim, dan Press. Waktu pengerjaan desain dicatat pada status Proses Desain dan Revisi, dan berhenti selama Review Customer; beberapa kali pengerjaan dalam satu kunjungan dijumlahkan. Tahap dilewati tidak diberi durasi. Kunjungan ulang sebelum penyelesaian pertama dijumlahkan; total tetap durasi kalender antara awal dan akhir produksi, termasuk malam dan hari libur. Setelah penyelesaian pertama, total terkunci meskipun kartu dipindahkan kembali.
 
 Board menampilkan total produksi pada Order Selesai dan Order Diterima Customer. Detail order menampilkan rincian tahap produksi. Rata-rata total laporan memakai tanggal masuk Order Selesai dan mengecualikan order yang belum memiliki waktu awal/akhir. Rata-rata tahap mengikuti tanggal keluar terakhir di dalam jendela produksi.
 

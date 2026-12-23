@@ -22,7 +22,7 @@ const fieldClass = 'rounded-xl border border-slate-200 bg-white px-3 py-2.5 text
 function ProcessReportDetail({ range, onRangeChange }: { range: DateRange; onRangeChange: (r: DateRange) => void }) {
   const orders = useAllOrders()
   const history = useProcessHistory()
-  const [stage, setStage] = useState<ProcessStage>('incoming')
+  const [stage, setStage] = useState<ProcessStage>('design')
 
   const { start, end } = range
   const isArchive = stage === 'archive'

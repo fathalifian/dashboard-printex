@@ -30,6 +30,12 @@ const input={customerName:'Test Customer',productionType:'DTF',meter:20,customer
 const id='11111111-0000-4000-8000-000000000001'
 async function mutate(action,data={},version=null,orderId=id) { return db.query('SELECT public.printex_mutate_order($1,$2,$3,$4)',[action,orderId,version,data]) }
 async function order(){return (await db.query('SELECT * FROM orders WHERE id=$1',[id])).rows[0]}
+// A design order starts at Proses Desain; its SPK is issued from Menunggu Pembayaran. An order with full data starts at Penerbitan SPK.
+const designInput={design:true,customerName:'Test Customer',dueDate:'2026-09-09'}
+async function advance(code,orderId=id) {
+  const row=(await db.query('SELECT * FROM orders WHERE id=$1',[orderId])).rows[0]
+  return code==='SPK'&&row.production_type===''?mutate('issue',input,row.version,orderId):mutate('move',{code},row.version,orderId)
+}
 
 test('scoped snapshot keeps active orders, period archives and full histories without old unrelated archives',async()=>{
  await db.exec('BEGIN; RESET ROLE;')
@@ -43,7 +49,7 @@ test('scoped snapshot keeps active orders, period archives and full histories wi
    await db.query(`INSERT INTO orders(id,spk_code,customer_id,production_type,meter,current_step_id,order_date,
     archived_at,archive_finalized_at,delivery_method)
     VALUES($1,$2,$3,'DTF',10,(SELECT id FROM production_steps WHERE code=$4),'2026-01-01',$5,$5,$6)`,
-    [orderId,'SCOPE-'+i,customer,i===0?'ORDER_IN':'ARCHIVE',finalized,finalized?'pickup':null])
+    [orderId,'SCOPE-'+i,customer,i===0?'SPK':'ARCHIVE',finalized,finalized?'pickup':null])
   }
   await db.query('DELETE FROM process_history WHERE order_id=ANY($1::uuid[])',[ids])
   for(const [i,orderId] of ids.entries()){
@@ -115,11 +121,8 @@ test('compact transitions keep timing destinations and received orders finalize 
  await db.exec('BEGIN')
  try {
   const compact='bbbbbbbb-0000-4000-8000-000000000001'
-  await mutate('create',input,null,compact)
-  for(const code of ['DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE']) {
-   const row=(await db.query('SELECT * FROM orders WHERE id=$1',[compact])).rows[0]
-   await mutate('move',{code},row.version,compact)
-  }
+  await mutate('create',designInput,null,compact)
+  for(const code of ['DESIGN_DONE','SPK','PRINTING','PRESS','DONE']) await advance(code,compact)
   const entries=(await db.query('SELECT * FROM process_history WHERE order_id=$1',[compact])).rows
   assert.equal(entries.length,6,'Initial anchor and one row per transition')
   assert.equal(entries.filter(e=>e.event_kind==='entered').length,1)
@@ -142,17 +145,15 @@ test('compact transitions keep timing destinations and received orders finalize 
 })
 
 test('database schema, RLS, transactional CRUD, versions and archive lifecycle',async()=>{
-  await mutate('create',input)
+  await mutate('create',designInput)
   let row=await order()
   assert.equal(row.order_state,'active')
   assert.equal((await db.query('SELECT count(*)::int AS count FROM process_history')).rows[0].count,1)
-  await mutate('create',input)
+  await mutate('create',designInput)
   assert.equal((await db.query('SELECT count(*)::int AS count FROM orders')).rows[0].count,1)
   await assert.rejects(()=>mutate('move',{code:'DONE'},row.version),/previous or next/)
   assert.equal((await order()).version,1)
-  for(const code of ['DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE']) {
-    row=await order();await mutate('move',{code},row.version)
-  }
+  for(const code of ['DESIGN_DONE','SPK','PRINTING','PRESS','DONE']) await advance(code)
   row=await order();assert.equal(row.order_state,'completed')
   await assert.rejects(()=>mutate('edit',{...input,spkCode:'SPK-X'},1),/perangkat lain/)
   await mutate('archive',{deliveryMethod:'pickup'},row.version)
@@ -193,24 +194,23 @@ test('bundled setup equals the schema files and refuses a database that already 
   assert.deepEqual(profile,{role:'manager',is_active:true})
 })
 
-test('optional design and DTF Press skips create no events for skipped stages',async()=>{
+test('direct SPK orders and DTF Press skips create no events for skipped stages',async()=>{
   await db.exec('RESET ROLE; SET ROLE authenticated')
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[admin])
   for(const productionType of ['DTF','Sublim']) {
     const key=productionType==='DTF'?'aaaaaaaa-0000-4000-8000-000000000001':'aaaaaaaa-0000-4000-8000-000000000002'
     await mutate('create',{...input,productionType},null,key)
-    await mutate('move',{code:'DESIGN_DONE'},1,key)
-    await mutate('move',{code:'PRINTING'},2,key)
-    if(productionType==='DTF') await mutate('move',{code:'DONE'},3,key)
+    await mutate('move',{code:'PRINTING'},1,key)
+    if(productionType==='DTF') await mutate('move',{code:'DONE'},2,key)
     else {
-      await assert.rejects(()=>mutate('move',{code:'DONE'},3,key),/previous or next/)
-      await mutate('move',{code:'PRESS'},3,key)
-      await mutate('move',{code:'DONE'},4,key)
+      await assert.rejects(()=>mutate('move',{code:'DONE'},2,key),/previous or next/)
+      await mutate('move',{code:'PRESS'},2,key)
+      await mutate('move',{code:'DONE'},3,key)
     }
     // Compact history: entering a stage is the next_step of the previous transition.
     const events=(await db.query(`SELECT s.code,h.event_kind FROM process_history h JOIN production_steps s ON s.id=h.step_id WHERE h.order_id=$1
       UNION ALL SELECT n.code,'entered' FROM process_history h JOIN production_steps n ON n.id=h.next_step_id WHERE h.order_id=$1`,[key])).rows
-    assert.ok(events.every(event=>event.code!=='DESIGN'))
+    assert.ok(events.every(event=>!event.code.startsWith('DESIGN')))
     assert.equal(events.filter(event=>event.code==='PRESS').length,productionType==='DTF'?0:2)
   }
 })
@@ -245,9 +245,9 @@ test('hard deletion removes Auth and profile while preserving finalized orders a
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[owner])
   await db.exec('SET ROLE authenticated')
   await mutate('create',input,null,key)
-  for(const [index,code] of ['DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE'].entries()) await mutate('move',{code},index+1,key)
-  await mutate('archive',{deliveryMethod:'pickup'},6,key)
-  await mutate('finish',{},7,key)
+  for(const [index,code] of ['PRINTING','PRESS','DONE'].entries()) await mutate('move',{code},index+1,key)
+  await mutate('archive',{deliveryMethod:'pickup'},4,key)
+  await mutate('finish',{},5,key)
   const before=(await db.query('SELECT * FROM orders WHERE id=$1',[key])).rows[0]
   const historyBefore=(await db.query('SELECT count(*)::int AS n FROM process_history WHERE order_id=$1',[key])).rows[0].n
   await db.exec('RESET ROLE')
@@ -267,19 +267,19 @@ test('operator permissions are enforced by RPC and RLS across every board stage'
   await db.query('UPDATE profiles SET is_active=true WHERE id=$1',[operator])
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[admin])
   await db.exec('SET ROLE authenticated')
-  const codes=['ORDER_IN','DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE','ARCHIVE']
+  const codes=['DESIGN','DESIGN_DONE','SPK','PRINTING','PRESS','DONE','ARCHIVE']
   const rows=[]
   for(let i=0;i<codes.length;i++) {
     const key=`cccccccc-0000-4000-8000-${String(i+1).padStart(12,'0')}`
-    await mutate('create',input,null,key)
-    for(let step=1;step<=Math.min(i,5);step++) await mutate('move',{code:codes[step]},step,key)
+    await mutate('create',designInput,null,key)
+    for(let step=1;step<=Math.min(i,5);step++) await advance(codes[step],key)
     if(i===6) await mutate('archive',{deliveryMethod:'pickup'},6,key)
     rows.push((await db.query('SELECT * FROM orders WHERE id=$1',[key])).rows[0])
   }
   await db.query(`SELECT set_config('request.jwt.claim.sub',$1,false)`,[operator])
   assert.equal((await db.query('SELECT * FROM orders WHERE id=ANY($1::uuid[])',[rows.map(row=>row.id)])).rows.length,7)
   assert.equal((await db.query('SELECT * FROM profiles')).rows.length,1)
-  for(const action of ['create','edit','delete','archive','finish']) {
+  for(const action of ['create','edit','issue','design','delete','archive','finish']) {
     await assert.rejects(()=>mutate(action,{...input,spkCode:'FORGED',role:'owner'},rows[0].version,rows[0].id),error=>error.code==='42501')
   }
   await assert.rejects(()=>db.query('SELECT * FROM public.printex_list_users()'),error=>error.code==='42501')
@@ -397,7 +397,7 @@ test('optional photos enforce private storage, ownership roles, concurrency, and
   await link(null, 3)
   assert.equal((await row()).photo_path, null)
   await link(replacement, 4)
-  for (const code of ['DESIGN_DONE','PRINTING','DONE']) await mutate('move', { code }, (await row()).version, orderId)
+  for (const code of ['PRINTING','DONE']) await mutate('move', { code }, (await row()).version, orderId)
   await mutate('archive', { deliveryMethod: 'pickup' }, (await row()).version, orderId)
   await assert.rejects(async () => link(null, (await row()).version), /arsip/)
   assert.equal((await row()).photo_path, replacement)
@@ -582,7 +582,7 @@ test('order activity records who created, edited, moved and deleted an order; on
  const row=async()=> (await db.query('SELECT * FROM orders WHERE id=$1',[activityId])).rows[0]
  await mutate('create',{...input,customerName:'Riwayat Lama'},null,activityId)
  await mutate('edit',{...input,fileTitle:'baru.cdr',customerName:'Riwayat Baru',meter:25,notes:'cek warna'},(await row()).version,activityId)
- await mutate('move',{code:'DESIGN'},(await row()).version,activityId)
+ await mutate('move',{code:'DESIGN_DONE'},(await row()).version,activityId)
  const log=async()=> (await db.query('SELECT action,changes,actor_name FROM order_activity WHERE order_identity=$1 ORDER BY occurred_at,action',[activityId])).rows
  const before=await log()
  assert.deepEqual(before.map(item=>item.action).sort(),['create','edit','edit','move'])
@@ -592,7 +592,7 @@ test('order activity records who created, edited, moved and deleted an order; on
  assert.deepEqual(edits.file_title,[null,'baru.cdr'])
  assert.equal(Number(edits.meter[1]),25)
  assert.ok(!('version' in edits))
- assert.equal(before.find(item=>item.action==='move').changes.stage.at(-1),'Proses Desain')
+ assert.equal(before.find(item=>item.action==='move').changes.stage.at(-1),'Menunggu Pembayaran')
  await mutate('delete',{},(await row()).version,activityId)
  assert.equal((await log()).at(-1).action,'delete')
  // Operators and anonymous visitors cannot read the log; nobody can write it directly.

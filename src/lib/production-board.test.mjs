@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 
-const codes=['ORDER_IN','DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE','ARCHIVE']
+const codes=['DESIGN','DESIGN_DONE','SPK','PRINTING','PRESS','DONE','ARCHIVE']
 function backend(incremental = false, scoped = false, summaries = false) {
   const state={orders:[],customers:[],production_steps:codes.map((code,index)=>({id:String(index),code})),process_history:[],profiles:[{id:'user',full_name:'Admin',role:'manager',is_active:true}]}
   let revision=0
@@ -65,7 +65,7 @@ function backend(incremental = false, scoped = false, summaries = false) {
         seen.clear();for(const [key,value] of current)seen.set(key,value)
         return {data:{cursor:String(revision),changes:args.p_after===null?[]:[...changes.values()].filter(change=>change.revision>Number(args.p_after))}}
       }
-      if(name==='printex_online_status')return {data:{schema_version:11,daily_summaries_enabled:summaries,realtime_tables:Object.keys(state)}}
+      if(name==='printex_online_status')return {data:{schema_version:12,daily_summaries_enabled:summaries,realtime_tables:Object.keys(state)}}
       if (name === 'printex_claim_photo_cleanup') return { data: [...photos.keys()].filter(path => (!args.p_path || args.p_path === path) && !state.orders.some(order => order.photo_path === path)).map(path => ({ path })) }
       const row=state.orders.find(row=>row.id===args.p_order_id)
       if (name === 'printex_set_order_photo') {
@@ -74,12 +74,15 @@ function backend(incremental = false, scoped = false, summaries = false) {
       }
       if(args.p_action==='create'){
         state.customers.push({id:'customer',name:args.p_data.customerName})
-        state.orders.push({id:args.p_order_id,spk_code:'SPK-1100',customer_id:'customer',current_step_id:'0',production_type:'DTF',meter:1,customer_type:'regular',order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
+        const design=args.p_data.design===true
+        state.orders.push({id:args.p_order_id,spk_code:'SPK-1100',customer_id:'customer',current_step_id:design?'0':'2',design_status:'incoming',production_type:design?'':'DTF',meter:design?0:1,customer_type:'regular',order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
       }else{
         if(row.version!==args.p_expected_version)return {error:{message:'Order sudah diubah perangkat lain',code:'40001'}}
         if (args.p_action === 'delete') state.orders.splice(state.orders.indexOf(row), 1)
         else if (args.p_action === 'finish') { row.archive_finalized_at = '2026-09-25T12:00:00Z'; row.photo_path = null; row.version++ }
-        else { row.current_step_id=String(codes.indexOf(args.p_data.code));row.version++ }
+        else if (args.p_action === 'design') { row.design_status=args.p_data.status;row.version++ }
+        else if (args.p_action === 'issue') { row.production_type=args.p_data.productionType;row.meter=args.p_data.meter;row.current_step_id='2';row.version++ }
+        else { row.current_step_id=String(codes.indexOf(args.p_data.code));if(args.p_data.designStatus)row.design_status=args.p_data.designStatus;row.version++ }
       }
       emit();return {data:args.p_order_id}
     },
@@ -137,15 +140,15 @@ test('compact history restores exact destination entries for timing and report c
  api.state.orders.push({id:'active',spk_code:'ACTIVE',current_step_id:'2',version:1,production_type:'DTF',meter:1,order_date:'2020-01-01'})
  api.state.process_history.push(
   {id:'initial',order_identity:'active',step_id:'0',event_kind:'entered',occurred_at:'2020-01-01T00:00:00Z'},
-  {id:'transition-1',order_identity:'active',step_id:'0',event_kind:'completed',occurred_at:'2020-01-01T01:00:00Z',next_step_id:'1',next_event_id:'design-entry'},
-  {id:'transition-2',order_identity:'active',step_id:'1',event_kind:'completed',occurred_at:'2020-01-01T02:00:00Z',next_step_id:'2',next_event_id:'payment-entry'},
+  {id:'transition-1',order_identity:'active',step_id:'0',event_kind:'completed',occurred_at:'2020-01-01T01:00:00Z',next_step_id:'1',next_event_id:'payment-entry'},
+  {id:'transition-2',order_identity:'active',step_id:'1',event_kind:'completed',occurred_at:'2020-01-01T02:00:00Z',next_step_id:'2',next_event_id:'spk-entry'},
  )
  a.board.useOnlineConnection()
  await waitFor(()=>a.board.useOnlineConnection().state==='ready')
  const history=Array.from(a.board.useProcessHistory())
  assert.equal(history.length,5)
  assert.deepEqual(history.filter(e=>e.kind==='entered').map(e=>[e.id,e.stage,e.occurredAt]).sort(),[
-  ['design-entry','design','2020-01-01T01:00:00Z'],['initial','incoming','2020-01-01T00:00:00Z'],['payment-entry','design_done','2020-01-01T02:00:00Z'],
+  ['payment-entry','design_done','2020-01-01T01:00:00Z'],['initial','design','2020-01-01T00:00:00Z'],['spk-entry','spk','2020-01-01T02:00:00Z'],
  ].sort())
 })
 
@@ -286,8 +289,8 @@ test('two devices refresh from realtime, never write offline data, reject stage 
   await waitFor(()=>b.board.useAllOrders().length===1)
   assert.equal(a.writes(),0);assert.equal(b.writes(),0)
   assert.equal(await a.board.moveOrderToStage('order-1','done'),false)
-  assert.equal(await a.board.moveOrderToStage('order-1','design'),true)
-  await waitFor(()=>b.board.useAllOrders()[0].board_stage==='design')
+  assert.equal(await a.board.moveOrderToStage('order-1','printing'),true)
+  await waitFor(()=>b.board.useAllOrders()[0].board_stage==='printing')
   api.state.orders[0].current_step_id='6';api.state.orders[0].archived_at='2026-09-07T01:00:00Z';api.state.orders[0].delivery_method='pickup';api.emit()
   await waitFor(()=>b.board.useProductionOrders()[0]?.board_stage==='archive')
   api.state.orders[0].archive_finalized_at='2026-09-08T01:00:00Z';api.emit()
@@ -315,15 +318,60 @@ test('a live demotion removes create/edit/archive permissions and restricts both
     ()=>a.board.deleteOrder('restricted'),()=>a.board.archiveOrder('restricted','pickup'),
   ]) await assert.rejects(attempt,/Operator/)
   assert.equal(await a.board.moveOrderToStage('restricted','design_done'),false)
-  api.state.orders[0].current_step_id='2';api.emit()
-  await waitFor(()=>a.board.useProductionOrders()[0].board_stage==='design_done')
-  assert.equal(await a.board.moveOrderToStage('restricted','design'),false)
+  assert.equal(a.board.useProductionOrders()[0].board_stage,'spk')
+  for(const attempt of [()=>a.board.issueSpk('restricted',input),()=>a.board.setDesignStatus('restricted','process'),()=>a.board.addDesignOrder({customerName:'x',dueDate:'2026-09-08'},'forged')]) await assert.rejects(attempt,/Operator/)
   assert.equal(await a.board.moveOrderToStage('restricted','printing'),true)
   assert.equal(await a.board.moveOrderToStage('restricted','done'),true) // DTF skip remains available.
   assert.equal(await a.board.moveOrderToStage('restricted','archive'),false)
   assert.equal(await a.board.moveOrderToStage('restricted','press'),true)
   assert.equal(api.state.orders.length,1)
   assert.equal(a.writes(),0)
+})
+
+test('a design order goes through its statuses, payment and the SPK under one code',async()=>{
+  const api=backend(),a=device(api.client),calls=[]
+  const rpc=api.client.rpc
+  api.client.rpc=(name,args)=>{if(name==='printex_mutate_order')calls.push([args.p_action,JSON.parse(JSON.stringify(args.p_data))]);return rpc(name,args)}
+  a.board.useOnlineConnection()
+  await waitFor(()=>a.board.useOnlineConnection().state==='ready')
+  const row=()=>a.board.useAllOrders()[0]
+  await a.board.addDesignOrder({customerName:'Sinar',dueDate:'2026-09-08'},'design-1')
+  assert.deepEqual([row().board_stage,row().design_status,row().production_type],['design','incoming',''])
+  for(const status of ['process','review','revision']){await a.board.setDesignStatus('design-1',status);assert.equal(row().design_status,status)}
+  assert.equal(await a.board.moveOrderToStage('design-1','spk'),false,'Payment cannot be skipped')
+  assert.equal(await a.board.moveOrderToStage('design-1','design_done'),true)
+  assert.equal(await a.board.moveOrderToStage('design-1','design','review'),true)
+  assert.equal(row().design_status,'review')
+  await a.board.moveOrderToStage('design-1','design_done')
+  await a.board.updateDesignOrder('design-1',{customerName:'Sinar Jaya',dueDate:'2026-09-09'}).catch(()=>{})
+  assert.deepEqual(calls.at(-1),['edit',{customerName:'Sinar Jaya',dueDate:'2026-09-09'}])
+  api.state.orders[0].current_step_id='1';await a.board.refreshOnlineData()
+  const code=row().spk_code
+  await a.board.issueSpk('design-1',{customerName:'Sinar Jaya',productionType:'DTF',meter:4,customerType:'regular',orderDate:'2026-09-07',dueDate:'2026-09-09',notes:''})
+  assert.deepEqual([row().board_stage,row().spk_code,row().production_type,row().meter],['spk',code,'DTF',4])
+  assert.deepEqual(calls[0],['create',{customerName:'Sinar',dueDate:'2026-09-08',design:true}])
+})
+
+test('a database without the new flow still reads and moves orders, and names the file to run for the rest',async()=>{
+  const api=backend()
+  api.state.production_steps=['ORDER_IN','DESIGN','DESIGN_DONE','PRINTING','PRESS','DONE','ARCHIVE'].map((code,index)=>({id:'old-'+index,code}))
+  const order=(id,step)=>({id,spk_code:id,customer_id:'customer',current_step_id:'old-'+step,production_type:'DTF',meter:1,customer_type:'regular',order_date:'2026-09-07',due_at:'2026-09-08',created_at:'2026-09-07T00:00:00Z',version:1})
+  api.state.orders.push(order('waiting',0),order('paid',2),order('printed',3))
+  const rpc=api.client.rpc,moves=[]
+  api.client.rpc=(name,args)=>{
+    if(name==='printex_online_status')return Promise.resolve({data:{schema_version:11,realtime_tables:Object.keys(api.state)}})
+    if(name==='printex_mutate_order'){moves.push(args.p_data.code);return Promise.resolve({data:args.p_order_id})}
+    return rpc(name,args)
+  }
+  const a=device(api.client)
+  a.board.useOnlineConnection()
+  await waitFor(()=>a.board.useOnlineConnection().state==='ready')
+  assert.equal(a.board.useOnlineConnection().outdated,true)
+  assert.deepEqual(Array.from(a.board.useAllOrders(),row=>[row.id,row.board_stage,row.design_status]).sort(),[['paid','design_done','incoming'],['printed','printing','incoming'],['waiting','design','incoming']])
+  assert.equal(await a.board.moveOrderToStage('printed','press'),true)
+  assert.deepEqual(moves,['PRESS'])
+  for(const attempt of [()=>a.board.addDesignOrder({customerName:'x',dueDate:'2026-09-08'}),()=>a.board.addOrder({customerName:'x'}),()=>a.board.moveOrderToStage('paid','spk'),()=>a.board.setDesignStatus('waiting','process')]) await assert.rejects(attempt,/19_alur_pra_produksi\.sql/)
+  assert.deepEqual(moves,['PRESS'])
 })
 
 test('old database permissions never enable the new UI',async()=>{
@@ -333,7 +381,7 @@ test('old database permissions never enable the new UI',async()=>{
   const a=device(api.client)
   a.board.useOnlineConnection()
   await waitFor(()=>a.board.useOnlineConnection().state==='error')
-  assert.match(a.board.useOnlineConnection().error,/13_jenis_kain.sql/)
+  assert.match(a.board.useOnlineConnection().error,/19_alur_pra_produksi.sql/)
   await assert.rejects(()=>a.board.addOrder({},'forged'),/sinkronisasi/)
   assert.equal(api.state.orders.length,0)
 })
@@ -345,7 +393,7 @@ test('a database still on the multi-branch schema explains the rebuild instead o
   const a=device(api.client)
   a.board.useOnlineConnection()
   await waitFor(()=>a.board.useOnlineConnection().state==='error')
-  assert.match(a.board.useOnlineConnection().error,/belum diperbarui.*13_jenis_kain.sql/)
+  assert.match(a.board.useOnlineConnection().error,/belum diperbarui.*19_alur_pra_produksi.sql/)
 })
 
 

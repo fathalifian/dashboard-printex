@@ -1,6 +1,11 @@
-export const PROCESS_STAGES = ['incoming', 'design', 'design_done', 'printing', 'press', 'done', 'archive'] as const
-export const BOARD_STAGES = ['incoming', 'design', 'design_done', 'printing', 'press', 'done'] as const
+// Pre-production (design, payment) comes before the SPK is issued. An order that already has its design starts at 'spk'.
+export const PROCESS_STAGES = ['design', 'design_done', 'spk', 'printing', 'press', 'done', 'archive'] as const
+export const BOARD_STAGES = ['design', 'design_done', 'spk', 'printing', 'press', 'done'] as const
 export type ProcessStage = typeof PROCESS_STAGES[number]
+/** Where a design stands within Proses Desain: the columns of the design board. A finished design is an order in 'design_done'. */
+export const DESIGN_STATUSES = ['incoming', 'process', 'review', 'revision'] as const
+export type DesignStatus = typeof DESIGN_STATUSES[number]
+export const DESIGN_STATUS_LABEL: Record<DesignStatus, string> = { incoming: 'Order Masuk', process: 'Proses Desain', review: 'Review Customer', revision: 'Revisi' }
 export type ProcessEvent = {
   orderExists?: boolean
   id: string

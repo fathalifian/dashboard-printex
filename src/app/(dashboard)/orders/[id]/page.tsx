@@ -11,9 +11,11 @@ import DeleteConfirmation from '@/components/ui/delete-confirmation'
 import { AlertTriangle, ArrowLeft, FileText, Pencil, Trash2 } from 'lucide-react'
 import { canManageOrders, homePath } from '@/lib/access-control'
 import { deleteOrder, errorMessage, useAllOrders, useOnlineConnection } from '@/lib/production-board'
+import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
 import { cn, formatDate, formatDueDate, isOverdue } from '@/lib/utils'
 
 const BADGE = 'inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700'
+const PRIMARY = 'col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-600 bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700'
 
 export default function OrderDetailPage() {
   return <Suspense fallback={<p className="text-sm text-slate-500">Memuat detail order...</p>}><OrderDetail /></Suspense>
@@ -54,7 +56,14 @@ function OrderDetail() {
     finally { deletePending.current = false; setDeleting(false) }
   }
 
-  const facts: Array<[label: string, value: string | null | undefined, late?: boolean]> = [
+  // A design order has no production data until its SPK is issued.
+  const designOrder = !order.production_type
+  const facts: Array<[label: string, value: string | null | undefined, late?: boolean]> = designOrder ? [
+    ['Customer', order.customer.name],
+    ['Kode SPK', order.spk_code],
+    ['Tanggal Order', formatDate(order.order_date)],
+    ['Estimasi Selesai', formatDueDate(order.due_at, order.order_state), overdue],
+  ] : [
     ['Jenis Produksi', order.production_type],
     ['Jumlah Meter', `${order.meter} m`],
     ['Jenis Kain', order.fabric_type],
@@ -79,6 +88,7 @@ function OrderDetail() {
           <p className="mt-1 break-words text-sm text-slate-500">{order.file_title && <>{order.customer.name} · </>}{order.spk_code}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className={BADGE}>{order.current_step.name}</span>
+            {order.board_stage === 'design' && <span className={BADGE}>{DESIGN_STATUS_LABEL[order.design_status]}</span>}
             <span className={BADGE}>{order.customer_type === 'priority' ? 'Customer Prioritas' : 'Customer Biasa'}</span>
             {overdue && <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />Terlambat</span>}
           </div>
@@ -89,7 +99,8 @@ function OrderDetail() {
             <Link href={`/orders/${order.id}/edit`} className={ACTION}><Pencil aria-hidden="true" className="h-3.5 w-3.5 text-slate-500" />Edit</Link>
             <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className={ACTION}><Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-slate-500" />Hapus</button>
           </>}
-          <Link href={`/orders/${order.id}/spk?from=${backHref.slice(1)}`} className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-brand-600 bg-brand-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-700"><FileText aria-hidden="true" className="h-3.5 w-3.5" />Lihat SPK</Link>
+          {!designOrder ? <Link href={`/orders/${order.id}/spk?from=${backHref.slice(1)}`} className={PRIMARY}><FileText aria-hidden="true" className="h-3.5 w-3.5" />Lihat SPK</Link>
+            : manageOrders && order.board_stage === 'design_done' && <Link href={`/orders/${order.id}/terbitkan`} className={PRIMARY}><FileText aria-hidden="true" className="h-3.5 w-3.5" />Terbitkan SPK</Link>}
         </div>
       </header>
 
@@ -103,16 +114,16 @@ function OrderDetail() {
                 <dd className={cn('mt-0.5 break-words text-sm', late ? 'font-medium text-red-600' : value ? 'font-medium text-slate-900' : 'text-slate-400')}>{value || 'Belum diisi'}</dd>
               </div>)}
             </dl>
-            <dl className="mt-5 space-y-5 border-t border-slate-100 pt-5">
-              <div>
+            {(!designOrder || order.notes) && <dl className="mt-5 space-y-5 border-t border-slate-100 pt-5">
+              {!designOrder && <div>
                 <dt className="text-xs text-slate-500">Judul File</dt>
                 <dd className={cn('mt-0.5 break-words text-sm', order.file_title ? 'font-medium text-slate-900' : 'text-slate-400')}>{order.file_title || 'Belum diisi'}</dd>
-              </div>
+              </div>}
               {order.notes && <div>
                 <dt className="text-xs text-slate-500">Catatan</dt>
                 <dd className="mt-0.5 whitespace-pre-line break-words text-sm font-medium text-slate-900">{order.notes}</dd>
               </div>}
-            </dl>
+            </dl>}
           </section>
           <OrderWorkTimes id={order.id} />
         </div>

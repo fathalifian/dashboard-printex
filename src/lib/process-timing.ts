@@ -4,11 +4,11 @@ export type TimedOrder = {
   id: string; created_at: string; board_stage: ProcessStage;
   archive: { archivedAt: string } | null
 }
-export const TIMED_STAGES = ['design','design_done','printing','press'] as const
+export const TIMED_STAGES = ['design','design_done','spk','printing','press'] as const
 export function orderTiming(order: TimedOrder, history: ProcessEvent[], now: number) {
   const events = history.filter(e=>e.orderId===order.id && Number.isFinite(Date.parse(e.occurredAt)))
     .sort((a,b)=>Date.parse(a.occurredAt)-Date.parse(b.occurredAt))
-  const startedAt = events.find(e=>(e.stage==='design'||e.stage==='design_done')&&e.kind==='entered')?.occurredAt ?? null
+  const startedAt = events.find(e=>(e.stage==='design'||e.stage==='design_done'||e.stage==='spk')&&e.kind==='entered')?.occurredAt ?? null
   const completedAt = events.find(e=>e.stage==='done'&&e.kind==='entered')?.occurredAt ?? null
   const finished = !!completedAt || order.board_stage==='done' || order.board_stage==='archive'
   const end = completedAt ? Date.parse(completedAt) : finished ? Date.parse(events.at(-1)?.occurredAt??'') : now
@@ -64,18 +64,12 @@ export function formatDurationShort(milliseconds:number) {
 
 // Waktu tunggu dan waktu pengerjaan: only Design, Sublim and Press are timed.
 // Waiting runs from entering the stage until Mulai; work runs from Mulai until the order leaves the stage.
+// A design stops during Review Customer and continues in Revisi, so one visit can hold several runs; the review counts as neither.
 export const WORK_STAGES = ['design','printing','press'] as const
 export type WorkStage = typeof WORK_STAGES[number]
 export type WorkRun = { orderId: string; stage: string; startedAt: string; endedAt: string | null }
-export type WorkVisit = { stage: WorkStage; enteredAt: number; exitedAt: number | null; startedAt: number | null; waitingMilliseconds: number; workMilliseconds: number }
+export type WorkVisit = { stage: WorkStage; enteredAt: number; exitedAt: number | null; startedAt: number | null; waitingMilliseconds: number; workMilliseconds: number; running: boolean }
 const isWorkStage = (stage: string): stage is WorkStage => WORK_STAGES.some(item => item === stage)
-
-/** True when Mulai was pressed during the order's current visit to this stage. */
-export function workStarted(orderId: string, stage: WorkStage, history: ProcessEvent[], runs: WorkRun[]) {
-  const visit = workVisits(orderId, history, runs, Infinity).filter(item => item.stage === stage && item.exitedAt === null).at(-1)
-  // Without a recorded entry, an open run is enough: the database closes it when the order leaves the stage.
-  return visit ? visit.startedAt !== null : runs.some(run => run.orderId === orderId && run.stage === stage && run.endedAt === null)
-}
 
 export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkRun[], now: number): WorkVisit[] {
   const events = history.filter(e => e.orderId === orderId && Number.isFinite(Date.parse(e.occurredAt)))
@@ -91,11 +85,13 @@ export function workVisits(orderId: string, history: ProcessEvent[], runs: WorkR
   return visits.map(visit => {
     const end = visit.exitedAt ?? now
     // The database stamps a run with the transaction start; allow a little clock slack around the visit.
-    const run = orderRuns.find(item => item.stage === visit.stage && Date.parse(item.startedAt) >= visit.enteredAt - 1000 && Date.parse(item.startedAt) <= end + 1000)
-    const startedAt = run ? Math.min(end, Math.max(visit.enteredAt, Date.parse(run.startedAt))) : null
-    const runEnd = run?.endedAt && Number.isFinite(Date.parse(run.endedAt)) ? Math.min(end, Date.parse(run.endedAt)) : end
-    return { ...visit, startedAt,
+    const spans = orderRuns.filter(item => item.stage === visit.stage && Date.parse(item.startedAt) >= visit.enteredAt - 1000 && Date.parse(item.startedAt) <= end + 1000).map(run => {
+      const ended = run.endedAt ? Date.parse(run.endedAt) : NaN
+      return { from: Math.min(end, Math.max(visit.enteredAt, Date.parse(run.startedAt))), to: Number.isFinite(ended) ? Math.min(end, ended) : end, open: !Number.isFinite(ended) }
+    })
+    const startedAt = spans.length ? Math.min(...spans.map(span => span.from)) : null
+    return { ...visit, startedAt, running: visit.exitedAt === null && spans.some(span => span.open),
       waitingMilliseconds: Math.max(0, (startedAt ?? end) - visit.enteredAt),
-      workMilliseconds: startedAt === null ? 0 : Math.max(0, runEnd - startedAt) }
+      workMilliseconds: spans.reduce((sum, span) => sum + Math.max(0, span.to - span.from), 0) }
   })
 }

@@ -5,7 +5,7 @@ import {createRequire} from 'node:module'
 import {runInNewContext} from 'node:vm'
 import ts from 'typescript'
 const require=createRequire(import.meta.url)
-const codes={incoming:'ORDER_IN',design:'DESIGN',design_done:'DESIGN_DONE',printing:'PRINTING',press:'PRESS',done:'DONE'}
+const codes={design:'DESIGN',design_done:'DESIGN_DONE',spk:'SPK',printing:'PRINTING',press:'PRESS',done:'DONE'}
 function setup(){
  const status={state:'ready',profile:{id:'owner',role:'manager'},reportSummariesEnabled:true}
  const calls=[];const effects=[];let reply

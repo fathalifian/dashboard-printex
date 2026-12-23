@@ -116,6 +116,7 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .flow-stop-node-active { background: var(--stop-road); box-shadow: 0 0 0 4px var(--stop-fill); }
 [data-route-stage="design"] { --stop-ink: #ad4058; --stop-fill: #fce8ed; --stop-road: #e3657d; }
 [data-route-stage="design_done"] { --stop-ink: #2867a2; --stop-fill: #e5f0fc; --stop-road: #4c9ae1; }
+[data-route-stage="spk"] { --stop-ink: #1d7078; --stop-fill: #dcf1f2; --stop-road: #35a5ae; }
 [data-route-stage="printing"] { --stop-ink: #916319; --stop-fill: #fff1d2; --stop-road: #f2bc39; }
 [data-route-stage="press"] { --stop-ink: #7950a4; --stop-fill: #f0e7fc; --stop-road: #a183d6; }
 [data-route-stage="done"] { --stop-ink: #2b7950; --stop-fill: #e1f2e7; --stop-road: #41b67b; }
@@ -123,6 +124,7 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark .flow-stop { --stop-ink: #afbed0; --stop-fill: #2d3949; }
 .dark [data-route-stage="design"] { --stop-ink: #efa5b6; --stop-fill: #452d37; }
 .dark [data-route-stage="design_done"] { --stop-ink: #a3c5ec; --stop-fill: #2a3e57; }
+.dark [data-route-stage="spk"] { --stop-ink: #9ad4d9; --stop-fill: #254146; }
 .dark [data-route-stage="printing"] { --stop-ink: #e4c48b; --stop-fill: #423827; }
 .dark [data-route-stage="press"] { --stop-ink: #ceb3ec; --stop-fill: #3c2f4c; }
 .dark [data-route-stage="done"] { --stop-ink: #a0d2b5; --stop-fill: #2a4033; }
@@ -148,6 +150,9 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark .board-card-tag[data-production-type="umbul-umbul"] { --type-fill: #493b23; --type-text: #efd193; }
 .dark .board-card-tag[data-production-type="batik"] { --type-fill: #4c2c39; --type-text: #f4b4c8; }
 .dark .board-card-tag[data-production-type="jersey"] { --type-fill: #284436; --type-text: #a7dbbc; }
+.board-design-status { background: var(--panel-soft); color: var(--foreground); border: 1px solid var(--line); }
+.board-issue-button { border-color: var(--line); background: var(--panel); color: var(--foreground); transition: background-color 150ms ease, border-color 150ms ease; }
+.board-issue-button:hover { border-color: #a4afbe; background: var(--panel-soft); }
 .board-due-overdue { color: #aa3939; font-weight: 600; }
 .board-card .board-edit-button { display: inline-flex; height: 24px; width: 24px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 5px; color: var(--muted); }
 .board-card .board-edit-button:hover { background: var(--panel-soft); color: var(--foreground); }
@@ -200,6 +205,11 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .board-column { --stage-accent: #64748b; }
 [data-board-stage="design"] { --stage-accent: #c5475c; }
 [data-board-stage="design_done"] { --stage-accent: #2870b8; }
+[data-board-stage="spk"] { --stage-accent: #1f8a93; }
+/* Columns of the design board; its first column, Order Masuk, keeps the neutral colour. */
+[data-board-stage="process"] { --stage-accent: #c5475c; }
+[data-board-stage="review"] { --stage-accent: #8454b5; }
+[data-board-stage="revision"] { --stage-accent: #b77916; }
 [data-board-stage="printing"] { --stage-accent: #b77916; }
 [data-board-stage="press"] { --stage-accent: #8454b5; }
 [data-board-stage="done"] { --stage-accent: #28835c; }
@@ -211,6 +221,10 @@ a.customer-service-link:hover { background: var(--panel-soft); }
 .dark .board-column { --stage-accent: #9cacc2; }
 .dark [data-board-stage="design"] { --stage-accent: #ec9dac; }
 .dark [data-board-stage="design_done"] { --stage-accent: #90bceb; }
+.dark [data-board-stage="spk"] { --stage-accent: #86c9d0; }
+.dark [data-board-stage="process"] { --stage-accent: #ec9dac; }
+.dark [data-board-stage="review"] { --stage-accent: #c2a4e5; }
+.dark [data-board-stage="revision"] { --stage-accent: #e2c07e; }
 .dark [data-board-stage="printing"] { --stage-accent: #e2c07e; }
 .dark [data-board-stage="press"] { --stage-accent: #c2a4e5; }
 .dark [data-board-stage="done"] { --stage-accent: #8cc6a6; }

@@ -7,7 +7,7 @@ import { useDailySummary, total, stageCode } from '@/lib/report-summaries'
 
 export default function StoredTimingReport({stage,start,end}:{stage:ProcessStage;start:string;end:string}) {
   const saved=useDailySummary(start,end)
-  const totalStage=stage==='incoming'||stage==='done'||stage==='archive'
+  const totalStage=stage==='done'||stage==='archive'
   const metric=totalStage?'production':'timing'
   const dimension=totalStage?'':stageCode(stage)
   const stageTotal=total(saved.rows,metric,dimension)

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
-import { Archive, ChartNoAxesCombined, ChevronDown, Columns3, PlusCircle, Settings, SlidersHorizontal } from 'lucide-react'
+import { Archive, ChartNoAxesCombined, ChevronDown, Columns3, Palette, PlusCircle, Settings, SlidersHorizontal } from 'lucide-react'
 import { useOnlineConnection } from '@/lib/production-board'
 import { canAccessPage, canManageOrders } from '@/lib/access-control'
 import Header from '@/components/layout/header'
@@ -31,7 +31,7 @@ function Brand() {
     {/* Short labels next to the icons on wide screens so the pages are recognisable without hovering. */}
     <nav aria-label="Halaman lain" className="flex items-center gap-1 border-l border-slate-200 pl-3">
       {PAGES.filter(page => canAccessPage(profile?.role, page.href)).map(page => <Link key={page.href} href={page.href} title={page.name} aria-label={page.name}
-        className="flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><page.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" /><span className="hidden text-xs font-semibold min-[1440px]:inline">{page.short}</span></Link>)}
+        className="flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-xl px-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><page.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" /><span className="hidden text-xs font-semibold min-[1536px]:inline">{page.short}</span></Link>)}
     </nav>
   </div>
 }
@@ -59,7 +59,10 @@ function Toolbar() {
         </select>
       </label>
     </div>
-    {canManageOrders(connection.profile?.role) && <Link href="/orders/new" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"><PlusCircle aria-hidden="true" className="h-4 w-4" /><span className="hidden min-[400px]:inline">Tambah </span>Order</Link>}
+    {canManageOrders(connection.profile?.role) && <>
+      <Link href="/orders/new/desain" title="Tambah Design: order yang belum punya desain" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-brand-200 bg-white px-3 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-50"><Palette aria-hidden="true" className="h-4 w-4" /><span className="sr-only min-[400px]:max-md:not-sr-only min-[1700px]:not-sr-only">Tambah Design</span></Link>
+      <Link href="/orders/new" title="Tambah Order: order yang sudah punya desain" className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand-600 px-3.5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"><PlusCircle aria-hidden="true" className="h-4 w-4" /><span><span className="hidden min-[400px]:inline">Tambah </span>Order</span></Link>
+    </>}
   </>
 }
 

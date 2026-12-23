@@ -2,40 +2,44 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import IntentLink from '@/components/ui/intent-link'
 import { WorkTimer } from '@/components/production/production-timers'
-import { AlertTriangle, Archive, CalendarClock, Columns3, Eye, Lock, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Archive, CalendarClock, Columns3, Eye, FileText, Lock, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import OrderPhoto from '@/components/orders/order-photo'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
 import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, showsLocks, usesDesignBoard } from '@/lib/access-control'
-import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setPrintMachine, errorMessage, useProcessHistory, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
+import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setDesignStatus, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
 import { MACHINE_KIND_LABEL, inMachineList, isDtf, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
-import { startRun, useRecentRuns } from '@/lib/production-records'
-import { workStarted, type WorkRun } from '@/lib/process-timing'
+import { reloadRecentRuns, useRecentRuns } from '@/lib/production-records'
+import type { WorkRun } from '@/lib/process-timing'
+import { DESIGN_STATUSES, DESIGN_STATUS_LABEL, type DesignStatus } from '@/lib/process-metrics'
 
 type StageId = BoardStageId
-type BoardOrder = { id: string; spkCode: string; fileTitle: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null; photoPath: string | null }
-type ColumnId = StageId | 'design_waiting'
-/** `column` names a column that shows only part of a stage. */
-type Stage = { id: StageId; column?: ColumnId; label: string; note?: string }
+type BoardOrder = { id: string; spkCode: string; fileTitle: string; customer: string; productionType: string; meter: number; customerType: string; dueAt: string; stage: StageId; archived?: boolean; deliveryMethod?: DeliveryMethod; printMachineId?: string | null; designStatus: DesignStatus; photoPath: string | null }
+type ColumnId = StageId | DesignStatus
+/** `column` names a design board column: the part of Proses Desain with that design status. */
+type Stage = { id: StageId; column?: DesignStatus; label: string; note?: string }
 const columnId = (stage: Stage): ColumnId => stage.column ?? stage.id
+const designStatusOf = (column: ColumnId) => DESIGN_STATUSES.find(status => status === column)
+/** A design order has no production type until its SPK is issued. */
+const needsSpk = (order: BoardOrder) => !order.productionType
 
 const STAGES: Stage[] = [
-  { id: 'incoming', label: 'Order Masuk' },
   { id: 'design', label: 'Proses Desain' },
   { id: 'design_done', label: 'Menunggu Pembayaran' },
+  { id: 'spk', label: 'Penerbitan SPK' },
   { id: 'printing', label: 'Proses Sublim' },
   { id: 'press', label: 'Proses Press' },
   { id: 'done', label: 'Order Selesai' },
 ]
-// The design board splits Proses Desain by Mulai: not started yet, and started.
+// The design board splits Proses Desain by design status.
 // A finished design is an order in Menunggu Pembayaran on the main board.
 const DESIGN_STAGES: Stage[] = [
-  { id: 'design', column: 'design_waiting', label: 'Menunggu Desain' },
-  { id: 'design', label: 'Proses Desain' },
+  ...DESIGN_STATUSES.map(status => ({ id: 'design' as const, column: status, label: DESIGN_STATUS_LABEL[status] })),
   { id: 'design_done', label: 'Selesai', note: 'Menunggu Pembayaran' },
 ]
 
@@ -50,12 +54,14 @@ function MoveSelect({ stages, disabled, onMove, spkCode }: { stages: Stage[]; di
   </label>
 }
 
-/** Whether a card may be dropped on a column; `started` is Mulai on the design board. */
-function canDrop(order: BoardOrder | undefined, column: ColumnId, role: string | undefined, designBoard: boolean, started: boolean) {
+/** Whether a card may be dropped on a column. A design moves freely between the design statuses. */
+function canDrop(order: BoardOrder | undefined, column: ColumnId, role: string | undefined) {
   if (!order || order.archived) return false
-  const stage = column === 'design_waiting' ? 'design' : column
-  // Within Proses Desain a card only goes forward: Mulai cannot be undone.
-  if (designBoard && order.stage === stage) return column === 'design' && order.stage === 'design' && !started && canDragStage(role, 'design')
+  const status = designStatusOf(column)
+  if (status && order.stage === 'design') return order.designStatus !== status && canDragStage(role, 'design')
+  const stage = status ? 'design' : column as StageId
+  // Dropping a paid design on Penerbitan SPK opens the SPK form, which is closed to Operator.
+  if (stage === 'spk' && needsSpk(order) && !canManageOrders(role)) return false
   return canMoveBetweenStages(role, order.stage, stage) && canMoveOrder(order.stage, stage, order.productionType)
 }
 
@@ -65,7 +71,7 @@ const boardOrders = new WeakMap<SharedOrder, BoardOrder>()
 function toBoardOrder(order: SharedOrder): BoardOrder {
   let item = boardOrders.get(order)
   if (!item) {
-    item = { id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null, photoPath: order.photo_path ?? null }
+    item = { id: order.id, spkCode: order.spk_code, fileTitle: order.file_title ?? '', customer: order.customer.name, productionType: order.production_type, meter: order.meter, customerType: order.customer_type, dueAt: order.due_at, stage: order.board_stage === 'archive' ? 'done' : order.board_stage, archived: order.board_stage === 'archive' || !!order.archive, deliveryMethod: order.archive?.deliveryMethod, printMachineId: order.print_machine_id ?? null, designStatus: order.design_status, photoPath: order.photo_path ?? null }
     boardOrders.set(order, item)
   }
   return item
@@ -86,8 +92,8 @@ type CardActions = {
 }
 
 /** One order. Memoized: searching, dragging and background refreshes only redraw the cards they change. */
-const BoardCard = memo(function BoardCard({ order, stage, column, stages, designBoard, role, started, movable, locked, overdue, due, searching, firstHit, dragged, photoTarget, disabled, machinesAvailable, machineName, runs, runsAvailable, actions }: {
-  order: BoardOrder; stage: Stage; column: ColumnId; stages: Stage[]; designBoard: boolean; role: string | undefined; started: boolean
+const BoardCard = memo(function BoardCard({ order, stage, column, stages, designBoard, role, movable, locked, overdue, due, searching, firstHit, dragged, photoTarget, disabled, machinesAvailable, machineName, runs, runsAvailable, actions }: {
+  order: BoardOrder; stage: Stage; column: ColumnId; stages: Stage[]; designBoard: boolean; role: string | undefined
   movable: boolean; locked: boolean; overdue: boolean; due: string; searching: boolean; firstHit: boolean; dragged: boolean; photoTarget: boolean
   disabled: boolean; machinesAvailable: boolean; machineName: string; runs: WorkRun[]; runsAvailable: boolean; actions: RefObject<CardActions>
 }) {
@@ -114,7 +120,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
     >
       {photoTarget && <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/90 p-3 text-center text-xs font-semibold text-brand-700">Lepaskan untuk menyimpan foto</div>}
       {designBoard && <div className="mb-2">{order.photoPath ? <OrderPhoto orderId={order.id} spkCode={order.spkCode} path={order.photoPath} editable={false} card />
-        : <p className="board-empty flex h-24 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-slate-500">Belum ada foto desain<span className="hidden md:inline">. Seret foto ke kartu ini.</span></p>}</div>}
+        : <p className="board-empty flex h-24 items-center justify-center rounded-lg border border-dashed px-3 text-center text-xs text-slate-500"><span>Belum ada foto desain<span className="hidden md:inline">. Seret foto ke kartu ini.</span></span></p>}</div>}
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-1.5">
@@ -125,7 +131,9 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
           <p title={order.fileTitle ? `Judul file: ${order.fileTitle}` : order.customer} className="mt-0.5 line-clamp-2 break-words text-[13px] font-bold leading-[18px] text-slate-900">{order.fileTitle || order.customer}</p>
           {order.fileTitle && <p title={`Customer: ${order.customer}`} className="truncate text-[11px] leading-4 text-slate-500"><span className="sr-only">Customer: </span>{order.customer}</p>}
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] leading-4 text-slate-500">
-            <span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-semibold">{order.productionType}</span><span title="Output" className="font-bold text-slate-900">{order.meter} m</span>
+            {!needsSpk(order) && <><span data-production-type={order.productionType.trim().toLowerCase()} className="board-card-tag rounded-md px-1.5 py-px font-semibold">{order.productionType}</span><span title="Output" className="font-bold text-slate-900">{order.meter} m</span></>}
+            {/* The main board shows every design in one column, so its card says how far the design is. */}
+            {!designBoard && stage.id === 'design' && <span title="Status desain" data-design-status={order.designStatus} className="board-design-status rounded-md px-1.5 py-px font-semibold">{DESIGN_STATUS_LABEL[order.designStatus]}</span>}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] leading-4">
           <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{due}</span>
@@ -134,7 +142,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
             : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineName}</span>)}
           </div>
           {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
-          {movable && !order.archived && <MoveSelect stages={stages.filter(item => columnId(item) !== column && canDrop(order, columnId(item), role, designBoard, started))} disabled={disabled} onMove={target => void actions.current.moveToColumn(order.id, target)} spkCode={order.spkCode} />}
+          {movable && !order.archived && <MoveSelect stages={stages.filter(item => columnId(item) !== column && canDrop(order, columnId(item), role))} disabled={disabled} onMove={target => void actions.current.moveToColumn(order.id, target)} spkCode={order.spkCode} />}
         </div>
         {viewOrders && stage.id !== 'archive' && <div className="flex shrink-0 flex-col items-center gap-1">
           <IntentLink href={`/orders/${order.id}?from=${designBoard ? 'schedule/desain' : 'schedule'}`} draggable={false} onPointerDown={event => event.stopPropagation()} aria-label={`Lihat detail ${order.spkCode}`} title="Lihat detail order" className="board-edit-button"><Eye className="h-3.5 w-3.5" /></IntentLink>
@@ -144,7 +152,8 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
         </div>}
 
       </div>
-      {runsAvailable && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id}
+      {!designBoard && manageOrders && stage.id === 'design_done' && needsSpk(order) && <IntentLink href={`/orders/${order.id}/terbitkan`} draggable={false} onPointerDown={event => event.stopPropagation()} title="Pembayaran sudah diterima: isi data SPK" className="board-issue-button mt-2 flex h-7 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-semibold"><FileText aria-hidden="true" className="h-3 w-3" />Terbitkan SPK</IntentLink>}
+      {runsAvailable && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id} designStatus={order.designStatus}
         runs={runs} locked={locked} disabled={disabled} onError={message => actions.current.setNotice(message)}
         blockedReason={stage.id === 'printing' && machinesAvailable && !order.printMachineId ? 'Pilih mesin print dulu' : undefined} />}
     </article>
@@ -153,6 +162,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
 
 /** The main board, or with `designBoard` only the design stages with photos. */
 export default function ProductionBoard({ designBoard = false }: { designBoard?: boolean }) {
+  const router = useRouter()
   const sharedOrders = useProductionOrders()
   const { profile, busy, state: connectionState } = useOnlineConnection()
   const role = profile?.role
@@ -166,14 +176,15 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   const boardMachine = useMemo(() => machineOptions.find(machine => machine.id === boardMachineId), [machineOptions, boardMachineId])
   // Mulai records when work starts in Desain, Sublim and Press; it ends when the card moves on.
   const recentRuns = useRecentRuns(true)
-  const history = useProcessHistory()
   const manageOrders = canManageOrders(role)
+  // The Designer has one button more than the other roles: shorter labels keep the toolbar on one row on a laptop.
+  const crowded = !designBoard && manageOrders && usesDesignBoard(role)
   const locks = showsLocks(role)
   const boardViewport = useRef<HTMLDivElement>(null)
   const [viewportWidth, setViewportWidth] = useState(0)
   // The board always fits the screen width: no zoom controls and no sideways scrolling (phones keep 100%).
-  // Three design columns leave room to show everything larger.
-  const boardWidth = designBoard ? 1100 : 1380
+  // Five design columns leave some room to show everything larger.
+  const boardWidth = designBoard ? 1240 : 1380
   const zoom = viewportWidth ? (viewportWidth < 640 ? 1 : Math.min(designBoard ? 1.2 : 1, viewportWidth / boardWidth)) : 1
   useEffect(() => {
     const viewport = boardViewport.current
@@ -212,17 +223,13 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   const pageSize = 30
   const orders: BoardOrder[] = useMemo(() => sharedOrders.map(toBoardOrder), [sharedOrders])
 
-  const startedDesigns = useMemo(() => new Set(designBoard ? orders.filter(order => order.stage === 'design' && workStarted(order.id, 'design', history, recentRuns.runs)).map(order => order.id) : []), [designBoard, orders, history, recentRuns.runs])
-  // Until the Mulai records arrive, orders in Proses Desain cannot be placed in a column.
-  const runsLoading = designBoard && !recentRuns.loaded
-
   // Search narrows every column to the matching SPK or customer; drag and drop keep working on the results.
   const [search, setSearch] = useState('')
   const query = search.trim().toLowerCase()
-  const listed = useMemo(() => designBoard ? orders.filter(order => order.stage === 'design' ? !runsLoading : order.stage === 'design_done')
-    : boardMachine ? orders.filter(order => inMachineList(boardMachine, order)) : orders, [orders, designBoard, runsLoading, boardMachine])
+  const listed = useMemo(() => designBoard ? orders.filter(order => order.stage === 'design' || order.stage === 'design_done')
+    : boardMachine ? orders.filter(order => inMachineList(boardMachine, order)) : orders, [orders, designBoard, boardMachine])
   const matches = useMemo(() => query ? listed.filter(order => order.spkCode.toLowerCase().includes(query) || order.customer.toLowerCase().includes(query) || order.fileTitle.toLowerCase().includes(query)) : listed, [listed, query])
-  const ordersByStage = useMemo(() => Object.fromEntries(stages.map((stage) => [columnId(stage), matches.filter((order) => order.stage === stage.id && (!designBoard || stage.id !== 'design' || startedDesigns.has(order.id) === !stage.column))])) as Record<ColumnId, BoardOrder[]>, [matches, stages, designBoard, startedDesigns])
+  const ordersByStage = useMemo(() => Object.fromEntries(stages.map((stage) => [columnId(stage), matches.filter((order) => order.stage === stage.id && (!stage.column || order.designStatus === stage.column))])) as Record<ColumnId, BoardOrder[]>, [matches, stages])
   useEffect(() => {
     if (!query) return
     // Bring the first result into view; columns can be wider than the screen.
@@ -236,22 +243,19 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
     return stage?.note ? `${stage.label} (${stage.note})` : stage?.label
   }
 
-  function orderColumn(order: BoardOrder): ColumnId {
-    return designBoard && order.stage === 'design' && !startedDesigns.has(order.id) ? 'design_waiting' : order.stage
-  }
-
-  /** On the design board, entering Proses Desain presses Mulai; leaving it for Selesai ends the work time (database trigger). */
+  /** The database starts the work time in Proses Desain and Revisi and stops it in every other column. */
   async function moveToColumn(orderId: string, column: ColumnId) {
     const order = orders.find(item => item.id === orderId)
-    if (!order || orderColumn(order) === column) return
-    const stage = column === 'design_waiting' ? 'design' : column
-    if (!designBoard) { await moveOrder(orderId, stage); return }
-    if (order.stage === 'design' && column === 'design_waiting') { setNotice('Order yang sudah dimulai tidak dapat kembali ke Menunggu Desain.'); return }
-    if (order.stage !== stage && !await moveOrder(orderId, stage)) return
-    if (column === 'design') {
-      try { await startRun(orderId); setNotice(`${order.spkCode} masuk Proses Desain. Waktu pengerjaan dimulai.`) }
-      catch (error) { setNotice(`${order.spkCode} belum dimulai. ${errorMessage(error)}`) }
-    } else if (startedDesigns.has(orderId)) setNotice(`${order.spkCode} dipindahkan ke ${stageName(stage)}. Waktu pengerjaan berhenti.`)
+    if (!order) return
+    const status = designStatusOf(column)
+    if (!status) { await moveOrder(orderId, column as StageId); return }
+    if (!canDrop(order, column, role)) return
+    try {
+      if (order.stage === 'design') await setDesignStatus(orderId, status)
+      else if (!await moveOrderToStage(orderId, 'design', status)) return
+      setNotice(`${order.spkCode} dipindahkan ke ${DESIGN_STATUS_LABEL[status]}. Waktu pengerjaan ${status === 'process' || status === 'revision' ? 'berjalan' : 'berhenti'}.`)
+      void reloadRecentRuns()
+    } catch (error) { setNotice(`${order.spkCode} belum dipindahkan. ${errorMessage(error)}`) }
   }
 
   /** Resolves to true once the move is saved. */
@@ -265,10 +269,12 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
       else setNotice('Pindahkan order ke Order Selesai terlebih dahulu sebelum mengonfirmasi penyerahan barang.')
       return
     }
+    // A paid design gets its production data first; saving that form moves the order.
+    if (stage === 'spk' && sourceOrder.stage === 'design_done' && needsSpk(sourceOrder)) { router.push(`/orders/${orderId}/terbitkan`); return }
     // With machines installed, entering Proses Sublim always records the print machine.
     if (stage === 'printing' && machineState.available) { await choosePrintMachine(sourceOrder, true); return }
     try { if (await moveOrderToStage(orderId, stage)) { setNotice(`${sourceOrder.spkCode} dipindahkan ke ${stageName(stage)}.`); return true }
-    else setNotice('Perpindahan ditolak. Gunakan tahap berikutnya/sebelumnya. Pengecualian: Order Masuk ke Menunggu Pembayaran, atau Sublim ke Selesai khusus DTF.') } catch { setNotice('Perubahan belum tersimpan. Periksa pesan koneksi lalu coba lagi.') }
+    else setNotice('Perpindahan ditolak. Gunakan tahap berikutnya/sebelumnya. Pengecualian: Sublim ke Selesai khusus DTF.') } catch (error) { setNotice(`Perubahan belum tersimpan. ${errorMessage(error)}`) }
   }
 
   async function choosePrintMachine(order: BoardOrder, move: boolean) {
@@ -289,7 +295,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   }
 
   function allowedDrop(order: BoardOrder | undefined, column: ColumnId) {
-    return canDrop(order, column, role, designBoard, !!order && startedDesigns.has(order.id))
+    return canDrop(order, column, role)
   }
 
   function handleDrop(event: DragEvent<HTMLDivElement>, column: ColumnId) {
@@ -341,7 +347,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
       onDrop={event => { if (isFileDrop(event.dataTransfer)) { event.preventDefault(); setPhotoDropTarget(null); setNotice('Letakkan foto tepat pada kartu order yang dituju.') } }}>
       {/* One row on desktop: the search box gives way first, then the Laporan Arsip label (also in the sidebar). */}
       <div className="flex flex-wrap items-center gap-2 xl:flex-nowrap">
-        <div role="search" className="flex min-w-0 flex-1 md:max-xl:min-w-64 xl:min-w-32">
+        <div role="search" className="flex min-w-0 flex-1 max-md:basis-full md:max-xl:min-w-64 xl:min-w-32">
           <div className="relative min-w-0 flex-1 max-w-sm">
             <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input suppressHydrationWarning type="search" value={search} onChange={event => changeSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') changeSearch('') }}
@@ -362,14 +368,14 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
         {manageOrders && <div className="ml-auto flex max-w-full shrink-0 flex-wrap xl:flex-nowrap items-stretch justify-end gap-2 whitespace-nowrap">
           {designBoard ? <Link href="/schedule" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Columns3 aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Utama</Link>
             : usesDesignBoard(role) && <Link href="/schedule/desain" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Palette aria-hidden="true" className="h-4 w-4 text-slate-500" /> Board Desain</Link>}
-          <Link href="/archives" title="Laporan Arsip" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50"><Archive aria-hidden="true" className="h-4 w-4 text-slate-500" /><span className="xl:max-[1439px]:sr-only">Laporan Arsip</span></Link>
-          <Link href="/orders/new" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"><PlusCircle className="h-4 w-4" /> Tambah Order</Link>
+          <Link href="/archives" title="Laporan Arsip" className={cn('inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50', crowded && 'xl:max-[1439px]:hidden')}><Archive aria-hidden="true" className="h-4 w-4 text-slate-500" /><span className="xl:max-[1679px]:sr-only">Laporan Arsip</span></Link>
+          <Link href={`/orders/new/desain${designBoard ? '?from=schedule/desain' : ''}`} title="Order yang belum punya desain" className={cn('inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors', designBoard ? 'bg-brand-600 text-white shadow-sm hover:bg-brand-700' : 'border border-brand-200 bg-white text-brand-700 hover:bg-brand-50')}><Palette aria-hidden="true" className="h-4 w-4" /><span><span className={cn(crowded && 'xl:max-[1535px]:sr-only')}>Tambah </span>Design</span></Link>
+          {!designBoard && <Link href="/orders/new" title="Order yang sudah punya desain, langsung ke Penerbitan SPK" className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"><PlusCircle aria-hidden="true" className="h-4 w-4" /><span><span className={cn(crowded && 'xl:max-[1535px]:sr-only')}>Tambah </span>Order</span></Link>}
         </div>}
       </div>
       {notice && <p role="status" className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">{notice}</p>}
-      {designBoard && recentRuns.loaded && !recentRuns.available && <p role="alert" className="rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm text-brand-700">Catatan Mulai belum dapat dimuat, jadi semua order di Proses Desain sementara tampil di Menunggu Desain.</p>}
       <div ref={boardViewport} data-board-viewport tabIndex={0} aria-label="Board produksi, geser untuk melihat seluruh tahap" className="min-w-0 overflow-x-auto pb-3">
-        <div data-board-canvas className={cn('grid gap-2.5', designBoard ? 'grid-cols-3' : 'grid-cols-6')} style={{ zoom, width: Math.max(boardWidth, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>
+        <div data-board-canvas className={cn('grid gap-2.5', designBoard ? 'grid-cols-5' : 'grid-cols-6')} style={{ zoom, width: Math.max(boardWidth, viewportWidth / zoom), visibility: viewportWidth ? 'visible' : 'hidden' }}>
           {stages.map((stage) => {
             const column = columnId(stage)
             const stageOrders = ordersByStage[column]
@@ -385,7 +391,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                   <div className="flex min-w-0 items-center gap-2">
                     <h3 className="truncate text-xs font-bold text-slate-800">{stage.label}</h3>
                     {stage.note && <span className="truncate text-[11px] font-medium text-slate-600">{stage.note}</span>}
-                    {locked && <span title={`${stage.label} terkunci untuk role Anda`} className="inline-flex shrink-0 items-center gap-1 rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"><Lock aria-hidden="true" className="h-3 w-3" />Terkunci</span>}
+                    {locked && <span title={`${stage.label} terkunci untuk role Anda`} className="inline-flex shrink-0 items-center gap-1 text-[10px] font-semibold text-slate-600"><Lock aria-hidden="true" className="h-3 w-3" /><span className={cn(stage.label.length > 16 && 'sr-only')}>Terkunci</span></span>}
                   </div>
                   <span className="ml-2 flex h-6 min-w-6 items-center justify-center rounded-full border border-black/5 bg-white px-1.5 text-xs font-semibold text-slate-600 shadow-sm">{stageOrders.length}</span>
                 </header>
@@ -400,7 +406,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                     const completed = stage.id === 'done' || stage.id === 'archive'
                     return (
                       <BoardCard key={order.id} order={order} stage={stage} column={column} stages={stages} designBoard={designBoard}
-                        role={role} started={startedDesigns.has(order.id)} movable={movable} locked={locked}
+                        role={role} movable={movable} locked={locked}
                         overdue={isOverdue(order.dueAt, completed ? 'completed' : 'active')} due={formatDueDate(order.dueAt, completed ? 'completed' : 'active')}
                         searching={!!query} firstHit={!!query && index === 0} dragged={draggedId === order.id} photoTarget={photoDropTarget === order.id}
                         disabled={busy || connectionState !== 'ready'} machinesAvailable={machineState.available}
@@ -408,7 +414,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
                         runs={recentRuns.runs} runsAvailable={recentRuns.available} actions={actions} />
                     )
                   })}
-                  {stageOrders.length === 0 && <div className={cn('board-empty flex flex-1 items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors', isTarget ? 'border-brand-300 bg-brand-50' : 'border-slate-200/80 bg-white/25')}><p className="px-3 text-xs text-slate-400">{runsLoading && stage.id === 'design' ? 'Memuat order...' : query ? 'Tidak ada hasil' : manageOrders || movable ? <><span className="md:hidden">Belum ada order</span><span className="hidden md:inline">Seret order ke sini</span></> : 'Belum ada order'}</p></div>}
+                  {stageOrders.length === 0 && <div className={cn('board-empty flex flex-1 items-center justify-center rounded-xl border-2 border-dashed text-center transition-colors', isTarget ? 'border-brand-300 bg-brand-50' : 'border-slate-200/80 bg-white/25')}><p className="px-3 text-xs text-slate-400">{query ? 'Tidak ada hasil' : manageOrders || movable ? <><span className="md:hidden">Belum ada order</span><span className="hidden md:inline">Seret order ke sini</span></> : 'Belum ada order'}</p></div>}
                 </div>
                 {totalPages > 1 && <nav aria-label={`Halaman ${stage.label}`} className="mt-auto space-y-2 border-t border-slate-200 bg-white/70 p-3 text-xs text-slate-600">
                   <p>{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, stageOrders.length)} dari {stageOrders.length} order</p>

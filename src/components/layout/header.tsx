@@ -17,6 +17,7 @@ const AccountEditor = dynamic(() => import('./account-editor'))
 const pageTitles: Record<string, string> = {
   '/orders': 'Semua Order',
   '/orders/new': 'Tambah Order',
+  '/orders/new/desain': 'Tambah Design',
   '/schedule': 'Board Produksi',
   '/schedule/desain': 'Board Desain',
   '/reports': 'Laporan Proses',
@@ -92,7 +93,9 @@ export default function Header({ sidebarCollapsed = false, onToggleSidebar, lead
     ? 'Edit Order'
     : pathname.endsWith('/spk')
     ? 'Preview SPK'
-    : pathname.startsWith('/orders/') && pathname !== '/orders/new'
+    : pathname.endsWith('/terbitkan')
+    ? 'Penerbitan SPK'
+    : pathname.startsWith('/orders/') && !pathname.startsWith('/orders/new')
     ? 'Detail Order'
     : pathname === '/admin' || pathname.startsWith('/admin/')
     ? 'Pusat Admin'

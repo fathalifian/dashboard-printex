@@ -74,7 +74,7 @@ export async function buildArchiveWorkbook(Excel: Excel, records: { summaries: A
   ]
   const entryColumns: Column[] = [...ENTRY_STAGES.map(stage => STAGE_LABEL[stage]), 'Diterima Customer', 'Masuk Laporan Arsip']
     .map(header => ({ header, width: 17, format: TIME }))
-  const durationColumns: Column[] = [...TIMED_STAGES.map(stage => STAGE_LABEL[stage]), 'Total Produksi (Desain s/d Selesai)', 'Order Masuk s/d Diterima']
+  const durationColumns: Column[] = [...TIMED_STAGES.map(stage => STAGE_LABEL[stage]), 'Total Produksi (s/d Order Selesai)', 'Order Dibuat s/d Diterima']
     .map(header => ({ header: `${header} (jam:mnt)`, width: 15, format: DURATION }))
   const summarySheet = sheet(workbook, 'Ringkasan Order', 'Riwayat Order Arsip — Printex',
     `Masuk laporan arsip ${periodText} · ${summaries.length} order · dibuat ${made}`,
@@ -124,10 +124,10 @@ export async function buildArchiveWorkbook(Excel: Excel, records: { summaries: A
   const lines: [string, string][] = [
     ['Periode', `Order yang masuk laporan arsip ${periodText}.`],
     ['Waktu', 'Semua jam memakai waktu Indonesia Barat (WIB).'],
-    ['Waktu Masuk Tiap Tahap', 'Saat order pertama kali masuk tahap tersebut. Kosong = tahap dilewati (desain dilewati, atau Press untuk DTF).'],
+    ['Waktu Masuk Tiap Tahap', 'Saat order pertama kali masuk tahap tersebut. Kosong = tahap dilewati (order langsung Penerbitan SPK, atau Press untuk DTF).'],
     ['Lama di Tiap Tahap', 'Total waktu order berada di tahap itu, termasuk kunjungan ulang setelah dikembalikan. Format jam:menit.'],
-    ['Total Produksi', 'Dari masuk Desain (atau Menunggu Pembayaran bila desain dilewati) sampai Order Selesai.'],
-    ['Order Masuk s/d Diterima', 'Dari order dibuat sampai dikonfirmasi diterima customer.'],
+    ['Total Produksi', 'Dari masuk Desain (atau Penerbitan SPK bila order sudah punya desain) sampai Order Selesai.'],
+    ['Order Dibuat s/d Diterima', 'Dari order dibuat sampai dikonfirmasi diterima customer.'],
     ['Jejak Proses', 'Urutan lengkap perpindahan tahap tiap order, termasuk saat dikembalikan ke tahap sebelumnya.'],
   ]
   Object.assign(notes.getCell('A1'), { value: 'Keterangan', font: { bold: true, size: 14, color: { argb: BRAND } } })

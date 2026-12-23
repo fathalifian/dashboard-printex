@@ -52,7 +52,7 @@ export function laborProductivity({ inputs, machineProcess }: { inputs: Efficien
 }
 export type LaborProductivity = NonNullable<ReturnType<typeof laborProductivity>>
 
-const STAGE_ORDER = ['incoming', 'design', 'design_done', 'printing', 'press', 'done', 'archive'] as const
+const STAGE_ORDER = ['design', 'design_done', 'spk', 'printing', 'press', 'done', 'archive'] as const
 type Stage = typeof STAGE_ORDER[number]
 export type LoadOrder = { production_type: string; meter: number; order_date: string; board_stage: Stage; order_state: string; archive?: { finalizedAt?: string } | null }
 export type StationId = 'design' | 'sublim' | 'press' | 'dtf'
@@ -64,14 +64,16 @@ const isDtf = (order: LoadOrder) => order.production_type.trim().toUpperCase() =
  * capacity of the period. DTF orders load only DTF; other orders load Sublim and Press. Design is
  * measured in orders against its orders/day capacity. Menunggu Pembayaran is never a station.
  */
-export function stationLoads({ orders, start, end, days, capacityPerDay, designPerDay, includeDesign }: {
+export function stationLoads({ orders, start, end, days, capacityPerDay, designPerDay, includeDesign, designed = () => true }: {
   orders: readonly LoadOrder[]; start: string; end: string; days: number
   capacityPerDay: Record<'sublim' | 'press' | 'dtf', number | null>; designPerDay: number | null; includeDesign: boolean
+  /** False for an order that came with its own design and started at Penerbitan SPK. */
+  designed?: (order: LoadOrder) => boolean
 }) {
   const stations: StationId[] = includeDesign && designPerDay ? ['design', 'sublim', 'press', 'dtf'] : ['sublim', 'press', 'dtf']
   const rows = stations.map(station => {
     const stage = STATION_STAGE[station]
-    const relevant = orders.filter(order => order.order_state !== 'cancelled' && (station === 'design' || (station === 'dtf' ? isDtf(order) : !isDtf(order))))
+    const relevant = orders.filter(order => order.order_state !== 'cancelled' && (station === 'design' ? designed(order) : (station === 'dtf' ? isDtf(order) : !isDtf(order))))
     const waiting = (order: LoadOrder) => STAGE_ORDER.indexOf(order.board_stage) <= STAGE_ORDER.indexOf(stage) && order.order_state !== 'completed' && !order.archive?.finalizedAt
     const demandOrders = relevant.filter(order => (order.order_date >= start && order.order_date <= end) || (order.order_date < start && waiting(order)))
     // Design works per order regardless of length; production stations work per meter.

@@ -43,6 +43,10 @@ function SpkPreview() {
     <p className="text-lg font-medium text-slate-500">{dataLoading ? 'Memuat SPK...' : 'Order tidak ditemukan'}</p>
     {!dataLoading && <Link href="/dashboard" className="mt-4 text-sm text-brand-600 hover:underline">Kembali</Link>}
   </div>
+  if (!order.production_type) return <div className="flex flex-col items-center justify-center py-24 text-center">
+    <p className="text-lg font-medium text-slate-500">SPK belum diterbitkan</p>
+    <Link href={backHref} className="mt-4 text-sm text-brand-600 hover:underline">Kembali ke order</Link>
+  </div>
   return <SpkSheet key={order.photo_path ?? ''} order={order} backHref={backHref} />
 }
 

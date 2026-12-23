@@ -27,16 +27,14 @@ await db.exec(`
     ('22222222-0000-4000-8000-000000000001','Budi Rahasia','+62 818-1804-203'),
     ('22222222-0000-4000-8000-000000000002','Sari Lain','0812 5555 9999');
   INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,current_step_id,order_date,due_at,notes)
-    VALUES('33333333-0000-4000-8000-000000000001','SPK-1100','22222222-0000-4000-8000-000000000001','sublim',12.5,
-      (SELECT id FROM public.production_steps WHERE code='ORDER_IN'),'2026-09-01','2026-09-05','catatan internal rahasia');
+    VALUES('33333333-0000-4000-8000-000000000001','SPK-1100','22222222-0000-4000-8000-000000000001','',0,
+      (SELECT id FROM public.production_steps WHERE code='DESIGN'),'2026-09-01','2026-09-05','catatan internal rahasia');
   INSERT INTO public.orders(id,spk_code,customer_id,production_type,meter,current_step_id,order_date,due_at)
     VALUES('33333333-0000-4000-8000-000000000002','SPK-1101','22222222-0000-4000-8000-000000000002','DTF',3,
-      (SELECT id FROM public.production_steps WHERE code='ORDER_IN'),'2026-09-02','2026-09-08');
-  UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='DESIGN') WHERE spk_code='SPK-1100';
+      (SELECT id FROM public.production_steps WHERE code='SPK'),'2026-09-02','2026-09-08');
   UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='DESIGN_DONE') WHERE spk_code='SPK-1100';
+  UPDATE public.orders SET production_type='sublim',meter=12.5,current_step_id=(SELECT id FROM public.production_steps WHERE code='SPK') WHERE spk_code='SPK-1100';
   UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='PRINTING') WHERE spk_code='SPK-1100';
-  UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='DESIGN') WHERE spk_code='SPK-1101';
-  UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='DESIGN_DONE') WHERE spk_code='SPK-1101';
   UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='PRINTING') WHERE spk_code='SPK-1101';
   -- DTF boleh langsung dari cetak ke selesai (tanpa press).
   UPDATE public.orders SET current_step_id=(SELECT id FROM public.production_steps WHERE code='DONE') WHERE spk_code='SPK-1101';
@@ -94,9 +92,9 @@ test('no personal data is returned for an order', async () => {
 test('stages show what was passed, skipped, and still pending', async () => {
   const [dtf] = await track('SPK-1101')
   const byCode = Object.fromEntries(dtf.stages.map(stage => [stage.code, stage.status]))
-  assert.equal(byCode.ORDER_IN, 'done')
-  assert.equal(byCode.DESIGN, 'done')
-  assert.equal(byCode.DESIGN_DONE, 'done')
+  assert.equal(byCode.DESIGN, 'skipped', 'A direct order never had a design stage')
+  assert.equal(byCode.DESIGN_DONE, 'skipped')
+  assert.equal(byCode.SPK, 'done')
   assert.equal(byCode.PRINTING, 'done')
   assert.equal(byCode.PRESS, 'skipped')
   assert.equal(byCode.DONE, 'current')

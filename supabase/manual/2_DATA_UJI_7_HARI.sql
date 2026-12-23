@@ -15,8 +15,9 @@
 --    - Lini Sublim: Fedar -> Press (satu antrean Press untuk semua Fedar, bisa menumpuk).
 --    - DTF berdiri sendiri; sebagian DTF di-press di lini press DTF sendiri. Press DTF itu
 --      TIDAK dicatat dan TIDAK dihitung di stasiun Press dashboard.
---    - Kesibukan berbeda tiap hari; ada order baru, sedang desain, menunggu pembayaran,
---      antre cetak, terlambat, prioritas, selesai, dan diambil customer.
+--    - Sebagian order mulai dari desain (Tambah Design), sebagian langsung Penerbitan SPK.
+--    - Kesibukan berbeda tiap hari; ada desain baru, sedang desain, direview customer, revisi,
+--      menunggu pembayaran, SPK baru terbit, antre cetak, terlambat, prioritas, selesai, dan diambil customer.
 --    Nomor order SPK-0000000001 dst. (tanpa tanda uji), tanpa catatan, dengan source='manual' seperti order biasa.
 --    Hapus dengan langkah 3.
 --
@@ -42,13 +43,16 @@ DECLARE
  j_ps timestamptz[]; j_pe timestamptz[]; j_qs timestamptz[]; j_qe timestamptz[]; j_ds timestamptz[]; j_de timestamptz[];
  customer_ids uuid[]; cidx integer; oid uuid; spk text; seq integer := 0;
  stages text[]; times timestamptz[]; reached integer; done_at timestamptz; finalized timestamptz; entry timestamptz;
- t1 timestamptz; t2 timestamptz; t3 timestamptz; prio boolean; order_day date;
+ t1 timestamptz; t2 timestamptz; t3 timestamptz; t4 timestamptz; direct boolean; design text; prio boolean; order_day date;
  step_ids jsonb;
 BEGIN
  -- ===== Pemeriksaan =====
  -- Struktur lama (masih punya tabel order_step_events) harus dibangun ulang dulu.
  IF to_regclass('public.production_machines') IS NULL OR to_regclass('public.order_step_events') IS NOT NULL THEN
   RAISE EXCEPTION 'Jalankan 1_RESET_STRUKTUR_DATABASE.sql terlebih dahulu.';
+ END IF;
+ IF NOT EXISTS (SELECT 1 FROM public.production_steps WHERE code='SPK') THEN
+  RAISE EXCEPTION 'Jalankan supabase/schema/19_alur_pra_produksi.sql terlebih dahulu.';
  END IF;
  IF NOT EXISTS (SELECT 1 FROM public.production_machines WHERE kind='fedar' AND removed_at IS NULL)
   OR NOT EXISTS (SELECT 1 FROM public.production_machines WHERE kind='press' AND removed_at IS NULL) THEN
@@ -191,9 +195,13 @@ BEGIN
    -- Masuk Proses Sublim/DTF saat mulai cetak; yang belum mulai antre sejak siap cetak.
    entry := greatest(coalesce(j_ps[idx], ready), t3 + interval '1 minute');
    prio := random() < 0.15;
+   -- SPK diterbitkan setelah pembayaran, sebelum masuk cetak. Sebagian order sudah punya desain: langsung Penerbitan SPK.
+   t4 := t3 + (entry - t3) * 0.7;
+   direct := random() < 0.35;
+   IF direct THEN t1 := t4; END IF;
    order_day := (t1 AT TIME ZONE 'Asia/Jakarta')::date;
-   stages := ARRAY['ORDER_IN','DESIGN','DESIGN_DONE','PRINTING'];
-   times := ARRAY[t1,t2,t3,entry];
+   stages := CASE WHEN direct THEN ARRAY['SPK','PRINTING'] ELSE ARRAY['DESIGN','DESIGN_DONE','SPK','PRINTING'] END;
+   times := CASE WHEN direct THEN ARRAY[t4,entry] ELSE ARRAY[t1,t3,t4,entry] END;
    IF j_kind[idx]='fedar' THEN
     stages := stages||'PRESS'::text; times := times||coalesce(j_pe[idx],'infinity');   -- antre di Proses Press
     done_at := coalesce(j_qe[idx],'infinity');
@@ -224,11 +232,16 @@ BEGIN
     CASE WHEN stages[reached]='ARCHIVE' THEN 'received' END,
     '','manual',t1,times[reached],j_machine[idx]);
    INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,occurred_at)
-   VALUES(oid,oid::text,spk,(step_ids->>'ORDER_IN')::uuid,'entered',names[cidx],t1);
+   VALUES(oid,oid::text,spk,(step_ids->>stages[1])::uuid,'entered',names[cidx],t1);
    FOR k IN 2..reached LOOP
     INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,next_step_id,next_event_id,occurred_at)
     VALUES(oid,oid::text,spk,(step_ids->>stages[k-1])::uuid,'completed',names[cidx],(step_ids->>stages[k])::uuid,gen_random_uuid(),times[k]);
    END LOOP;
+   -- Pengerjaan desain.
+   IF NOT direct AND t2 <= cutoff THEN
+    INSERT INTO public.print_runs(order_id,stage,started_at,ended_at) VALUES(oid,'design',t2,CASE WHEN t3 <= cutoff THEN t3 END);
+    IF reached=1 THEN UPDATE public.orders SET design_status='process',design_status_at=t2 WHERE id=oid; END IF;
+   END IF;
    -- Mulai/Selesai cetak (masih terbuka bila mesin sedang mencetak sekarang).
    IF j_ps[idx] IS NOT NULL THEN
     INSERT INTO public.print_runs(order_id,machine_id,stage,started_at,ended_at)
@@ -241,27 +254,31 @@ BEGIN
    END IF;
   END LOOP;
 
-  -- Order yang belum sampai cetak: baru masuk, sedang desain, dan menunggu pembayaran
-  -- (sebagian sudah lewat tenggat = terlambat).
-  FOR k IN 1..9 LOOP
+  -- Order yang belum sampai cetak: desain baru, sedang desain, direview, direvisi, menunggu pembayaran
+  -- (sebagian sudah lewat tenggat = terlambat), dan SPK yang baru terbit. Sebelum SPK terbit, jenis dan meter masih kosong.
+  FOR k IN 1..12 LOOP
+   design := NULL;
    prod_type := CASE WHEN k % 3 = 0 THEN 'DTF' ELSE sublim_types[1+floor(random()*array_length(sublim_types,1))::integer] END;
    meters := round((CASE WHEN prod_type='DTF' THEN 0.5+random()*5 WHEN random()<0.5 THEN 0.5+random()*3 ELSE 3+random()*25 END)::numeric,2);
    width := CASE WHEN prod_type='DTF' THEN 0.6 ELSE (ARRAY[1.2,1.6,1.8])[1+floor(random()*3)::integer] END;
-   IF k <= 2 THEN        -- baru masuk
-    stages := ARRAY['ORDER_IN']; t1 := cutoff - make_interval(mins=>10+floor(random()*120)::integer); times := ARRAY[t1];
-   ELSIF k <= 4 THEN     -- sedang desain
-    t1 := cutoff - make_interval(mins=>90+floor(random()*120)::integer);
-    stages := ARRAY['ORDER_IN','DESIGN']; times := ARRAY[t1, t1+make_interval(mins=>20+floor(random()*40)::integer)];
-   ELSE                  -- menunggu pembayaran sejak 1–5 hari lalu
-    t1 := ((today - (k-4)) + time '10:00') AT TIME ZONE 'Asia/Jakarta' + make_interval(mins=>floor(random()*240)::integer);
-    stages := ARRAY['ORDER_IN','DESIGN','DESIGN_DONE'];
-    times := ARRAY[t1, t1+interval '30 minutes', t1+make_interval(mins=>60+floor(random()*60)::integer)];
+   IF k <= 5 THEN        -- di Proses Desain: 2 baru masuk, lalu dikerjakan, direview, direvisi
+    t1 := cutoff - make_interval(mins=>CASE WHEN k<=2 THEN 10 ELSE 120 END+floor(random()*120)::integer);
+    stages := ARRAY['DESIGN']; times := ARRAY[t1];
+    design := (ARRAY['incoming','incoming','process','review','revision'])[k];
+   ELSIF k <= 10 THEN    -- menunggu pembayaran sejak 1–5 hari lalu
+    t1 := ((today - (k-5)) + time '10:00') AT TIME ZONE 'Asia/Jakarta' + make_interval(mins=>floor(random()*240)::integer);
+    stages := ARRAY['DESIGN','DESIGN_DONE'];
+    times := ARRAY[t1, t1+make_interval(mins=>60+floor(random()*60)::integer)];
+   ELSE                  -- SPK baru terbit
+    t1 := cutoff - make_interval(mins=>5+floor(random()*60)::integer);
+    stages := ARRAY['SPK']; times := ARRAY[t1];
    END IF;
+   IF k <= 10 THEN prod_type := ''; meters := 0; width := NULL; END IF;
    CONTINUE WHEN (t1 AT TIME ZONE 'Asia/Jakarta')::date < today-6;
    reached := 0;
    FOR d IN 1..array_length(times,1) LOOP EXIT WHEN times[d] > cutoff; reached := d; END LOOP;
    CONTINUE WHEN reached = 0;
-   prio := k IN (3,6);
+   prio := k IN (3,7);
    order_day := (t1 AT TIME ZONE 'Asia/Jakarta')::date;
    seq := seq+1; oid := gen_random_uuid(); cidx := 1+floor(random()*array_length(customer_ids,1))::integer;
    spk := 'SPK-'||lpad(seq::text,10,'0');
@@ -271,11 +288,16 @@ BEGIN
     (step_ids->>stages[reached])::uuid,order_day,order_day+CASE WHEN prio THEN 1 ELSE 2 END,
     '','manual',t1,times[reached]);
    INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,occurred_at)
-   VALUES(oid,oid::text,spk,(step_ids->>'ORDER_IN')::uuid,'entered',names[cidx],t1);
+   VALUES(oid,oid::text,spk,(step_ids->>stages[1])::uuid,'entered',names[cidx],t1);
    FOR d IN 2..reached LOOP
     INSERT INTO public.process_history(order_id,order_identity,spk_code,step_id,event_kind,customer_name,next_step_id,next_event_id,occurred_at)
     VALUES(oid,oid::text,spk,(step_ids->>stages[d-1])::uuid,'completed',names[cidx],(step_ids->>stages[d])::uuid,gen_random_uuid(),times[d]);
    END LOOP;
+   IF design<>'incoming' THEN
+    INSERT INTO public.print_runs(order_id,stage,started_at,ended_at) VALUES(oid,'design',t1+interval '20 minutes',CASE WHEN design='process' THEN NULL ELSE t1+interval '60 minutes' END);
+    IF design='revision' THEN INSERT INTO public.print_runs(order_id,stage,started_at) VALUES(oid,'design',t1+interval '90 minutes'); END IF;
+    UPDATE public.orders SET design_status=design,design_status_at=t1+make_interval(mins=>CASE design WHEN 'process' THEN 20 WHEN 'review' THEN 60 ELSE 90 END) WHERE id=oid;
+   END IF;
   END LOOP;
  END;
 

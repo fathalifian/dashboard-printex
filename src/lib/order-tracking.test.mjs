@@ -26,12 +26,12 @@ test('progress skips stages the order never visited', () => {
   const order = {
     archived: false,
     stages: [
-      stage('ORDER_IN', 1, 'done'), stage('DESIGN', 2, 'skipped'), stage('DESIGN_DONE', 3, 'done'),
+      stage('DESIGN', 1, 'skipped'), stage('DESIGN_DONE', 2, 'skipped'), stage('SPK', 3, 'done'),
       stage('PRINTING', 4, 'current'), stage('PRESS', 5, 'pending'), stage('DONE', 6, 'pending'), stage('ARCHIVE', 7, 'pending'),
     ],
   }
-  // Two visible stages come before the current one (design is skipped), so it sits at index 2 of 6 visible stages.
-  assert.equal(tracking.trackingProgress(order), Math.round((2.5 / 6) * 100))
+  // One visible stage comes before the current one (a direct order skips both design stages): index 1 of 5.
+  assert.equal(tracking.trackingProgress(order), Math.round((1.5 / 5) * 100))
   assert.equal(tracking.trackingProgress({ ...order, archived: true }), 100)
 })
 

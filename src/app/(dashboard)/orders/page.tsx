@@ -3,17 +3,18 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import IntentLink from '@/components/ui/intent-link'
-import { Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2, X } from 'lucide-react'
+import { Palette, Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2, X } from 'lucide-react'
 import { StatusBadge, CustomerTypeBadge } from '@/components/ui/badges'
 import { formatDueDate, isOverdue } from '@/lib/utils'
 import { deleteOrder, useBoardOrders } from '@/lib/production-board'
+import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
 
 
 const FILTERS = [
   { label: 'Semua', value: 'all' },
-  { label: 'Order Masuk', value: 'ORDER_IN' },
-  { label: 'Desain', value: 'DESIGN' },
+  { label: 'Proses Desain', value: 'DESIGN' },
   { label: 'Menunggu Pembayaran', value: 'DESIGN_DONE' },
+  { label: 'Penerbitan SPK', value: 'SPK' },
   { label: 'Proses Sublim', value: 'PRINTING' },
   { label: 'Proses Press', value: 'PRESS' },
   { label: 'Order Selesai', value: 'DONE' },
@@ -53,6 +54,8 @@ export default function OrdersPage() {
         <div>
           <p className="text-sm text-slate-400 mt-0.5">{orders.length} order belum diarsipkan · <Link href="/archives" className="text-brand-600">Lihat arsip</Link></p>
         </div>
+        <div className="flex flex-wrap gap-2">
+        <Link href="/orders/new/desain" className="inline-flex items-center gap-2 rounded-xl border border-brand-200 bg-white px-4 py-2 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"><Palette aria-hidden="true" className="h-4 w-4" />Tambah Design</Link>
         <Link
           href="/orders/new"
           className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 transition-colors"
@@ -60,6 +63,7 @@ export default function OrdersPage() {
           <PlusCircle className="h-4 w-4" />
           Tambah Order
         </Link>
+        </div>
       </div>
 
       {/* Search */}
@@ -140,12 +144,12 @@ export default function OrdersPage() {
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge
-                        stepName={order.current_step.name}
+                        stepName={order.board_stage === 'design' ? `Desain · ${DESIGN_STATUS_LABEL[order.design_status]}` : order.current_step.name}
                         size="sm"
                       />
                     </td>
-                    <td className="px-5 py-3.5 text-sm text-slate-700">{order.production_type}</td>
-                    <td className="px-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.meter} m</td>
+                    <td className="px-5 py-3.5 text-sm text-slate-700">{order.production_type || '—'}</td>
+                    <td className="px-5 py-3.5 text-sm text-slate-700 whitespace-nowrap">{order.production_type ? `${order.meter} m` : '—'}</td>
                     <td className="px-5 py-3.5">
                       <CustomerTypeBadge customerType={order.customer_type} size="sm" />
                     </td>

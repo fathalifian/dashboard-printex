@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { Lock, Play } from 'lucide-react'
-import { BOARD_STAGE_META, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
-import { jakartaDate, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
+import { BOARD_STAGE_META, setDesignStatus, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
+import { jakartaDate, type DesignStatus, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
 import { formatDuration, formatDurationShort, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
-import { loadOrderRuns, startRun } from '@/lib/production-records'
+import { loadOrderRuns, reloadRecentRuns, startRun } from '@/lib/production-records'
 import { cn } from '@/lib/utils'
 import StoredTimingReport from './stored-timing-report'
 
@@ -50,10 +50,10 @@ const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) =>
 /**
  * Board card timer for Proses Desain, Proses Sublim and Proses Press.
  * Waktu tunggu runs from entering the stage until Mulai; Waktu pengerjaan runs from Mulai
- * until the card is moved to another stage (there is no stop button).
+ * until the card is moved to another stage (there is no stop button). A design pauses during Review Customer.
  */
-export function WorkTimer({id,stage,runs,blockedReason,locked,disabled,onError}:{
-  id:string;stage:WorkStage;runs:WorkRun[];blockedReason?:string;locked?:boolean;disabled:boolean;onError:(message:string)=>void
+export function WorkTimer({id,stage,designStatus,runs,blockedReason,locked,disabled,onError}:{
+  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];blockedReason?:string;locked?:boolean;disabled:boolean;onError:(message:string)=>void
 }) {
   const history=useProcessHistory()
   const orderEvents=historyIndex(history).get(id) ?? emptyEvents
@@ -63,21 +63,22 @@ export function WorkTimer({id,stage,runs,blockedReason,locked,disabled,onError}:
   async function start() {
     if(busy)return
     setBusy(true)
-    try { await startRun(id) } catch(error) { onError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.') } finally { setBusy(false) }
+    try { if(stage==='design'){await setDesignStatus(id,'process');await reloadRecentRuns()} else await startRun(id) } catch(error) { onError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.') } finally { setBusy(false) }
   }
   if(!clock)return null
   if(!current)return <p className="mt-2 text-[11px] text-slate-500">Waktu tahap ini belum tercatat</p>
   const started=current.startedAt!==null
   const elapsed=started?current.workMilliseconds:current.waitingMilliseconds
   const label=started?'Waktu proses':'Waktu tunggu'
-  // One line. Before Mulai: waiting time with the start button. After Mulai: work time on a faint red background.
-  return <div title={`${label}: ${formatDuration(elapsed)}`} className={cn('board-timer mt-2 flex h-7 items-center gap-1.5 rounded-lg border pl-2 pr-0.5 tabular-nums',started&&'board-timer-running')}>
+  const canStart=stage==='design'?designStatus==='incoming':!started
+  // One line. Before Mulai: waiting time with the start button. After Mulai: work time, on a faint red background while it runs.
+  return <div title={`${label}: ${formatDuration(elapsed)}${started&&!current.running?' (berhenti sementara)':''}`} className={cn('board-timer mt-2 flex h-7 items-center gap-1.5 rounded-lg border pl-2 pr-0.5 tabular-nums',current.running&&'board-timer-running')}>
     <dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
       <dt className="board-timer-label font-medium"><span className="sr-only">Waktu </span>{started?'Proses':'Tunggu'}</dt>
       <dd className="board-timer-value truncate font-bold">{formatDurationShort(elapsed)}</dd>
     </dl>
-    {!started&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="mr-1.5 h-3 w-3 shrink-0 text-slate-400" />}
-    {!started&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
+    {canStart&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="mr-1.5 h-3 w-3 shrink-0 text-slate-400" />}
+    {canStart&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy||!!blockedReason} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
       title={blockedReason ?? 'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
       className="board-start-button"><Play aria-hidden="true" fill="currentColor" className="h-3 w-3" /></button>}
   </div>
@@ -140,7 +141,7 @@ function RawTimingReport({stage,start,end}:{stage:ProcessStage;start:string;end:
     return orders.map(order=>({order,timing:orderTiming(order,indexed.get(order.id) ?? emptyEvents,at)}))
   },[orders,history,indexed])
   const eligible=(at:string|null)=>!!at&&jakartaDate(at)>=start&&jakartaDate(at)<=end
-  const totalStage=stage==='incoming'||stage==='done'||stage==='archive'
+  const totalStage=stage==='done'||stage==='archive'
   const stageRows=timings.filter(({timing})=>totalStage?timing.finished&&timing.totalMilliseconds!==null&&eligible(timing.completedAt):timing.stages[stage].visited&&!timing.stages[stage].running&&eligible(timing.stages[stage].lastExit))
   const totals=timings.filter(({timing})=>timing.finished&&eligible(timing.completedAt)&&timing.totalMilliseconds!==null)
   const average=stageRows.length?stageRows.reduce((sum,{timing})=>sum+(totalStage?timing.totalMilliseconds??0:timing.stages[stage].milliseconds),0)/stageRows.length:null

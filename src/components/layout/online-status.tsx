@@ -1,6 +1,6 @@
 'use client'
 import { useState, type ReactNode } from 'react'
-import { refreshOnlineData, useOnlineConnection } from '@/lib/production-board'
+import { FLOW_UPDATE, refreshOnlineData, useOnlineConnection } from '@/lib/production-board'
 import { createClient } from '@/lib/supabase/client'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
@@ -37,6 +37,7 @@ export default function OnlineStatus({children,className}:{children:ReactNode;cl
   }
   return <>
     {status.busy && <p role="status" className="fixed bottom-5 right-5 z-[60] rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm">Menyimpan perubahan...</p>}
+    {status.outdated && status.error !== FLOW_UPDATE && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm text-red-600">{FLOW_UPDATE}</p>}
     {status.error && <div className="mb-4 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm text-red-600" role="alert">
       <p>{status.error}</p>
       {status.state==='error' && (

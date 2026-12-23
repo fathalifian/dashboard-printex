@@ -35,11 +35,11 @@ async function create(id, productionType, paperWidth) {
 }
 const data = (productionType, paperWidth) => ({ spkCode: 'P-EDIT', customerName: 'Customer', productionType, meter: 10, paperWidth, customerType: 'regular', orderDate: today, dueDate: today, notes: '' })
 
-test('defaults: jenis Sublim, DTF, Umbul-umbul, Batik, Jersey; kertas 1,2, 1,6, 1,8 m; schema version 11', async () => {
+test('defaults: jenis Sublim, DTF, Umbul-umbul, Batik, Jersey; kertas 1,2, 1,6, 1,8 m; schema version 12', async () => {
   await as(owner)
   assert.deepEqual((await db.query('SELECT name FROM production_types WHERE removed_at IS NULL ORDER BY name')).rows.map(row => row.name), ['Batik', 'DTF', 'Jersey', 'Sublim', 'Umbul-umbul'])
   assert.deepEqual((await db.query('SELECT meters::float8 AS m FROM paper_widths WHERE removed_at IS NULL ORDER BY meters')).rows.map(row => row.m), [1.2, 1.6, 1.8])
-  assert.equal((await one('SELECT printex_online_status() AS s')).s.schema_version, 11)
+  assert.equal((await one('SELECT printex_online_status() AS s')).s.schema_version, 12)
 })
 
 test('operators cannot manage product settings', async () => {
@@ -140,7 +140,7 @@ test('jenis kain: rename moves existing orders; removal is soft and old orders k
   await manage('remove_fabric', id.id)
   await db.query('SELECT printex_mutate_order($1,$2,$3,$4)', ['edit', order, await version(order), { ...data('Sublim', '1.2'), spkCode: 'P-KAIN2', fabricType: 'Kain Lama' }])
   await assert.rejects(db.query('SELECT printex_mutate_order($1,$2,NULL,$3)', ['create', '20000000-0000-4000-8000-000000000012', { ...data('Sublim', '1.2'), fabricType: 'Kain Lama' }]), /Jenis kain tidak tersedia/)
-  assert.equal((await one('SELECT printex_online_status() AS s')).s.schema_version, 11)
+  assert.equal((await one('SELECT printex_online_status() AS s')).s.schema_version, 12)
 })
 
 after(async () => { await db.close() })

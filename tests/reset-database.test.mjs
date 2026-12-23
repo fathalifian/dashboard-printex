@@ -41,7 +41,7 @@ test('reset builds an empty project and keeps accounts, settings and machines wh
    SET printex.importing='yes';
    INSERT INTO customers(id,name) VALUES('11111111-0000-4000-8000-000000000001','Customer');
    INSERT INTO orders(id,spk_code,customer_id,production_type,meter,current_step_id,order_date)
-    VALUES('11111111-0000-4000-8000-000000000002','SPK-1','11111111-0000-4000-8000-000000000001','DTF',1,(SELECT id FROM production_steps WHERE code='ORDER_IN'),'2026-10-01');
+    VALUES('11111111-0000-4000-8000-000000000002','SPK-1','11111111-0000-4000-8000-000000000001','DTF',1,(SELECT id FROM production_steps WHERE code='SPK'),'2026-10-01');
    RESET printex.importing;`)
   await db.exec(reset)
   await db.exec(reset)

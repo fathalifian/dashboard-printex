@@ -13,9 +13,9 @@ import {
 import { cn } from '@/lib/utils'
 
 const STAGE_ICONS: Record<string, LucideIcon> = {
-  ORDER_IN: ClipboardList,
   DESIGN: Palette,
   DESIGN_DONE: CreditCard,
+  SPK: ClipboardList,
   PRINTING: Printer,
   PRESS: Layers,
   DONE: PackageCheck,
@@ -229,7 +229,8 @@ function OrderCard({ order }: { order: TrackedOrder }) {
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Kode SPK</p>
           <h2 id={`order-${order.spkCode}`} className="mt-1 break-all text-xl font-semibold tracking-tight text-slate-900">{order.spkCode}</h2>
           <div className="mt-2 flex flex-wrap gap-2">
-            <Chip>{order.productionType === 'DTF' ? 'DTF' : 'Sublim'}</Chip>
+            {/* Known once the SPK is issued. */}
+            {order.productionType && <Chip>{order.productionType === 'DTF' ? 'DTF' : 'Sublim'}</Chip>}
             {order.paperWidth ? <Chip>Lebar {String(order.paperWidth).replace('.', ',')} m</Chip> : null}
           </div>
         </div>
@@ -238,7 +239,7 @@ function OrderCard({ order }: { order: TrackedOrder }) {
 
       <div className="grid grid-cols-2 gap-3 p-5 sm:grid-cols-4 sm:p-6">
         <Metric label="Tahap sekarang" value={finished ? 'Selesai' : currentLabel} />
-        <Metric label="Meter" value={`${Number(order.meter).toLocaleString('id-ID', { maximumFractionDigits: 2 })} m`} />
+        <Metric label="Meter" value={order.productionType ? `${Number(order.meter).toLocaleString('id-ID', { maximumFractionDigits: 2 })} m` : 'Belum ditentukan'} />
         <Metric label="Tanggal order" value={formatTrackingDate(order.orderDate)} />
         <Metric label="Estimasi selesai" value={formatTrackingDate(order.dueAt)} tone={overdue ? 'alert' : 'default'} />
       </div>

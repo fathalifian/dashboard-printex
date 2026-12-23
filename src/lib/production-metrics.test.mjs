@@ -42,7 +42,7 @@ test('station load counts period intake plus older backlog; DTF only loads DTF; 
     order('press', 'Sublim', 100, '2026-10-09'),             // older, already past Sublim: Press backlog only
     order('done', 'Sublim', 999, '2026-10-01', 'completed'), // older and finished: no load
     order('printing', 'DTF', 40, '2026-10-15'),
-    order('incoming', 'Jersey', 50, '2026-10-15', 'cancelled'),
+    order('design', 'Jersey', 50, '2026-10-15', 'cancelled'),
   ]
   const result = stationLoads({ orders, start: '2026-10-15', end: '2026-10-15', days: 1, capacityPerDay: { sublim: 560, press: 700, dtf: 80 }, designPerDay: 10, includeDesign: false })
   const row = name => result.rows.find(item => item.id === name)
@@ -56,6 +56,8 @@ test('station load counts period intake plus older backlog; DTF only loads DTF; 
   const withDesign = stationLoads({ orders, start: '2026-10-15', end: '2026-10-15', days: 1, capacityPerDay: { sublim: null, press: 700, dtf: 80 }, designPerDay: 2, includeDesign: true })
   const design = withDesign.rows.find(item => item.id === 'design')
   assert.deepEqual([design.unit, design.demand, design.load], ['order', 4, 2], 'Design counts orders: 3 in the period + 1 older order still in design')
+  const direct = stationLoads({ orders, start: '2026-10-15', end: '2026-10-15', days: 1, capacityPerDay: { sublim: null, press: 700, dtf: 80 }, designPerDay: 2, includeDesign: true, designed: item => item.production_type !== 'DTF' })
+  assert.equal(direct.rows.find(item => item.id === 'design').demand, 3, 'An order that came with its design does not load the designer')
   assert.equal(withDesign.rows.find(item => item.id === 'sublim').load, null, 'Unknown capacity gives an unknown load')
   assert.equal(withDesign.bottleneck.id, 'design')
 })

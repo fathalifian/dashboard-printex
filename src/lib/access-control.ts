@@ -1,6 +1,6 @@
 import type { ProcessStage } from './process-metrics'
 
-export const ACCESS_SCHEMA_VERSION = 11
+export const ACCESS_SCHEMA_VERSION = 12
 /** From widest to narrowest access. */
 export const ROLES = ['manager', 'customer_service', 'designer', 'operator'] as const
 export type Role = typeof ROLES[number]
@@ -29,7 +29,8 @@ export function canManageOrders(role: unknown) {
 export function canManageProduction(role: unknown) { return normalizeRole(role) === 'manager' }
 export function canManageUsers(role: unknown) { return normalizeRole(role) === 'manager' }
 
-const OPERATOR_STAGES: readonly ProcessStage[] = ['design_done', 'printing', 'press', 'done']
+// Designs and payment belong to the office; Operator starts at Penerbitan SPK.
+const OPERATOR_STAGES: readonly ProcessStage[] = ['spk', 'printing', 'press', 'done']
 export function canDragStage(role: unknown, stage: ProcessStage) {
   return stage !== 'archive' && (canManageOrders(role) || (normalizeRole(role) === 'operator' && OPERATOR_STAGES.includes(stage)))
 }
@@ -38,7 +39,7 @@ export function canMoveBetweenStages(role: unknown, from: ProcessStage, to: Proc
   return canManageOrders(role) || (normalizeRole(role) === 'operator' && OPERATOR_STAGES.includes(from) && OPERATOR_STAGES.includes(to))
 }
 const OPERATOR_PAGES = ['/schedule', '/archives', '/admin', '/admin/customer-service', '/admin/profil']
-// Operator reads an order and its SPK but never opens the new or edit form.
+// Operator reads an order and its SPK but never opens the new, edit or issue form.
 const OPERATOR_ORDER = /^\/orders\/(?!new(?:\/|$))[^/]+(?:\/spk)?$/
 const within = (path: string, base: string) => path === base || path.startsWith(base + '/')
 export function canAccessPage(role: unknown, pathname: string) {
