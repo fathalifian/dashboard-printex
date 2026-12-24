@@ -51,8 +51,8 @@ export function canAccessPage(role: unknown, pathname: string) {
   if (within(path, '/admin/mesin') || within(path, '/admin/waktu-kerja')) return canManageProduction(normalized)
   return true
 }
-/** Operator sees board stages they cannot operate with a lock icon; closed menus and buttons are hidden. */
-export function showsLocks(role: unknown) { return normalizeRole(role) === 'operator' }
+/** Operator's board leaves out the design and payment columns, so the production columns are wider. */
+export function seesStage(role: unknown, stage: ProcessStage) { return normalizeRole(role) !== 'operator' || OPERATOR_STAGES.includes(stage) }
 /** Designer has the design board (/schedule/desain) in the sidebar, below the main board. */
 export function usesDesignBoard(role: unknown) { return normalizeRole(role) === 'designer' }
 /** The first page after login, and where a closed page sends the user back to. */

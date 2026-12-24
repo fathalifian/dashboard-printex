@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { Lock, Play } from 'lucide-react'
+import { Play } from 'lucide-react'
 import { BOARD_STAGE_META, refreshOnlineData, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
 import { jakartaDate, type DesignStatus, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
 import { formatDuration, formatDurationShort, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
@@ -52,8 +52,8 @@ const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) =>
  * Waktu tunggu runs from entering the stage until Mulai; Waktu pengerjaan runs from Mulai
  * until the card is moved to another stage (there is no stop button). A design pauses during Review Customer.
  */
-export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,locked,disabled}:{
-  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];onChooseMachine?:()=>void;locked?:boolean;disabled:boolean
+export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,disabled}:{
+  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];onChooseMachine?:()=>void;disabled:boolean
 }) {
   const history=useProcessHistory()
   const orderEvents=historyIndex(history).get(id) ?? emptyEvents
@@ -85,9 +85,8 @@ export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,locked,dis
       <dt className="board-timer-label font-medium"><span className="sr-only">Waktu </span>{started?'Proses':'Tunggu'}</dt>
       <dd className="board-timer-value truncate font-bold">{formatDurationShort(elapsed)}</dd>
     </dl>:<p className="min-w-0 flex-1 truncate text-[11px] text-slate-500">Waktu belum tercatat</p>}
-    {canStart&&locked&&<Lock role="img" aria-label="Mulai terkunci untuk role Anda" className="h-3 w-3 shrink-0 text-slate-400" />}
    </div>
-    {canStart&&!locked&&<button type="button" {...noDrag} disabled={disabled||busy} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
+    {canStart&&<button type="button" {...noDrag} disabled={disabled||busy} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
       title={onChooseMachine?'Pilih mesin print dulu':'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
       className="board-edit-button"><Play aria-hidden="true" className="h-3.5 w-3.5" /></button>}
   </div>

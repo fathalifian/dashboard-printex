@@ -114,6 +114,7 @@ test('background file drops prevent navigation, while internal card moves still 
   const target = board.find(printing, node => node.type === 'div' && node.props?.onDrop)
   target.props.onDrop(event([], ['text/plain'])); await tick()
   assert.deepEqual(board.moves, [{ id: 'order1', stage: 'printing' }])
+  assert.equal(board.notice(), undefined, 'A saved move clears the earlier message')
 })
 
 test('upload failure is visible and another drop can retry', async () => {
@@ -138,7 +139,7 @@ test('entering Proses Sublim records the machine: DTF goes straight to its only 
   await dropOnPrinting(board)
   assert.deepEqual(board.assignments, [{ id: 'order1', machineId: 'd1', move: true }])
   assert.equal(board.moves.length, 0, 'The plain move is replaced by the atomic move-with-machine')
-  assert.match(board.notice(), /DTF 1/)
+  assert.equal(board.notice(), undefined, 'A saved move shows no message above the board')
 })
 
 test('non-DTF material must choose between Fedar machines only', async () => {
@@ -161,16 +162,16 @@ test('without an eligible machine the board explains how to add one', async () =
   assert.match(board.notice(), /Belum ada mesin DTF/)
 })
 
-test('the board locks stages for Operator and hides Tambah Order', () => {
-  const locked = (role, stage) => {
-    const board = harness({ role, stage }), tree = board.render()
-    return { card: board.card().props.draggable, column: !!board.find(tree, node => /terkunci untuk role Anda/.test(node.props?.title ?? '') && node.type === 'span'),
-      add: !!board.find(tree, node => node.props?.href === '/orders/new') }
+test('Operator sees only the production columns and no Tambah Order', () => {
+  const look = (role, stage) => {
+    const board = harness({ role, stage }), tree = board.render(), columns = []
+    board.find(tree, node => { if (node.props?.['data-board-stage']) columns.push(node.props['data-board-stage']); return false })
+    return { columns, card: board.card()?.props.draggable, add: !!board.find(tree, node => node.props?.href === '/orders/new') }
   }
-  assert.deepEqual(locked('operator', 'design'), { card: false, column: true, add: false })
-  assert.equal(locked('operator', 'design_done').card, false)
-  assert.equal(locked('operator', 'spk').card, true)
-  for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(locked(role, 'design'), { card: true, column: false, add: true })
+  const production = ['spk', 'printing', 'press', 'done']
+  for (const stage of ['design', 'design_done']) assert.deepEqual(look('operator', stage), { columns: production, card: undefined, add: false })
+  for (const stage of production) assert.deepEqual(look('operator', stage), { columns: production, card: true, add: false })
+  for (const role of ['manager', 'customer_service', 'designer']) assert.deepEqual(look(role, 'design'), { columns: ['design', 'design_done', ...production], card: true, add: true })
 })
 
 test('the design board has one column per design status; Selesai is Menunggu Pembayaran on the main board', async () => {
@@ -187,12 +188,10 @@ test('the design board has one column per design status; Selesai is Menunggu Pem
   assert.equal(all(node => /board-card-tag/.test(node.props?.className ?? '')).length, 0, 'A design has no production type yet')
   assert.deepEqual(all(node => /^\/orders\/new/.test(node.props?.href ?? '')).map(node => node.props.href), ['/orders/new/desain?from=schedule/desain'])
   const dropOn = async (index, id) => { board.find(columns[index], node => node.type === 'div' && node.props?.onDrop).props.onDrop({ ...event([], ['text/plain']), dataTransfer: { types: ['text/plain'], files: [], getData: () => id } }); await tick() }
-  await dropOn(1, 'a'); assert.match(board.notice(), /Proses Desain\. Waktu pengerjaan berjalan/)
-  await dropOn(2, 'order1'); assert.match(board.notice(), /Review Customer\. Waktu pengerjaan berhenti/)
+  await dropOn(1, 'a'); await dropOn(2, 'order1')
   await dropOn(1, 'order1')
   assert.deepEqual([board.statuses, board.moves], [[['a', 'process'], ['order1', 'review']], []], 'Dropping a card on its own column does nothing')
   await dropOn(4, 'r')
-  assert.match(board.notice(), /Selesai \(Menunggu Pembayaran\)/)
   await dropOn(3, 'c')
   assert.deepEqual(board.moves, [{ id: 'r', stage: 'design_done' }, { id: 'c', stage: 'design', designStatus: 'revision' }])
   assert.equal(all(node => /^\/schedule/.test(node.props?.href ?? '')).length, 0, 'The sidebar switches between the boards')
@@ -242,12 +241,13 @@ test('the machine dropdown lists one machine for every role: its orders and the 
     const board = harness({ role, orders, machines: productionMachines })
     const shown = () => { const ids = []; board.find(board.render(), node => { if (node.type === 'article') ids.push(node.key ?? board.find(node, child => /board-spk/.test(child.props?.className ?? '')).props.children); return false }); return ids.sort() }
     const select = () => board.find(board.render(), node => node.type === 'select' && board.find(node, child => child.type === 'option' && child.props.children === 'Semua mesin'))
-    assert.equal(shown().length, 7)
+    const all = role === 'operator' ? 6 : 7 // Operator has no design column.
+    assert.equal(shown().length, all)
     assert.deepEqual(select().props.children.flat().map(option => option.props.children), ['Semua mesin', 'Fedar 1', 'Fedar 2', 'DTF 1'])
     select().props.onChange({ target: { value: 'f2' } })
     assert.deepEqual(shown(), ['own', 'unassigned', 'waiting'])
     select().props.onChange({ target: { value: 'removed' } })
-    assert.equal(shown().length, 7, 'A removed machine shows every order')
+    assert.equal(shown().length, all, 'A removed machine shows every order')
   }
   const none = harness({ orders })
   assert.equal(none.find(none.render(), node => node.type === 'option' && node.props.children === 'Semua mesin'), null)
