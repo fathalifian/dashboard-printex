@@ -631,3 +631,24 @@ test('archiving and deleting finish on the save itself; a reload already under w
     assert.equal(a.board.useProductionOrders().length, 0)
   }
 })
+
+test('a refusal from the database is shown as it is; only missing rights mean an expired session', () => {
+  const { errorMessage } = device(backend().client).board
+  const refused = message => errorMessage({ code: '42501', message })
+  assert.equal(refused('Operator hanya dapat memindahkan order antara Penerbitan SPK, Sublim, Press, dan Order Selesai'), 'Operator hanya dapat memindahkan order antara Penerbitan SPK, Sublim, Press, dan Order Selesai')
+  assert.equal(refused('Akun belum diberi akses oleh admin'), 'Akun belum diberi akses oleh admin')
+  for (const message of ['permission denied for function printex_mutate_order', 'permission denied for table profiles', 'new row violates row-level security policy for table "orders"']) assert.match(refused(message), /Sesi login telah berakhir/)
+  assert.match(errorMessage({ code: 'PGRST301', message: 'JWT expired' }), /Sesi login telah berakhir/)
+})
+
+test('after a conflict the newer order is fetched, so the second try is saved', async () => {
+  const api = backend(), a = device(api.client)
+  a.board.useOnlineConnection()
+  await waitFor(() => a.board.useOnlineConnection().state === 'ready')
+  await a.board.addOrder({ customerName: 'Bentrok', productionType: 'DTF', meter: 1, orderDate: '2026-09-25', dueDate: '2026-09-26', notes: '' }, 'conflict')
+  // Another computer changed it, and no realtime message arrived.
+  api.state.orders[0].version++
+  await assert.rejects(() => a.board.moveOrderToStage('conflict', 'printing'), { message: 'Order sudah diubah perangkat lain' })
+  for (let i = 0; i < 300 && a.board.useAllOrders()[0].version !== api.state.orders[0].version; i++) await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(await a.board.moveOrderToStage('conflict', 'printing'), true)
+})

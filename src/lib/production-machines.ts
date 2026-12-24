@@ -21,6 +21,11 @@ export function pickPrintMachine(machines: readonly Machine[], productionType: s
   return candidates.find(machine => machine.id === chosen)?.id ?? (candidates.length === 1 ? candidates[0].id : '')
 }
 
+/** From Proses Sublim on the order sits on a machine of its material, so DTF and other types cannot be swapped there. */
+export function canChangeMaterial(stage: string, from: string, to: string) {
+  return !from || isDtf(from) === isDtf(to) || ['design', 'design_done', 'spk'].includes(stage)
+}
+
 /** Print machines keep a list of their own on the board; orders do not record a press machine. */
 export const printMachines = (machines: readonly Machine[]) => machines.filter(machine => machine.kind !== 'press')
 

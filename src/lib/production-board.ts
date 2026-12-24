@@ -127,7 +127,8 @@ export function errorMessage(error: unknown) {
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') {
     if ('code' in error && error.code === '23505' && /spk_code|orders_spk/i.test(error.message)) return 'Kode SPK sudah digunakan. Gunakan kode SPK lain.'
     if (error.message.includes('Kode SPK wajib diisi')) return OLD_DATABASE
-    if (error.message.includes('permission denied for table profiles') || error.message.includes('JWT') || ('code' in error && error.code === '42501')) return 'Sesi login telah berakhir. Silakan login kembali.'
+    // The database's own refusals (an Operator moving a design, an account switched off) use the same code but explain themselves.
+    if (/permission denied|row-level security|JWT/i.test(error.message)) return 'Sesi login telah berakhir. Silakan login kembali.'
     return error.message
   }
   return 'Tidak dapat terhubung ke server. Periksa jaringan dan coba lagi.'
@@ -426,8 +427,10 @@ async function mutate(action:string,id:string,data:unknown={}) {
       return
     }
     await refreshOnlineData()
-  } catch(error) {setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
+  } catch(error) {reloadAfterConflict(error);setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
 }
+/** Someone else changed the order first: fetch their version, so a second try works even without realtime. */
+function reloadAfterConflict(error:unknown) { if (error && typeof error === 'object' && 'code' in error && error.code === '40001') scheduleRefresh() }
 /** An order that already has its design: starts at Penerbitan SPK. */
 export async function addOrder(input:OrderEditInput,id=crypto.randomUUID()){
   // The database numbers the SPK. The empty code makes a database without schema/18 refuse instead of dropping the file title.
@@ -468,7 +471,7 @@ export async function setPrintMachine(id:string,machineId:string,move:boolean){
     if(error) throw error
     await refreshOnlineData()
     return true
-  } catch(error) {setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
+  } catch(error) {reloadAfterConflict(error);setConnection({error:errorMessage(error)});throw error} finally {setConnection({busy:false})}
 }
 export async function archiveOrder(id:string,deliveryMethod:DeliveryMethod='received'){
   const order=orders.find(item=>item.id===id)

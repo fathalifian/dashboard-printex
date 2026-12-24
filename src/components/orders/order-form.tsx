@@ -10,7 +10,7 @@ import { boardBackHref } from '@/lib/page-back'
 import OrderPhoto from '@/components/orders/order-photo'
 import PrintMachineField from '@/components/orders/print-machine-field'
 import { useMachines } from '@/lib/machines-store'
-import { pickPrintMachine } from '@/lib/production-machines'
+import { canChangeMaterial, pickPrintMachine } from '@/lib/production-machines'
 import { useProductSettings } from '@/lib/product-settings-store'
 import { cn } from '@/lib/utils'
 import { paperLabel } from '@/lib/product-settings'
@@ -84,6 +84,7 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
       if (designOnly) await updateDesignOrder(id, { customerName: form.customerName.trim(), dueDate: form.dueDate, notes: form.notes })
       else {
         if (issue && !form.fileTitle?.trim()) throw new Error('Judul file wajib diisi.')
+        if (!canChangeMaterial(order!.board_stage, order!.production_type, form.productionType)) throw new Error('Jenis DTF dan jenis lain memakai mesin yang berbeda. Geser order kembali ke Penerbitan SPK dulu, lalu ganti jenisnya.')
         await (issue ? issueSpk : updateOrder)(id, { ...form, printMachineId: choosesMachine ? pickPrintMachine(machineState.machines, form.productionType, form.printMachineId) || null : undefined, meter: Number(form.meter), paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth === '0.6' ? null : form.paperWidth })
       }
       router.replace(boardHref)
@@ -110,7 +111,7 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
           <label className="text-sm font-medium text-slate-700">Nama Customer<input required value={form.customerName} onChange={(e) => setField('customerName', e.target.value)} className={inputClass} /></label>
           {!designOnly && <>
           <label className="text-sm font-medium text-slate-700">Jenis Produksi<select required value={form.productionType} onChange={(e) => setField('productionType', e.target.value)} className={inputClass}>{designOrder && <option value="">Pilih jenis...</option>}{typeOptions.map((type) => <option key={type}>{type}</option>)}</select></label>
-          <label className="text-sm font-medium text-slate-700">Jumlah Meter<input required min="0" step="0.01" type="number" value={form.meter} onChange={(e) => setField('meter', designOrder ? e.target.value : Number(e.target.value))} className={inputClass} /></label>
+          <label className="text-sm font-medium text-slate-700">Jumlah Meter<input required min="0" step="0.01" type="number" value={form.meter} onChange={(e) => setField('meter', e.target.value)} className={inputClass} /></label>
           <label className="text-sm font-medium text-slate-700">Jenis Kain<select required value={form.fabricType ?? ''} onChange={(e) => setField('fabricType', e.target.value)} className={inputClass}><option value="">Pilih jenis kain...</option>{fabricOptions.map((fabric) => <option key={fabric} value={fabric}>{fabric}</option>)}</select></label>
           {form.productionType === 'DTF' && <label className="text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className={inputClass} /></label>}
           {(!!form.productionType && form.productionType !== 'DTF') && <label className="text-sm font-medium text-slate-700">Lebar Kertas<select required value={form.paperWidth === '0.6' ? '' : form.paperWidth ?? ''} onChange={e=>setField('paperWidth',e.target.value)} className={inputClass}><option value="">Pilih lebar kertas...</option>{widthOptions.map((width) => <option key={width} value={width}>{paperLabel(width)}</option>)}</select></label>}

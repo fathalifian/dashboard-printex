@@ -4,10 +4,11 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import IntentLink from '@/components/ui/intent-link'
-import { Palette, Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2, X } from 'lucide-react'
+import DeleteConfirmation from '@/components/ui/delete-confirmation'
+import { Palette, Search, PlusCircle, AlertTriangle, Eye, Pencil, Trash2 } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/badges'
 import { formatDueDate, isOverdue } from '@/lib/utils'
-import { deleteOrder, useBoardOrders, useProcessHistory } from '@/lib/production-board'
+import { deleteOrder, errorMessage, useBoardOrders, useOnlineConnection, useProcessHistory } from '@/lib/production-board'
 import { DESIGN_STATUS_LABEL, jakartaDate } from '@/lib/process-metrics'
 import { longestPendingOrders } from '@/lib/pending-orders'
 
@@ -55,6 +56,8 @@ export default function OrdersPage() {
   const isDueToday = (order: typeof orders[number]) => order.order_state !== 'completed' && order.due_at === jakartaDate(now)
   const counts: Record<string, number> = { overdue: orders.filter(isLate).length, today: orders.filter(isDueToday).length }
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const deleting = useOnlineConnection().busy
   const pendingDelete = orders.find((order) => order.id === pendingDeleteId) ?? null
 
   const filtered = orders.filter(order => {
@@ -76,7 +79,7 @@ export default function OrdersPage() {
 
   async function confirmDelete() {
     if (!pendingDeleteId) return
-    try { await deleteOrder(pendingDeleteId); setPendingDeleteId(null) } catch { /* Connection banner displays the error. */ }
+    try { await deleteOrder(pendingDeleteId); setPendingDeleteId(null) } catch (error) { setDeleteError(errorMessage(error)) }
   }
 
   return (
@@ -192,7 +195,7 @@ export default function OrdersPage() {
                         <IntentLink href={`/orders/${order.id}/edit`} aria-label={`Edit ${order.spk_code}`} title="Edit" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Pencil className="h-4 w-4" />
                         </IntentLink>
-                        <button type="button" onClick={() => setPendingDeleteId(order.id)} aria-label={`Hapus ${order.spk_code}`} title="Hapus" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
+                        <button type="button" onClick={() => { setDeleteError(''); setPendingDeleteId(order.id) }} aria-label={`Hapus ${order.spk_code}`} title="Hapus" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100">
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
@@ -205,23 +208,7 @@ export default function OrdersPage() {
         </div>
       </div>
 
-      {pendingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-list-order-title">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600"><AlertTriangle className="h-5 w-5" /></div>
-              <button type="button" onClick={() => setPendingDeleteId(null)} aria-label="Tutup konfirmasi" className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
-            </div>
-            <h3 id="delete-list-order-title" className="mt-4 text-lg font-bold text-slate-900">Hapus order ini?</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600"><span className="font-semibold text-slate-900">{pendingDelete.spk_code} — {pendingDelete.customer.name}</span> akan dihapus dari seluruh tampilan dan data order yang terhubung.</p>
-            <p className="mt-2 text-xs font-medium text-red-600">Tindakan ini tidak dapat dibatalkan.</p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setPendingDeleteId(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">Batal</button>
-              <button type="button" onClick={confirmDelete} autoFocus className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700"><Trash2 className="h-4 w-4" /> Hapus Permanen</button>
-            </div>
-          </div>
-        </div>
-      )}
+      {pendingDelete && <DeleteConfirmation title="Hapus order ini?" message={`${pendingDelete.spk_code} (${pendingDelete.customer.name}) akan dihapus dari seluruh halaman. Tindakan ini tidak dapat dibatalkan.`} busy={deleting} error={deleteError} onCancel={() => setPendingDeleteId(null)} onConfirm={() => void confirmDelete()} />}
     </div>
   )
 }

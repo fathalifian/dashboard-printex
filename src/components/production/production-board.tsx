@@ -5,8 +5,9 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import IntentLink from '@/components/ui/intent-link'
 import { WorkTimer } from '@/components/production/production-timers'
-import { AlertTriangle, Archive, CalendarClock, Eye, FileText, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
+import { Archive, CalendarClock, Eye, FileText, Palette, Pencil, PlusCircle, Printer, Search, Trash2, X } from 'lucide-react'
 import CardPhoto from '@/components/orders/card-photo'
+import DeleteConfirmation from '@/components/ui/delete-confirmation'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
 import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, seesStage } from '@/lib/access-control'
@@ -217,6 +218,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
     }
   }, [])
   const [pendingDelete, setPendingDelete] = useState<BoardOrder | null>(null)
+  const [deleteError, setDeleteError] = useState('')
   const [pendingArchive, setPendingArchive] = useState<BoardOrder | null>(null)
   const [archiveError, setArchiveError] = useState('')
   const [pendingPrint, setPendingPrint] = useState<{ order: BoardOrder; move: boolean; machineId: string } | null>(null)
@@ -331,11 +333,11 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
 
   async function confirmDelete() {
     if (!pendingDelete) return
-    try { await deleteOrder(pendingDelete.id); setPendingDelete(null) } catch { setNotice('Order belum dihapus. Periksa pesan koneksi.') }
+    try { await deleteOrder(pendingDelete.id); setPendingDelete(null) } catch (error) { setDeleteError(errorMessage(error)) }
   }
 
   // Cards call the newest version of these through one stable ref, so a new render of the board does not redraw them.
-  const cardActions: CardActions = { canUploadPhoto, dropPhoto, choosePrintMachine, moveToColumn, setPhotoDropTarget, setDraggedId, setDragOverStage, setPendingDelete, setPendingArchive, setArchiveError }
+  const cardActions: CardActions = { canUploadPhoto, dropPhoto, choosePrintMachine, moveToColumn, setPhotoDropTarget, setDraggedId, setDragOverStage, setPendingDelete: order => { setDeleteError(''); setPendingDelete(order) }, setPendingArchive, setArchiveError }
   const actions = useRef(cardActions)
   useLayoutEffect(() => { actions.current = cardActions })
 
@@ -451,31 +453,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
         </div>
       </div>}
 
-      {pendingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="delete-order-title">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-600">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <button type="button" onClick={() => setPendingDelete(null)} aria-label="Tutup konfirmasi" className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <h3 id="delete-order-title" className="mt-4 text-lg font-bold text-slate-900">Hapus order ini?</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              <span className="font-semibold text-slate-900">{pendingDelete.spkCode} — {pendingDelete.customer}</span> akan dihapus dari Board Produksi, Dashboard, dan Semua Order.
-            </p>
-            <p className="mt-2 text-xs font-medium text-red-600">Tindakan ini tidak dapat dibatalkan.</p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={() => setPendingDelete(null)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50">Batal</button>
-              <button type="button" onClick={confirmDelete} autoFocus className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700">
-                <Trash2 className="h-4 w-4" /> Hapus Permanen
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {pendingDelete && <DeleteConfirmation title="Hapus order ini?" message={`${pendingDelete.spkCode} (${pendingDelete.customer}) akan dihapus dari seluruh halaman. Tindakan ini tidak dapat dibatalkan.`} busy={busy} error={deleteError} onCancel={() => setPendingDelete(null)} onConfirm={() => void confirmDelete()} />}
     </div>
   )
 }

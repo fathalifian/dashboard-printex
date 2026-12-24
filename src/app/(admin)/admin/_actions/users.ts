@@ -49,7 +49,7 @@ export async function addManagedUser(input: unknown) {
     if (ready.error) throw new Error('Daftar akun belum tersedia. Jalankan supabase/SETUP.sql di Supabase.')
     const admin = createAdminClient()
     const { data, error } = await admin.auth.admin.createUser({ email: values.email, password: values.password, email_confirm: true, user_metadata: { full_name: values.fullName }, app_metadata: { provisioned_by:user.id } })
-    if (error || !data.user) throw new Error(error?.message || 'Akun gagal dibuat.')
+    if (error || !data.user) throw new Error(/already (been )?registered/i.test(error?.message ?? '') ? 'Email ini sudah dipakai akun lain.' : error?.message || 'Akun gagal dibuat.')
     const result = await client.rpc('printex_manage_user', { p_id:data.user.id,p_name:values.fullName,p_role:values.role,p_active:values.active,p_delete:false })
     if (result.error) {
       const cleanup = await admin.auth.admin.deleteUser(data.user.id)
