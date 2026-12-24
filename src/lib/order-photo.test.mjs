@@ -8,7 +8,7 @@ const exports = {}
 new Function('exports', source)(exports)
 const { orderPhotoExtension, MAX_ORDER_PHOTO_SIZE } = exports
 
-test('optional photo validation accepts supported images up to 50 MB', () => {
+test('optional photo validation accepts supported images up to 10 MB', () => {
   for (const [type, extension] of [['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp']]) {
     assert.equal(orderPhotoExtension({ type, size: MAX_ORDER_PHOTO_SIZE }), extension)
   }

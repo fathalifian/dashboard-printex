@@ -14,7 +14,7 @@ test('browser compresses real images to WebP, preserves aspect ratio and transpa
     const results = await page.evaluate(async () => {
       const { compressOrderPhoto } = window.photoTools
       const outputs = []
-      for (const [width, height, noise, type = 'image/png'] of [[3200, 2000, 0], [1800, 3200, 0], [400, 300, 0], [1600, 1000, 33], [6000, 4000, 256, 'image/jpeg'], [1600, 1000, 256]]) {
+      for (const [width, height, noise, type = 'image/png'] of [[3200, 2000, 0], [1800, 3200, 0], [400, 300, 0], [1600, 1000, 33], [4500, 3000, 256, 'image/jpeg'], [1600, 1000, 256]]) {
         const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height
         const ctx = canvas.getContext('2d')
         const gradient = ctx.createLinearGradient(0, 0, width, height)

@@ -1,6 +1,6 @@
 export const ORDER_PHOTO_BUCKET = 'order-photos'
 /** Limit for the chosen file. What is uploaded is always the compressed WebP below. */
-export const MAX_ORDER_PHOTO_SIZE = 50 * 1024 * 1024
+export const MAX_ORDER_PHOTO_SIZE = 10 * 1024 * 1024
 const ORDER_PHOTO_MAX_EDGE = 1600
 const ORDER_PHOTO_TARGET_SIZE = 400 * 1024
 const compressedPhotos = new WeakSet<File>()
@@ -10,7 +10,7 @@ export function orderPhotoExtension(file: { type: string; size: number }) {
   const extension = Object.hasOwn(EXTENSIONS, file.type) ? EXTENSIONS[file.type] : undefined
   if (!extension) throw new Error('Pilih foto JPG, PNG, atau WebP.')
   if (file.size <= 0) throw new Error('File foto kosong. Pilih foto lain.')
-  if (file.size > MAX_ORDER_PHOTO_SIZE) throw new Error('Ukuran foto maksimal 50 MB.')
+  if (file.size > MAX_ORDER_PHOTO_SIZE) throw new Error('Ukuran foto maksimal 10 MB.')
   return extension
 }
 
