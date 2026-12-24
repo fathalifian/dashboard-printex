@@ -51,3 +51,9 @@ test('the preview layout holds the same text as the PDF and stays inside the pag
   const image = items.find(item => item.kind === 'image')
   assert.ok(Math.abs(image.width / image.height - 8) < 0.001, 'The photo keeps its proportions')
 })
+
+test('a DTF SPK has no fabric rows', () => {
+  const file = latin(buildSpkPdf({ ...order, productionType: 'DTF', paperWidth: '0.6' }))
+  assert.doesNotMatch(file, /Jenis Kain|Lebar Kain|POLIMICRO/)
+  for (const row of ['1. Panjang Layout', '2. Judul File']) assert.ok(file.includes(`(${row}) Tj`), row)
+})

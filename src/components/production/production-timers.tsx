@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { Play } from 'lucide-react'
+import { Check, Play } from 'lucide-react'
 import { BOARD_STAGE_META, refreshOnlineData, useAllOrders, useProcessHistory, useOnlineConnection } from '@/lib/production-board'
 import { jakartaDate, type DesignStatus, type ProcessEvent, type ProcessStage } from '@/lib/process-metrics'
 import { formatDuration, formatDurationShort, orderTiming, workVisits, WORK_STAGES, type WorkRun, type WorkStage } from '@/lib/process-timing'
@@ -50,10 +50,13 @@ const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) =>
 /**
  * Board card timer for Proses Desain, Proses Sublim and Proses Press.
  * Waktu tunggu runs from entering the stage until Mulai; Waktu pengerjaan runs from Mulai
- * until the card is moved to another stage (there is no stop button). A design pauses during Review Customer.
+ * until the card is moved to another stage. Selesai replaces Mulai once work has started and makes that move.
+ * A design pauses during Review Customer.
  */
-export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,disabled}:{
-  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];onChooseMachine?:()=>void;disabled:boolean
+// After a press the cards shift or the button changes under the pointer: a quick second click must not finish anything.
+let lastPress=0
+export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,onFinish,finishLabel,disabled}:{
+  id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];onChooseMachine?:()=>void;/** Absent when this account may not move the order on. */onFinish?:()=>Promise<void>;finishLabel?:string;disabled:boolean
 }) {
   const history=useProcessHistory()
   const orderEvents=historyIndex(history).get(id) ?? emptyEvents
@@ -61,8 +64,16 @@ export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,disabled}:
   const [error,setError]=useState('')
   const clock=useClock()
   const current=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock,stage).filter(visit=>visit.stage===stage&&visit.exitedAt===null).at(-1):undefined,[id,orderEvents,runs,clock,stage])
+  async function finish() {
+    if(busy||!onFinish||Date.now()-lastPress<1000)return
+    lastPress=Date.now()
+    setBusy(true);setError('')
+    // The board reports a move that failed.
+    try { await onFinish() } finally { setBusy(false) }
+  }
   async function start() {
     if(busy)return
+    lastPress=Date.now()
     setError('')
     // Sublim cannot start without a machine: the button asks for it.
     if(onChooseMachine){onChooseMachine();return}
@@ -78,7 +89,8 @@ export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,disabled}:
   const elapsed=!current?0:started?current.workMilliseconds:current.waitingMilliseconds
   const label=started?'Waktu proses':'Waktu tunggu'
   const canStart=stage==='design'?designStatus==='incoming':!started
-  // One line. Before Mulai: waiting time with the start button. After Mulai: work time, on a faint red background while it runs.
+  const canFinish=!canStart&&(started||stage==='design')&&!!onFinish
+  // One line. Before Mulai: waiting time with the start button. After Mulai: work time with the finish button, on a faint red background while it runs.
   return <><div className="mt-2 flex items-center gap-2">
    <div title={current?`${label}: ${formatDuration(elapsed)}${started&&!current.running?' (berhenti sementara)':''}`:undefined} className={cn('board-timer flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 tabular-nums',current?.running&&'board-timer-running')}>
     {current?<dl className="flex min-w-0 flex-1 items-baseline gap-1.5 whitespace-nowrap text-[11px] leading-4">
@@ -87,8 +99,11 @@ export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,disabled}:
     </dl>:<p className="min-w-0 flex-1 truncate text-[11px] text-slate-500">Waktu belum tercatat</p>}
    </div>
     {canStart&&<button type="button" {...noDrag} disabled={disabled||busy} onClick={()=>void start()} aria-label={`Mulai ${BOARD_STAGE_META[stage].name}`}
-      title={onChooseMachine?'Pilih mesin print dulu':'Mulai hitung waktu proses. Waktu berhenti saat order digeser ke tahap berikutnya.'}
+      title={onChooseMachine?'Pilih mesin print dulu':'Mulai hitung waktu proses. Tekan lagi saat pekerjaan selesai.'}
       className="board-edit-button"><Play aria-hidden="true" className="h-3.5 w-3.5" /></button>}
+    {canFinish&&<button type="button" {...noDrag} disabled={disabled||busy} onClick={()=>void finish()} aria-label={`Selesai ${BOARD_STAGE_META[stage].name}`}
+      title={`Selesai: pindahkan ke ${finishLabel}`}
+      className="board-edit-button"><Check aria-hidden="true" className="h-3.5 w-3.5" /></button>}
   </div>
   {/* On the card itself: the notice above the board is out of sight for a card further down. */}
   {error&&canStart&&<p role="alert" className="board-due-overdue mt-1.5 break-words text-[11px] font-medium leading-4">{error}</p>}</>

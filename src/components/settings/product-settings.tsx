@@ -20,7 +20,7 @@ const TITLES: Record<Kind, string> = { type: 'Jenis pesanan', paper: 'Lebar kert
 const HINTS: Record<Kind, string> = {
   type: 'Pilihan Jenis Produksi saat membuat order. Jenis selain DTF dicetak di mesin Fedar.',
   paper: 'Pilihan lebar kertas untuk selain DTF. DTF selalu 0,6 meter. Lebar yang sudah dipakai order tidak bisa diubah angkanya.',
-  fabric: 'Pilihan Jenis Kain saat membuat order.',
+  fabric: 'Pilihan Jenis Kain saat membuat order. DTF tidak memakai kain.',
 }
 const ADD_LABEL: Record<Kind, string> = { type: 'Tambah jenis', paper: 'Tambah lebar', fabric: 'Tambah kain' }
 

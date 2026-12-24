@@ -452,6 +452,11 @@ export function canMoveOrder(from:BoardStageId,to:BoardStageId,productionType:st
   return Math.abs(PROCESS_STAGES.indexOf(to)-PROCESS_STAGES.indexOf(from))===1
     || (from==='printing'&&to==='done'&&productionType==='DTF')
 }
+/** Where Selesai on a card sends the order. DTF needs no press. */
+export function stageAfter(stage:'design'|'printing'|'press',productionType:string):BoardStageId{
+  if(stage==='design')return 'design_done'
+  return stage==='printing'&&canMoveOrder(stage,'done',productionType)?'done':stage==='printing'?'press':'done'
+}
 /** `designStatus` picks the design board column when an order goes back to Proses Desain; otherwise it lands in Revisi. */
 export async function moveOrderToStage(id:string,stage:BoardStageId,designStatus?:DesignStatus){
   const order=orders.find(item=>item.id===id)

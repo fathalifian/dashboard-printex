@@ -59,7 +59,7 @@ export default function NewOrderPage() {
       productionType: form.productionType,
       meter: Number(form.meter),
       paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth || null,
-      fabricType: form.fabricType,
+      fabricType: form.productionType === 'DTF' ? null : form.fabricType,
       printMachineId: pickPrintMachine(machineState.machines, form.productionType, form.printMachine) || null,
       orderDate: form.orderDate,
       dueDate: form.dueDate,
@@ -144,13 +144,14 @@ export default function NewOrderPage() {
                 className="block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               />
             </div>
-            <label htmlFor="fabricType" className="block text-sm font-medium text-slate-700 mb-1">
+            {/* DTF prints on film, so it has no fabric. */}
+            {form.productionType !== 'DTF' && <label htmlFor="fabricType" className="block text-sm font-medium text-slate-700 mb-1">
               Jenis Kain <span className="text-red-500">*</span>
               <select id="fabricType" required name="fabricType" value={form.fabricType} onChange={handleChange} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900">
                 <option value="">Pilih jenis kain...</option>
                 {products.fabrics.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
               </select>
-            </label>
+            </label>}
             {form.productionType === 'DTF' && <label className="block text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-900" /></label>}
             {(!!form.productionType && form.productionType !== 'DTF') && <label className="block text-sm font-medium text-slate-700">Lebar Kertas <span className="text-red-500">*</span>
               <select required name="paperWidth" value={form.paperWidth} onChange={handleChange} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900">

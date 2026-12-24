@@ -113,7 +113,8 @@ export function layoutSpk(data: SpkData, image?: { width: number; height: number
   y += 17
   line(LEFT, y, RIGHT, y)
   const rows: Array<[string, string]> = [
-    ['Jenis Kain', data.fabric ?? ''], ['Lebar Kain', ''],
+    // DTF prints on film, so its SPK has no fabric rows.
+    ...(data.productionType.trim().toUpperCase() === 'DTF' ? [] : [['Jenis Kain', data.fabric ?? ''], ['Lebar Kain', '']] as Array<[string, string]>),
     ['Panjang Layout', layoutLength(data.meter, data.paperWidth)], ['Judul File', data.fileTitle ?? ''],
   ]
   rows.forEach(([label, value], index) => {

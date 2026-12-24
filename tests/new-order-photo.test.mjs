@@ -170,3 +170,14 @@ test('the SPK records its print machine: a choice between the Fedars, DTF by its
  type(none,'Batik'); assert.equal(machine(none),null); await none.submit()
  assert.equal(none.calls.created[0].input.printMachineId,null,'Without machines the order can still be saved')
 })
+
+test('DTF asks for no fabric and saves none, even when one was chosen before', async () => {
+  const page = pageHarness(), field = name => page.find(page.render(), node => node.props?.name === name)
+  const set = (name, value) => field(name).props.onChange({ target: { name, value } })
+  set('productionType', 'Batik'); set('fabricType', 'Nike Deluxe')
+  assert.equal(field('fabricType').props.required, true)
+  set('productionType', 'DTF')
+  assert.equal(field('fabricType'), null)
+  await page.submit()
+  assert.equal(page.calls.created[0].input.fabricType, null)
+})

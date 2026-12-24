@@ -11,7 +11,7 @@ import DeleteConfirmation from '@/components/ui/delete-confirmation'
 import StockShortcuts from '@/components/production/stock-shortcuts'
 import { formatDueDate, isOverdue, cn } from '@/lib/utils'
 import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, seesStage } from '@/lib/access-control'
-import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setDesignStatus, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
+import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setDesignStatus, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, stageAfter, BOARD_STAGE_META, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
 import { MACHINE_KIND_LABEL, inMachineList, isDtf, pickPrintMachine, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
@@ -99,6 +99,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
 }) {
   const manageOrders = canManageOrders(role)
   const viewOrders = canAccessPage(role, '/orders/detail')
+  const next = stage.id === 'design' || stage.id === 'printing' || stage.id === 'press' ? stageAfter(stage.id, order.productionType) : undefined
 
   return (
     <article
@@ -154,6 +155,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
       {!designBoard && manageOrders && stage.id === 'design_done' && needsSpk(order) && <IntentLink href={`/orders/${order.id}/terbitkan`} draggable={false} onPointerDown={event => event.stopPropagation()} title="Pembayaran sudah diterima: isi data SPK" className="board-issue-button mt-2 flex h-7 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-semibold"><FileText aria-hidden="true" className="h-3 w-3" />Terbitkan SPK</IntentLink>}
       {runsAvailable && !order.archived && (stage.id === 'design' || stage.id === 'printing' || (stage.id === 'press' && !isDtf(order.productionType))) && <WorkTimer id={order.id} stage={stage.id} designStatus={order.designStatus}
         runs={runs} disabled={disabled}
+        finishLabel={next && BOARD_STAGE_META[next].name} onFinish={next && movable && canDrop(order, next, role) ? () => actions.current.moveToColumn(order.id, next) : undefined}
         onChooseMachine={stage.id === 'printing' && machinesAvailable && !order.printMachineId ? () => void actions.current.choosePrintMachine(order, false) : undefined} />}
     </article>
   )

@@ -11,6 +11,7 @@ import DeleteConfirmation from '@/components/ui/delete-confirmation'
 import { AlertTriangle, FileText, Pencil, Trash2 } from 'lucide-react'
 import { canManageOrders } from '@/lib/access-control'
 import { orderBackHref } from '@/lib/page-back'
+import { isDtf } from '@/lib/production-machines'
 import { deleteOrder, errorMessage, useAllOrders, useOnlineConnection } from '@/lib/production-board'
 import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
 import { useMachines } from '@/lib/machines-store'
@@ -67,7 +68,7 @@ function OrderDetail() {
   ] : [
     ['Jenis Produksi', order.production_type],
     ['Jumlah Meter', `${order.meter} m`],
-    ['Jenis Kain', order.fabric_type],
+    ...(isDtf(order.production_type) ? [] : [['Jenis Kain', order.fabric_type] as [string, string | null | undefined]]),
     ['Lebar Kertas', order.production_type === 'DTF' ? 'Kertas DTF 0,6 m' : order.paper_width && order.paper_width.replace('.', ',') + ' m'],
     ['Customer', order.customer.name],
     ['Kode SPK', order.spk_code],

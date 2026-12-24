@@ -652,3 +652,12 @@ test('after a conflict the newer order is fetched, so the second try is saved', 
   for (let i = 0; i < 300 && a.board.useAllOrders()[0].version !== api.state.orders[0].version; i++) await new Promise(resolve => setTimeout(resolve, 10))
   assert.equal(await a.board.moveOrderToStage('conflict', 'printing'), true)
 })
+
+test('Selesai sends an order to the stage after it; DTF skips Proses Press', () => {
+  const { stageAfter, canMoveOrder } = device(backend().client).board
+  assert.equal(stageAfter('design', ''), 'design_done')
+  assert.equal(stageAfter('printing', 'Batik'), 'press')
+  assert.equal(stageAfter('printing', 'DTF'), 'done')
+  assert.equal(stageAfter('press', 'Batik'), 'done')
+  for (const [stage, type] of [['design', ''], ['printing', 'Batik'], ['printing', 'DTF'], ['press', 'Batik']]) assert.ok(canMoveOrder(stage, stageAfter(stage, type), type))
+})
