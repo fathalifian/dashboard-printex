@@ -18,7 +18,7 @@ export const BOARD_STAGE_META: Record<BoardStageId, {code:string;name:string;col
   done:{code:'DONE',name:'Order Selesai',color:'emerald',orderState:'completed'},
   archive:{code:'ARCHIVE',name:'Order Diterima Customer',color:'slate',orderState:'completed'},
 }
-export type OrderEditInput = {fileTitle?:string|null;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;orderDate:string;dueDate:string;notes:string}
+export type OrderEditInput = {fileTitle?:string|null;customerName:string;customerPhone?:string;productionType:string;meter:number;paperWidth?:string|null;fabricType?:string|null;printMachineId?:string|null;orderDate:string;dueDate:string;notes:string}
 /** A design order has only these until its SPK is issued: no production type, meters or fabric yet. */
 export type DesignOrderInput = {customerName:string;dueDate:string;notes?:string}
 export type BoardOrder = {

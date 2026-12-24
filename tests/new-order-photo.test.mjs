@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import ts from 'typescript'
 
 // Exercise form submissions across rerenders with network outcomes under our control.
-function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr' } = {}) {
+const MACHINES = [['f1', 'fedar', 'Fedar 1'], ['f2', 'fedar', 'Fedar 2'], ['d1', 'dtf', 'DTF 1'], ['p1', 'press', 'Press 1']].map(([id, kind, name]) => ({ id, kind, name }))
+function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr', machines = MACHINES } = {}) {
   const values = [], calls = { created: [], uploaded: [], routes: [] }
   let cursor = 0
   const react = {
@@ -19,8 +20,12 @@ function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr' } = {
     },
   }
   const jsx = (type, props) => ({ type, props })
+  const compile = (file, require) => { const exports = {}; new Function('exports', 'require', ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText)(exports, require); return exports }
+  const machineLib = compile('src/lib/production-machines.ts')
+  const field = compile('src/components/orders/print-machine-field.tsx', name => name === 'react/jsx-runtime' ? { jsx, jsxs: jsx } : machineLib)
   const dependencies = {
     react,
+    '@/lib/production-machines': machineLib, '@/lib/machines-store': { useMachines: () => ({ machines, loaded: true, available: true }) }, '@/components/orders/print-machine-field': field,
     '@/components/orders/order-photo-input': { OrderPhotoInput: 'PhotoInput' },
     '@/lib/order-photo': { compressOrderPhoto: async file => ({ ...file, type: 'image/webp' }) },
     'react/jsx-runtime': { jsx, jsxs: jsx },
@@ -50,6 +55,7 @@ function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr' } = {
   const find = (node, predicate) => {
     if (!node || typeof node !== 'object') return null
     if (predicate(node)) return node
+    if (typeof node.type === 'function') return find(node.type(node.props), predicate)
     for (const child of [node.props?.children].flat(Infinity)) {
       const match = find(child, predicate)
       if (match) return match
@@ -140,4 +146,27 @@ test('every non-DTF production type has the paper selector and persists its valu
   await page.submit()
   assert.equal(page.calls.created[0].input.paperWidth,'1.8')
  }
+})
+
+test('the SPK records its print machine: a choice between the Fedars, DTF by itself',async()=>{
+ const machine=page=>page.find(page.render(),node=>node.type==='label'&&[node.props.children].flat()[0]==='Mesin Print')
+ const type=(page,value)=>page.find(page.render(),node=>node.props?.name==='productionType').props.onChange({target:{name:'productionType',value}})
+ const select=page=>page.find(page.render(),node=>node.props?.name==='printMachine')
+ const sublim=pageHarness()
+ assert.equal(machine(sublim),null,'Nothing to choose before the production type')
+ type(sublim,'Batik')
+ assert.deepEqual([select(sublim).props.required,select(sublim).props.value],[true,''],'No Fedar is chosen for the user')
+ assert.deepEqual(select(sublim).props.children.flat().map(option=>option.props.value),['','f1','f2'])
+ select(sublim).props.onChange({target:{value:'f2'}})
+ await sublim.submit()
+ assert.equal(sublim.calls.created[0].input.printMachineId,'f2')
+ const dtf=pageHarness()
+ type(dtf,'Batik'); select(dtf).props.onChange({target:{value:'f1'}}); type(dtf,'DTF')
+ assert.equal(select(dtf),null)
+ assert.ok(dtf.find(machine(dtf),node=>node.type==='input'&&node.props.readOnly&&node.props.value==='DTF 1'))
+ await dtf.submit()
+ assert.equal(dtf.calls.created[0].input.printMachineId,'d1','A Fedar chosen before switching to DTF is dropped')
+ const none=pageHarness({machines:[]})
+ type(none,'Batik'); assert.equal(machine(none),null); await none.submit()
+ assert.equal(none.calls.created[0].input.printMachineId,null,'Without machines the order can still be saved')
 })

@@ -13,6 +13,7 @@ import { canManageOrders } from '@/lib/access-control'
 import { orderBackHref } from '@/lib/page-back'
 import { deleteOrder, errorMessage, useAllOrders, useOnlineConnection } from '@/lib/production-board'
 import { DESIGN_STATUS_LABEL } from '@/lib/process-metrics'
+import { useMachines } from '@/lib/machines-store'
 import { cn, formatDate, formatDueDate, isOverdue } from '@/lib/utils'
 
 const BADGE = 'inline-flex items-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700'
@@ -30,6 +31,7 @@ function OrderDetail() {
   const backHref = orderBackHref(from, role)
   const order = useAllOrders().find(o => o.id === id)
   const manageOrders = canManageOrders(role)
+  const machine = useMachines().machines.find(item => item.id === order?.print_machine_id)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
@@ -84,6 +86,7 @@ function OrderDetail() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className={BADGE}>{order.current_step.name}</span>
             {order.board_stage === 'design' && <span className={BADGE}>{DESIGN_STATUS_LABEL[order.design_status]}</span>}
+            {machine && <span title="Mesin print" className={BADGE}>{machine.name}</span>}
             {overdue && <span className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700"><AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />Terlambat</span>}
           </div>
         </div>

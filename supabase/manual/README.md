@@ -26,8 +26,11 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 | [`../schema/19_alur_pra_produksi.sql`](../schema/19_alur_pra_produksi.sql) | Alur pra-produksi: **Proses Desain → Menunggu Pembayaran → Penerbitan SPK → Proses Sublim → Proses Press → Order Selesai**. Status desain (Order Masuk, Proses Desain, Review Customer, Revisi), **Tambah Design**, dan penerbitan SPK dengan kode yang sama. Tahap Order Masuk dihapus; order di dalamnya pindah ke Proses Desain. |
 | [`../schema/20_hapus_tipe_customer.sql`](../schema/20_hapus_tipe_customer.sql) | Menghapus tipe customer (Prioritas/Biasa) dari order, laporan, dan riwayat aktivitas. Data lain tetap. |
 | [`../schema/21_tombol_mulai.sql`](../schema/21_tombol_mulai.sql) | Perbaikan tombol **Mulai**: menekan dua kali tidak lagi error, mengganti mesin saat order berjalan membebaskan mesin lama, dan catatan tertinggal dari tahap sebelumnya tidak menahan mesin. Satu mesin tetap mengerjakan satu order. |
+| [`../schema/22_mesin_saat_spk.sql`](../schema/22_mesin_saat_spk.sql) | **Mesin print** (Fedar 1, Fedar 2, DTF) dipilih saat **Terbitkan SPK** atau **Tambah Order**, sehingga order langsung masuk ke mesinnya saat digeser ke Proses Sublim. Order lama tidak berubah. |
 
-Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, 19, 20, lalu 21 sesudahnya karena keenamnya memperbarui fungsi yang sama. File 21 selalu yang terakhir.
+Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, 19, 20, 21, lalu 22 sesudahnya karena ketujuhnya memperbarui fungsi yang sama. File 22 selalu yang terakhir.
+
+Selama file 22 belum dijalankan, order tetap dapat dibuat, tetapi mesin yang dipilih di form tidak tersimpan dan ditanyakan lagi saat order digeser ke Proses Sublim.
 
 Selama file 19 belum dijalankan, website tetap dapat dibaca dan order tetap dapat dipindahkan di tahap produksi, tetapi Tambah Design, Tambah Order, status desain, dan Penerbitan SPK ditolak dengan pemberitahuan.
 
@@ -35,9 +38,9 @@ Selama file 19 belum dijalankan, website tetap dapat dibaca dan order tetap dapa
 
 1. **Belum punya desain**: **Tambah Design** (nama customer, estimasi selesai, foto). Order masuk ke Proses Desain dan langsung mendapat kode SPK.
 2. Di **Board Desain** statusnya: Order Masuk, Proses Desain, Review Customer, Revisi, Selesai. Waktu pengerjaan berjalan pada Proses Desain dan Revisi, dan berhenti pada Review Customer. Selesai berarti order pindah ke Menunggu Pembayaran.
-3. Setelah pembayaran diterima, geser kartu ke **Penerbitan SPK** (atau tekan **Terbitkan SPK**) dan isi data produksi. Kode SPK tetap sama.
+3. Setelah pembayaran diterima, geser kartu ke **Penerbitan SPK** (atau tekan **Terbitkan SPK**) dan isi data produksi beserta **mesin print**: Fedar 1 atau Fedar 2, sedangkan DTF terisi sendiri. Kode SPK tetap sama.
 4. **Sudah punya desain**: **Tambah Order**. Order langsung masuk ke Penerbitan SPK.
-5. Dari Penerbitan SPK order dilanjutkan ke Proses Sublim, Proses Press, lalu Order Selesai.
+5. Dari Penerbitan SPK order dilanjutkan ke Proses Sublim di mesin yang sudah dipilih, Proses Press, lalu Order Selesai.
 
 ## Role akun
 

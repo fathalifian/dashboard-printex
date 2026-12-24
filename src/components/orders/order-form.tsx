@@ -8,6 +8,9 @@ import { errorMessage, issueSpk, updateDesignOrder, updateOrder, useBoardOrders,
 import { canManageOrders } from '@/lib/access-control'
 import { boardBackHref } from '@/lib/page-back'
 import OrderPhoto from '@/components/orders/order-photo'
+import PrintMachineField from '@/components/orders/print-machine-field'
+import { useMachines } from '@/lib/machines-store'
+import { pickPrintMachine } from '@/lib/production-machines'
 import { useProductSettings } from '@/lib/product-settings-store'
 import { cn } from '@/lib/utils'
 import { paperLabel } from '@/lib/product-settings'
@@ -26,6 +29,7 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
   const order = useBoardOrders().find((item) => item.id === id)
   const connection = useOnlineConnection()
   const products = useProductSettings()
+  const machineState = useMachines()
   const [draft, setDraft] = useState<Draft | null>(null)
   const submitting = useRef(false)
   const [saving, setSaving] = useState(false)
@@ -40,6 +44,8 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
     <Link href={`/orders/${order.id}`} className="mt-3 inline-block font-semibold text-brand-600 hover:underline">Lihat order</Link>
   </div>
   const designOnly = designOrder && !issue
+  // From Proses Sublim on, the machine is changed on the board, which also moves the running work time.
+  const choosesMachine = !designOnly && machineState.available && ['design', 'design_done', 'spk'].includes(order.board_stage)
 
   const form = draft ?? {
     fileTitle: order.file_title ?? '',
@@ -48,6 +54,7 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
     meter: designOrder ? '' : order.meter,
     paperWidth: order.paper_width ?? null,
     fabricType: order.fabric_type ?? null,
+    printMachineId: order.print_machine_id ?? null,
     orderDate: order.order_date,
     dueDate: order.due_at,
     notes: order.notes,
@@ -77,7 +84,7 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
       if (designOnly) await updateDesignOrder(id, { customerName: form.customerName.trim(), dueDate: form.dueDate, notes: form.notes })
       else {
         if (issue && !form.fileTitle?.trim()) throw new Error('Judul file wajib diisi.')
-        await (issue ? issueSpk : updateOrder)(id, { ...form, meter: Number(form.meter), paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth === '0.6' ? null : form.paperWidth })
+        await (issue ? issueSpk : updateOrder)(id, { ...form, printMachineId: choosesMachine ? pickPrintMachine(machineState.machines, form.productionType, form.printMachineId) || null : undefined, meter: Number(form.meter), paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth === '0.6' ? null : form.paperWidth })
       }
       router.replace(boardHref)
     } catch (error) { setError(errorMessage(error)) }
@@ -107,6 +114,7 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
           <label className="text-sm font-medium text-slate-700">Jenis Kain<select required value={form.fabricType ?? ''} onChange={(e) => setField('fabricType', e.target.value)} className={inputClass}><option value="">Pilih jenis kain...</option>{fabricOptions.map((fabric) => <option key={fabric} value={fabric}>{fabric}</option>)}</select></label>
           {form.productionType === 'DTF' && <label className="text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className={inputClass} /></label>}
           {(!!form.productionType && form.productionType !== 'DTF') && <label className="text-sm font-medium text-slate-700">Lebar Kertas<select required value={form.paperWidth === '0.6' ? '' : form.paperWidth ?? ''} onChange={e=>setField('paperWidth',e.target.value)} className={inputClass}><option value="">Pilih lebar kertas...</option>{widthOptions.map((width) => <option key={width} value={width}>{paperLabel(width)}</option>)}</select></label>}
+          {choosesMachine && <PrintMachineField machines={machineState.machines} productionType={form.productionType} value={form.printMachineId} onChange={machine => setField('printMachineId', machine)} labelClass="text-sm font-medium text-slate-700" inputClass={inputClass} />}
           <label className="text-sm font-medium text-slate-700">Tanggal Order<input required type="date" value={form.orderDate} onChange={(e) => setField('orderDate', e.target.value)} className={inputClass} /></label>
           </>}
           <label className="text-sm font-medium text-slate-700">{designOnly ? 'Estimasi Selesai' : 'Tenggat'}<input required type="date" value={form.dueDate} onChange={(e) => setField('dueDate', e.target.value)} className={inputClass} /></label>

@@ -15,6 +15,12 @@ export function printMachinesFor(machines: readonly Machine[], productionType: s
   return machines.filter(machine => machine.kind === kind)
 }
 
+/** The machine for a new SPK: the chosen one, or the only one there is (one DTF machine needs no choice). Empty while a choice is needed. */
+export function pickPrintMachine(machines: readonly Machine[], productionType: string, chosen?: string | null) {
+  const candidates = productionType ? printMachinesFor(machines, productionType) : []
+  return candidates.find(machine => machine.id === chosen)?.id ?? (candidates.length === 1 ? candidates[0].id : '')
+}
+
 /** Print machines keep a list of their own on the board; orders do not record a press machine. */
 export const printMachines = (machines: readonly Machine[]) => machines.filter(machine => machine.kind !== 'press')
 

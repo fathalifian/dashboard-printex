@@ -10,11 +10,15 @@ import { compressOrderPhoto } from '@/lib/order-photo'
 import { useProductSettings } from '@/lib/product-settings-store'
 import { paperLabel } from '@/lib/product-settings'
 import { OrderPhotoInput } from '@/components/orders/order-photo-input'
+import PrintMachineField from '@/components/orders/print-machine-field'
+import { useMachines } from '@/lib/machines-store'
+import { pickPrintMachine } from '@/lib/production-machines'
 
 export default function NewOrderPage() {
   const router = useRouter()
   // Jenis dan lebar kertas aktif (Pusat Admin → Pengaturan produk).
   const products = useProductSettings()
+  const machineState = useMachines()
   const requestId = useRef<string | null>(null)
   const submitting = useRef(false)
   const created = useRef(false)
@@ -29,6 +33,7 @@ export default function NewOrderPage() {
     meter: '',
     paperWidth: '',
     fabricType: '',
+    printMachine: '',
     orderDate: jakartaDate(new Date()),
     dueDate: '',
     notes: '',
@@ -55,6 +60,7 @@ export default function NewOrderPage() {
       meter: Number(form.meter),
       paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth || null,
       fabricType: form.fabricType,
+      printMachineId: pickPrintMachine(machineState.machines, form.productionType, form.printMachine) || null,
       orderDate: form.orderDate,
       dueDate: form.dueDate,
       notes: form.notes.trim(),
@@ -152,6 +158,8 @@ export default function NewOrderPage() {
                 {products.widths.map(w => <option key={w.id} value={w.meters}>{paperLabel(w.meters)}</option>)}
               </select>
             </label>}
+            <PrintMachineField markRequired machines={machineState.machines} productionType={form.productionType} value={form.printMachine} onChange={printMachine => setForm(f => ({ ...f, printMachine }))}
+              labelClass="block text-sm font-medium text-slate-700" inputClass="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900" />
           </div>
         </div>
 

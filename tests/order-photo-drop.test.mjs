@@ -155,6 +155,18 @@ test('non-DTF material must choose between Fedar machines only', async () => {
   assert.equal(dialog(), null)
 })
 
+test('a machine chosen with the SPK is on the card and needs no question at Proses Sublim', async () => {
+  const order = print_machine_id => [{ id: 'order1', spk_code: 'SPK-1', customer: { name: 'C' }, production_type: 'Batik', meter: 1, board_stage: 'spk', print_machine_id }]
+  const board = harness({ role: 'operator', machines: productionMachines, orders: order('f2') })
+  assert.ok(board.find(board.card(), node => node.type === 'span' && [node.props.children].flat().includes('Fedar 2')))
+  await dropOnPrinting(board)
+  assert.deepEqual(board.assignments, [{ id: 'order1', machineId: 'f2', move: true }])
+  const removed = harness({ machines: productionMachines, orders: order('gone') })
+  await dropOnPrinting(removed)
+  assert.equal(removed.assignments.length, 0, 'A machine removed in the meantime is asked again')
+  assert.ok(removed.find(removed.render(), node => node.props?.['aria-labelledby'] === 'print-machine-title'))
+})
+
 test('without an eligible machine the board explains how to add one', async () => {
   const board = harness({ machines: productionMachines.filter(machine => machine.kind !== 'dtf'), productionType: 'DTF', stage: 'spk' })
   await dropOnPrinting(board)

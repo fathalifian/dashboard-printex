@@ -219,3 +219,31 @@ test('the archive report finds an order by its file title and returns the title'
   assert.equal(found.items[0].order.file_title, 'FILE-0042.cdr')
   assert.equal((await find('tidak-ada')).total, 0)
 })
+
+test('the print machine is stored with the SPK, follows the material, and is fixed from Proses Sublim on', async () => {
+  await as(owner)
+  const direct = 'cccccccc-0000-4000-8000-000000000001', design = 'cccccccc-0000-4000-8000-000000000002', old = 'cccccccc-0000-4000-8000-000000000003'
+  const data = { customerName: 'Mesin', productionType: 'Batik', meter: 0, paperWidth: '1.2', orderDate: today, dueDate: today, notes: '', fileTitle: 'm.cdr' }
+  const mutate = async (action, id, extra) => db.query('SELECT printex_mutate_order($1,$2,$3,$4)', [action, id, action === 'create' ? null : await version(id), { ...data, ...extra }])
+  const on = async id => (await one('SELECT m.name FROM orders o LEFT JOIN production_machines m ON m.id=o.print_machine_id WHERE o.id=$1', [id])).name
+  const fedar1 = await machine('Fedar 1'), fedar2 = await machine('Fedar 2'), dtf1 = await machine('DTF 1')
+  await assert.rejects(mutate('create', direct, { printMachineId: dtf1 }), /DTF hanya dapat dicetak di mesin DTF/)
+  await assert.rejects(mutate('create', direct, { printMachineId: await machine('Press 1') }), /bahan lain di mesin Fedar/)
+  await assert.rejects(mutate('create', direct, { printMachineId: await machine('Fedar 3') }), /Mesin tidak tersedia/)
+  await mutate('create', direct, { printMachineId: fedar1 })
+  assert.equal(await on(direct), 'Fedar 1')
+  await mutate('edit', direct, { printMachineId: fedar2 }); assert.equal(await on(direct), 'Fedar 2')
+  await mutate('edit', direct, {}); assert.equal(await on(direct), 'Fedar 2', 'A page without this field keeps the machine')
+  await mutate('edit', direct, { productionType: 'DTF' }); assert.equal(await on(direct), null, 'A Fedar does not stay on a DTF order')
+  await mutate('edit', direct, { printMachineId: fedar2 })
+  await createDesign(design); await move(design, 'DESIGN_DONE')
+  await mutate('issue', design, { productionType: 'DTF', printMachineId: dtf1 })
+  assert.equal(await on(design), 'DTF 1')
+  assert.deepEqual((await one("SELECT changes->'machine' AS m FROM order_activity WHERE order_identity=$1 AND action='issue'", [design])).m, [null, 'DTF 1'])
+  await mutate('create', old, {}); assert.equal(await on(old), null)
+  await as(operator)
+  await toPrinting(direct, 'Fedar 2'); assert.equal(await on(direct), 'Fedar 2')
+  await as(owner)
+  await mutate('edit', direct, { printMachineId: fedar1 }); assert.equal(await on(direct), 'Fedar 2', 'While printing only the board changes the machine')
+  for (const id of [direct, design, old]) await db.query("SELECT printex_mutate_order('delete',$1,$2)", [id, await version(id)])
+})

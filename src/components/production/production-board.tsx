@@ -13,7 +13,7 @@ import { canAccessPage, canDragStage, canManageOrders, canMoveBetweenStages, see
 import { archiveOrder, deleteOrder, moveOrderToStage, saveOrderPhoto, setDesignStatus, setPrintMachine, errorMessage, useProductionOrders, useOnlineConnection, canMoveOrder, type BoardStageId, type DeliveryMethod } from '@/lib/production-board'
 import { droppedOrderPhoto, isFileDrop } from '@/lib/order-photo-drop'
 import { useBoardMachine, useMachines } from '@/lib/machines-store'
-import { MACHINE_KIND_LABEL, inMachineList, isDtf, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
+import { MACHINE_KIND_LABEL, inMachineList, isDtf, pickPrintMachine, printMachineKind, printMachines, printMachinesFor } from '@/lib/production-machines'
 import { refreshRecentRuns, useRecentRuns } from '@/lib/production-records'
 import type { WorkRun } from '@/lib/process-timing'
 import { DESIGN_STATUSES, DESIGN_STATUS_LABEL, type DesignStatus } from '@/lib/process-metrics'
@@ -137,7 +137,7 @@ const BoardCard = memo(function BoardCard({ order, stage, column, stages, design
           <span title="Tenggat" className={cn('inline-flex items-center gap-1 whitespace-nowrap font-medium', overdue ? 'board-due-overdue' : 'text-slate-500')}><CalendarClock aria-hidden="true" className="h-3 w-3 shrink-0" /><span className="sr-only">Tenggat: </span>{due}</span>
           {machinesAvailable && (stage.id === 'printing'
             ? <button type="button" draggable={false} disabled={disabled} onPointerDown={event => event.stopPropagation()} onClick={() => void actions.current.choosePrintMachine(order, false)} title={order.printMachineId ? 'Ganti mesin print' : 'Pilih mesin print'} className={cn('inline-flex items-center gap-1 rounded-md px-1.5 py-px font-semibold', order.printMachineId ? 'bg-slate-100 text-slate-700 hover:bg-slate-200' : 'bg-brand-50 text-brand-700 hover:bg-brand-100')}><Printer aria-hidden="true" className="h-3 w-3" />{machineName || 'Pilih mesin'}</button>
-            : order.printMachineId && (stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineName}</span>)}
+            : order.printMachineId && (stage.id === 'spk' || stage.id === 'press' || stage.id === 'done') && <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-px font-medium text-slate-600"><Printer aria-hidden="true" className="h-3 w-3" />{machineName}</span>)}
           </div>
           {/* Touch screens cannot drag cards between columns: phones get a stage picker instead. */}
           {movable && !order.archived && <MoveSelect stages={stages.filter(item => columnId(item) !== column && canDrop(order, columnId(item), role))} disabled={disabled} onMove={target => void actions.current.moveToColumn(order.id, target)} spkCode={order.spkCode} />}
@@ -268,7 +268,7 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
     }
     // A paid design gets its production data first; saving that form moves the order.
     if (stage === 'spk' && sourceOrder.stage === 'design_done' && needsSpk(sourceOrder)) { router.push(`/orders/${orderId}/terbitkan`); return }
-    // With machines installed, entering Proses Sublim always records the print machine.
+    // With machines installed, entering Proses Sublim always records the print machine, normally the one chosen with the SPK.
     if (stage === 'printing' && machineState.available) { await choosePrintMachine(sourceOrder, true); return }
     try { if (await moveOrderToStage(orderId, stage)) { setNotice(''); return true }
     else setNotice('Perpindahan ditolak. Gunakan tahap berikutnya/sebelumnya. Pengecualian: Sublim ke Selesai khusus DTF.') } catch (error) { setNotice(`Perubahan belum tersimpan. ${errorMessage(error)}`) }
@@ -277,10 +277,11 @@ export default function ProductionBoard({ designBoard = false }: { designBoard?:
   async function choosePrintMachine(order: BoardOrder, move: boolean) {
     const candidates = printMachinesFor(machineState.machines, order.productionType)
     if (!candidates.length) { setNotice(`Belum ada mesin ${MACHINE_KIND_LABEL[printMachineKind(order.productionType)]}. Tambahkan di Pusat Admin > Mesin produksi.`); return }
-    // A single eligible machine (e.g. one DTF) needs no choice.
-    if (move && candidates.length === 1) { await assignPrintMachine(order, candidates[0].id, true); return }
+    // The machine chosen with the SPK, or a single eligible machine (e.g. one DTF), needs no choice.
+    const known = pickPrintMachine(candidates, order.productionType, order.printMachineId)
+    if (move && known) { await assignPrintMachine(order, known, true); return }
     setPrintError('')
-    setPendingPrint({ order, move, machineId: (candidates.find(machine => machine.id === order.printMachineId) ?? candidates.find(machine => machine.id === boardMachine?.id) ?? candidates[0]).id })
+    setPendingPrint({ order, move, machineId: (candidates.find(machine => machine.id === known) ?? candidates.find(machine => machine.id === boardMachine?.id) ?? candidates[0]).id })
   }
 
   async function assignPrintMachine(order: BoardOrder, machineId: string, move: boolean) {
