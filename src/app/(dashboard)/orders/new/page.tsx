@@ -11,6 +11,8 @@ import { useProductSettings } from '@/lib/product-settings-store'
 import { paperLabel } from '@/lib/product-settings'
 import { OrderPhotoInput } from '@/components/orders/order-photo-input'
 import PrintMachineField from '@/components/orders/print-machine-field'
+import TypedSelect from '@/components/orders/typed-select'
+import { listedName } from '@/lib/typed-product-name'
 import { useMachines } from '@/lib/machines-store'
 import { pickPrintMachine } from '@/lib/production-machines'
 
@@ -53,14 +55,17 @@ export default function NewOrderPage() {
       if (!form.fileTitle.trim()) throw new Error('Judul file wajib diisi.')
       const compressed = photo ? await compressOrderPhoto(photo) : null
       if (!created.current) {
+      const productionType = await listedName('type', form.productionType, products.types)
+      const dtf = productionType === 'DTF'
+      const fabricType = dtf ? null : await listedName('fabric', form.fabricType, products.fabrics)
       await addOrder({
       fileTitle: form.fileTitle.trim(),
       customerName: form.customer.trim(),
-      productionType: form.productionType,
+      productionType,
       meter: Number(form.meter),
-      paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth || null,
-      fabricType: form.productionType === 'DTF' ? null : form.fabricType,
-      printMachineId: pickPrintMachine(machineState.machines, form.productionType, form.printMachine) || null,
+      paperWidth: dtf ? '0.6' : form.paperWidth || null,
+      fabricType,
+      printMachineId: pickPrintMachine(machineState.machines, productionType, form.printMachine) || null,
       orderDate: form.orderDate,
       dueDate: form.dueDate,
       notes: form.notes.trim(),
@@ -111,22 +116,8 @@ export default function NewOrderPage() {
         <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
           <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-100 pb-1">Detail Produksi</h3>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div>
-              <label htmlFor="productionType" className="block text-sm font-medium text-slate-700 mb-1">
-                Jenis Produksi <span className="text-red-500">*</span>
-              </label>
-              <select
-                id="productionType"
-                name="productionType"
-                value={form.productionType}
-                onChange={handleChange}
-                required
-                className="block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-              >
-                <option value="">Pilih jenis...</option>
-                {products.types.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
-              </select>
-            </div>
+            <TypedSelect id="productionType" label="Jenis Produksi" markRequired names={products.types.map(t => t.name)} value={form.productionType} onChange={productionType => setForm(f => ({ ...f, productionType }))}
+              emptyLabel="Pilih jenis..." typeLabel="+ Ketik jenis lain..." labelClass="block text-sm font-medium text-slate-700" inputClass="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" />
             <div>
               <label htmlFor="meter" className="block text-sm font-medium text-slate-700 mb-1">
                 Jumlah Meter <span className="text-red-500">*</span>
@@ -145,13 +136,8 @@ export default function NewOrderPage() {
               />
             </div>
             {/* DTF prints on film, so it has no fabric. */}
-            {form.productionType !== 'DTF' && <label htmlFor="fabricType" className="block text-sm font-medium text-slate-700 mb-1">
-              Jenis Kain <span className="text-red-500">*</span>
-              <select id="fabricType" required name="fabricType" value={form.fabricType} onChange={handleChange} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900">
-                <option value="">Pilih jenis kain...</option>
-                {products.fabrics.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
-              </select>
-            </label>}
+            {form.productionType !== 'DTF' && <TypedSelect id="fabricType" label="Jenis Kain" markRequired names={products.fabrics.map(f => f.name)} value={form.fabricType} onChange={fabricType => setForm(f => ({ ...f, fabricType }))}
+              emptyLabel="Pilih jenis kain..." typeLabel="+ Ketik kain lain..." labelClass="block text-sm font-medium text-slate-700" inputClass="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500" />}
             {form.productionType === 'DTF' && <label className="block text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm text-slate-900" /></label>}
             {(!!form.productionType && form.productionType !== 'DTF') && <label className="block text-sm font-medium text-slate-700">Lebar Kertas <span className="text-red-500">*</span>
               <select required name="paperWidth" value={form.paperWidth} onChange={handleChange} className="mt-1 block w-full rounded-xl border border-slate-200 px-3 py-1.5 text-sm text-slate-900">

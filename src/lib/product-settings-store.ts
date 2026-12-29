@@ -31,7 +31,7 @@ async function load() {
 }
 
 /** Reloads jenis dan kertas, e.g. after a change in Pusat Admin → Pengaturan produk. */
-export async function reloadProductSettings() { await load() }
+export async function reloadProductSettings() { await load(); return state }
 
 /** Active jenis pesanan and lebar kertas, refreshed every minute and on focus. */
 export function useProductSettings(enabled = true) {

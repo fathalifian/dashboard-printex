@@ -9,6 +9,8 @@ import { canManageOrders } from '@/lib/access-control'
 import { boardBackHref } from '@/lib/page-back'
 import OrderPhoto from '@/components/orders/order-photo'
 import PrintMachineField from '@/components/orders/print-machine-field'
+import TypedSelect from '@/components/orders/typed-select'
+import { listedName } from '@/lib/typed-product-name'
 import { useMachines } from '@/lib/machines-store'
 import { canChangeMaterial, pickPrintMachine } from '@/lib/production-machines'
 import { useProductSettings } from '@/lib/product-settings-store'
@@ -62,11 +64,11 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
 
   // Order lama tetap menampilkan jenis dan lebar yang tersimpan, meski sudah dinonaktifkan.
   const typeNames = products.types.map(t => t.name)
-  const typeOptions = form.productionType && !typeNames.includes(form.productionType) ? [...typeNames, form.productionType] : typeNames
+  const typeOptions = order.production_type && !typeNames.includes(order.production_type) ? [...typeNames, order.production_type] : typeNames
   const savedWidth = form.paperWidth && form.paperWidth !== '0.6' ? String(form.paperWidth) : null
   const widthNames = products.widths.map(w => w.meters)
   // Kain yang sudah dinonaktifkan tetap tampil untuk order lama.
-  const savedFabric = form.fabricType || null
+  const savedFabric = order.fabric_type || null
   const fabricNames = products.fabrics.map(f => f.name)
   const fabricOptions = savedFabric && !fabricNames.includes(savedFabric) ? [...fabricNames, savedFabric] : fabricNames
   const widthOptions = savedWidth && !widthNames.includes(savedWidth) ? [...widthNames, savedWidth] : widthNames
@@ -84,8 +86,12 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
       if (designOnly) await updateDesignOrder(id, { customerName: form.customerName.trim(), dueDate: form.dueDate, notes: form.notes })
       else {
         if (issue && !form.fileTitle?.trim()) throw new Error('Judul file wajib diisi.')
-        if (!canChangeMaterial(order!.board_stage, order!.production_type, form.productionType)) throw new Error('Jenis DTF dan jenis lain memakai mesin yang berbeda. Geser order kembali ke Penerbitan SPK dulu, lalu ganti jenisnya.')
-        await (issue ? issueSpk : updateOrder)(id, { ...form, fabricType: form.productionType === 'DTF' ? null : form.fabricType, printMachineId: choosesMachine ? pickPrintMachine(machineState.machines, form.productionType, form.printMachineId) || null : undefined, meter: Number(form.meter), paperWidth: form.productionType === 'DTF' ? '0.6' : form.paperWidth === '0.6' ? null : form.paperWidth })
+        if (!canChangeMaterial(order!.board_stage, order!.production_type, form.productionType.trim())) throw new Error('Jenis DTF dan jenis lain memakai mesin yang berbeda. Geser order kembali ke Penerbitan SPK dulu, lalu ganti jenisnya.')
+        // The order may keep a name that was removed from the list; only another one is looked up or added.
+        const productionType = form.productionType === order!.production_type ? form.productionType : await listedName('type', form.productionType, products.types)
+        const dtf = productionType === 'DTF'
+        const fabricType = dtf || !form.fabricType ? null : form.fabricType === order!.fabric_type ? form.fabricType : await listedName('fabric', form.fabricType, products.fabrics)
+        await (issue ? issueSpk : updateOrder)(id, { ...form, productionType, fabricType, printMachineId: choosesMachine ? pickPrintMachine(machineState.machines, productionType, form.printMachineId) || null : undefined, meter: Number(form.meter), paperWidth: dtf ? '0.6' : form.paperWidth === '0.6' ? null : form.paperWidth })
       }
       router.replace(boardHref)
     } catch (error) { setError(errorMessage(error)) }
@@ -110,9 +116,9 @@ export default function OrderForm({ issue = false }: { issue?: boolean }) {
           {!designOnly && <label className="text-sm font-medium text-slate-700 sm:col-span-1 xl:col-span-2">Judul File<input required={issue} maxLength={200} value={form.fileTitle ?? ''} onChange={(e) => setField('fileTitle', e.target.value)} placeholder="Contoh: SUB.180926.710.NAMA CUSTOMER flag.cdr" className={inputClass} /></label>}
           <label className="text-sm font-medium text-slate-700">Nama Customer<input required value={form.customerName} onChange={(e) => setField('customerName', e.target.value)} className={inputClass} /></label>
           {!designOnly && <>
-          <label className="text-sm font-medium text-slate-700">Jenis Produksi<select required value={form.productionType} onChange={(e) => setField('productionType', e.target.value)} className={inputClass}>{designOrder && <option value="">Pilih jenis...</option>}{typeOptions.map((type) => <option key={type}>{type}</option>)}</select></label>
+          <TypedSelect label="Jenis Produksi" names={typeOptions} value={form.productionType} onChange={name => setField('productionType', name)} emptyLabel="Pilih jenis..." typeLabel="+ Ketik jenis lain..." labelClass="block text-sm font-medium text-slate-700" inputClass={inputClass} />
           <label className="text-sm font-medium text-slate-700">Jumlah Meter<input required min="0" step="0.01" type="number" value={form.meter} onChange={(e) => setField('meter', e.target.value)} className={inputClass} /></label>
-          {form.productionType !== 'DTF' && <label className="text-sm font-medium text-slate-700">Jenis Kain<select required value={form.fabricType ?? ''} onChange={(e) => setField('fabricType', e.target.value)} className={inputClass}><option value="">Pilih jenis kain...</option>{fabricOptions.map((fabric) => <option key={fabric} value={fabric}>{fabric}</option>)}</select></label>}
+          {form.productionType !== 'DTF' && <TypedSelect label="Jenis Kain" names={fabricOptions} value={form.fabricType ?? ''} onChange={name => setField('fabricType', name)} emptyLabel="Pilih jenis kain..." typeLabel="+ Ketik kain lain..." labelClass="block text-sm font-medium text-slate-700" inputClass={inputClass} />}
           {form.productionType === 'DTF' && <label className="text-sm font-medium text-slate-700">Kertas<input readOnly value="DTF 0,6 m" className={inputClass} /></label>}
           {(!!form.productionType && form.productionType !== 'DTF') && <label className="text-sm font-medium text-slate-700">Lebar Kertas<select required value={form.paperWidth === '0.6' ? '' : form.paperWidth ?? ''} onChange={e=>setField('paperWidth',e.target.value)} className={inputClass}><option value="">Pilih lebar kertas...</option>{widthOptions.map((width) => <option key={width} value={width}>{paperLabel(width)}</option>)}</select></label>}
           {choosesMachine && <PrintMachineField machines={machineState.machines} productionType={form.productionType} value={form.printMachineId} onChange={machine => setField('printMachineId', machine)} labelClass="text-sm font-medium text-slate-700" inputClass={inputClass} />}

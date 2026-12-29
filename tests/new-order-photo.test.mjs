@@ -6,7 +6,7 @@ import ts from 'typescript'
 // Exercise form submissions across rerenders with network outcomes under our control.
 const MACHINES = [['f1', 'fedar', 'Fedar 1'], ['f2', 'fedar', 'Fedar 2'], ['d1', 'dtf', 'DTF 1'], ['p1', 'press', 'Press 1']].map(([id, kind, name]) => ({ id, kind, name }))
 function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr', machines = MACHINES } = {}) {
-  const values = [], calls = { created: [], uploaded: [], routes: [] }
+  const values = [], calls = { added: [], created: [], uploaded: [], routes: [] }
   let cursor = 0
   const react = {
     useState(initial) {
@@ -23,7 +23,11 @@ function pageHarness({ failPhoto = false, fileTitle = 'SUB.180926.710.cdr', mach
   const compile = (file, require) => { const exports = {}; new Function('exports', 'require', ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText)(exports, require); return exports }
   const machineLib = compile('src/lib/production-machines.ts')
   const field = compile('src/components/orders/print-machine-field.tsx', name => name === 'react/jsx-runtime' ? { jsx, jsxs: jsx } : machineLib)
+  const settings = { types: [], fabrics: [] }
+  const add = kind => async name => { calls.added.push([kind, name]); settings[kind].push({ id: name, name }); return { ok: true, error: '' } }
+  const names = compile('src/lib/typed-product-name.ts', name => name.includes('_actions') ? { addProductType: add('types'), addFabricType: add('fabrics') } : { reloadProductSettings: async () => settings })
   const dependencies = {
+    '@/components/orders/typed-select': { default: 'TypedSelect' }, '@/lib/typed-product-name': names,
     react,
     '@/lib/production-machines': machineLib, '@/lib/machines-store': { useMachines: () => ({ machines, loaded: true, available: true }) }, '@/components/orders/print-machine-field': field,
     '@/components/orders/order-photo-input': { OrderPhotoInput: 'PhotoInput' },
@@ -122,15 +126,15 @@ test('photo retry does not create a second order after upload failure', async ()
 
 test('Sublim form offers three paper widths and submits the selected width; DTF automatically sends 0.6',async()=>{
  const page=pageHarness()
- const production=()=>page.find(page.render(),node=>node.props?.name==='productionType')
- production().props.onChange({target:{name:'productionType',value:'Sublim'}})
+ const production=()=>page.find(page.render(),node=>node.props?.id==='productionType')
+ production().props.onChange('Sublim')
  const paper=page.find(page.render(),node=>node.props?.name==='paperWidth')
  assert.ok(paper.props.required)
  paper.props.onChange({target:{name:'paperWidth',value:'1.6'}})
  await page.submit()
  assert.equal(page.calls.created[0].input.paperWidth,'1.6')
  const dtf=pageHarness()
- dtf.find(dtf.render(),node=>node.props?.name==='productionType').props.onChange({target:{name:'productionType',value:'DTF'}})
+ dtf.find(dtf.render(),node=>node.props?.id==='productionType').props.onChange('DTF')
  assert.equal(dtf.find(dtf.render(),node=>node.props?.name==='paperWidth'),null)
  await dtf.submit()
  assert.equal(dtf.calls.created[0].input.paperWidth,'0.6')
@@ -139,7 +143,7 @@ test('Sublim form offers three paper widths and submits the selected width; DTF 
 test('every non-DTF production type has the paper selector and persists its value',async()=>{
  for(const type of ['Sublim','Umbul-umbul','Batik','Jersey']) {
   const page=pageHarness()
-  page.find(page.render(),node=>node.props?.name==='productionType').props.onChange({target:{name:'productionType',value:type}})
+  page.find(page.render(),node=>node.props?.id==='productionType').props.onChange(type)
   const selector=page.find(page.render(),node=>node.props?.name==='paperWidth')
   assert.ok(selector.props.required)
   selector.props.onChange({target:{name:'paperWidth',value:'1.8'}})
@@ -150,7 +154,7 @@ test('every non-DTF production type has the paper selector and persists its valu
 
 test('the SPK records its print machine: a choice between the Fedars, DTF by itself',async()=>{
  const machine=page=>page.find(page.render(),node=>node.type==='label'&&[node.props.children].flat()[0]==='Mesin Print')
- const type=(page,value)=>page.find(page.render(),node=>node.props?.name==='productionType').props.onChange({target:{name:'productionType',value}})
+ const type=(page,value)=>page.find(page.render(),node=>node.props?.id==='productionType').props.onChange(value)
  const select=page=>page.find(page.render(),node=>node.props?.name==='printMachine')
  const sublim=pageHarness()
  assert.equal(machine(sublim),null,'Nothing to choose before the production type')
@@ -172,12 +176,31 @@ test('the SPK records its print machine: a choice between the Fedars, DTF by its
 })
 
 test('DTF asks for no fabric and saves none, even when one was chosen before', async () => {
-  const page = pageHarness(), field = name => page.find(page.render(), node => node.props?.name === name)
-  const set = (name, value) => field(name).props.onChange({ target: { name, value } })
+  const page = pageHarness(), field = id => page.find(page.render(), node => node.props?.id === id)
+  const set = (id, value) => field(id).props.onChange(value)
   set('productionType', 'Batik'); set('fabricType', 'Nike Deluxe')
-  assert.equal(field('fabricType').props.required, true)
+  assert.equal(field('fabricType').props.markRequired, true)
   set('productionType', 'DTF')
   assert.equal(field('fabricType'), null)
   await page.submit()
   assert.equal(page.calls.created[0].input.fabricType, null)
+})
+
+test('a typed type and fabric are added to the list once; known names keep their spelling', async () => {
+  const typed = pageHarness(), set = (page, id, value) => page.find(page.render(), node => node.props?.id === id).props.onChange(value)
+  set(typed, 'productionType', ' Spanduk  kain '); set(typed, 'fabricType', 'Satin')
+  await typed.submit()
+  assert.deepEqual(typed.calls.added, [['types', 'Spanduk kain'], ['fabrics', 'Satin']])
+  assert.equal(typed.calls.created[0].input.productionType, 'Spanduk kain')
+  assert.equal(typed.calls.created[0].input.fabricType, 'Satin')
+  const known = pageHarness()
+  set(known, 'productionType', 'batik '); set(known, 'fabricType', 'NIKE deluxe')
+  await known.submit()
+  assert.deepEqual(known.calls.added, [])
+  assert.equal(known.calls.created[0].input.productionType, 'Batik')
+  assert.equal(known.calls.created[0].input.fabricType, 'Nike Deluxe')
+  const dtf = pageHarness()
+  set(dtf, 'productionType', 'dtf '); set(dtf, 'fabricType', 'Satin')
+  await dtf.submit()
+  assert.deepEqual([dtf.calls.added, dtf.calls.created[0].input.productionType, dtf.calls.created[0].input.fabricType, dtf.calls.created[0].input.paperWidth, dtf.calls.created[0].input.printMachineId], [[], 'DTF', null, '0.6', 'd1'])
 })
