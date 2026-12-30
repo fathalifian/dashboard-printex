@@ -74,7 +74,7 @@ test('working time recomputes effective hours; only owner/admin change settings 
   assert.equal((await one(`SELECT count(*)::int AS n FROM production_machines WHERE name='Press 1'`)).n, 1)
 })
 
-test('print machine must match the material; runs are one per order and per machine; pressed DTF is not recorded', async () => {
+test('print machine must match the material; runs are one per order and per print machine; pressed DTF is not recorded', async () => {
   await as(owner)
   const sublim = 'bbbbbbbb-0000-4000-8000-000000000001', dtf = 'bbbbbbbb-0000-4000-8000-000000000002', other = 'bbbbbbbb-0000-4000-8000-000000000003'
   await create(sublim, 'Sublim', 40); await create(dtf, 'DTF', 6); await create(other, 'Jersey', 10)
@@ -246,4 +246,27 @@ test('the print machine is stored with the SPK, follows the material, and is fix
   await as(owner)
   await mutate('edit', direct, { printMachineId: fedar1 }); assert.equal(await on(direct), 'Fedar 2', 'While printing only the board changes the machine')
   for (const id of [direct, design, old]) await db.query("SELECT printex_mutate_order('delete',$1,$2)", [id, await version(id)])
+})
+
+test('press works on up to 3 orders at once and their shared time counts once', async () => {
+  await as(owner)
+  const ids = [1, 2, 3, 4].map(n => 'bbbbbbbb-0000-4000-8000-00000000002' + n)
+  for (const id of ids) { await create(id, 'Sublim', 10); await toPrinting(id, 'Fedar 1'); await move(id, 'PRESS') }
+  const press = async () => (await one('SELECT printex_efficiency_inputs($1,$1) AS r', [today])).r.runs.filter(row => row.stage === 'press').reduce((sum, row) => sum + Number(row.milliseconds), 0)
+  const start = id => db.query('SELECT printex_start_run($1)', [id])
+  const before = await press()
+  await as(operator)
+  for (const id of ids.slice(0, 3)) await start(id)
+  await start(ids[0])
+  const codes = []
+  for (const id of ids.slice(0, 3)) codes.push((await one('SELECT spk_code FROM orders WHERE id=$1', [id])).spk_code)
+  await assert.rejects(start(ids[3]), error => /sudah mengerjakan 3 SPK/.test(error.message) && codes.every(code => error.message.includes(code)))
+  // Two orders share the first second; the third one adds a separate second.
+  await db.exec('RESET ROLE')
+  const at = async (id, from, to) => db.query(`UPDATE print_runs SET started_at=date_trunc('day',now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'+$2::interval, ended_at=date_trunc('day',now() AT TIME ZONE 'Asia/Jakarta') AT TIME ZONE 'Asia/Jakarta'+$3::interval WHERE order_id=$1 AND stage='press'`, [id, from, to])
+  await at(ids[0], '0 s', '1 s'); await at(ids[1], '0 s', '1 s'); await at(ids[2], '2 s', '3 s')
+  await as(owner)
+  assert.ok(Math.abs(await press() - before - 2000) < 100, 'Shared time is counted once')
+  await start(ids[3])
+  for (const id of ids) await db.query('SELECT printex_mutate_order($1,$2,$3)', ['delete', id, await version(id)])
 })

@@ -27,8 +27,11 @@ Bila website diperbarui dengan file baru di [`../schema`](../schema), jalankan *
 | [`../schema/20_hapus_tipe_customer.sql`](../schema/20_hapus_tipe_customer.sql) | Menghapus tipe customer (Prioritas/Biasa) dari order, laporan, dan riwayat aktivitas. Data lain tetap. |
 | [`../schema/21_tombol_mulai.sql`](../schema/21_tombol_mulai.sql) | Perbaikan tombol **Mulai**: menekan dua kali tidak lagi error, mengganti mesin saat order berjalan membebaskan mesin lama, dan catatan tertinggal dari tahap sebelumnya tidak menahan mesin. Satu mesin tetap mengerjakan satu order. |
 | [`../schema/22_mesin_saat_spk.sql`](../schema/22_mesin_saat_spk.sql) | **Mesin print** (Fedar 1, Fedar 2, DTF) dipilih saat **Terbitkan SPK** atau **Tambah Order**, sehingga order langsung masuk ke mesinnya saat digeser ke Proses Sublim. Order lama tidak berubah. |
+| [`../schema/23_press_tiga_spk.sql`](../schema/23_press_tiga_spk.sql) | **Proses Press** dapat mengerjakan sampai **3 SPK bersamaan**. Mesin print tetap satu order pada satu waktu. Jam Press di dashboard dihitung satu kali saat beberapa SPK berjalan bersama. |
 
-Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, 19, 20, 21, lalu 22 sesudahnya karena ketujuhnya memperbarui fungsi yang sama. File 22 selalu yang terakhir.
+Jalankan berurutan. Bila file lain pernah dijalankan ulang, jalankan lagi file 16, 17, 18, 19, 20, 21, 22, lalu 23 sesudahnya karena semuanya memperbarui fungsi yang sama. File 23 selalu yang terakhir.
+
+Selama file 23 belum dijalankan, Proses Press tetap mengerjakan satu SPK pada satu waktu.
 
 Selama file 22 belum dijalankan, order tetap dapat dibuat, tetapi mesin yang dipilih di form tidak tersimpan dan ditanyakan lagi saat order digeser ke Proses Sublim.
 

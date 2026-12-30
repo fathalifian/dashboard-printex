@@ -54,7 +54,7 @@ const noDrag = { draggable: false, onPointerDown: (event: React.PointerEvent) =>
  * A design pauses during Review Customer.
  */
 // After a press the cards shift or the button changes under the pointer: a quick second click must not finish anything.
-let lastPress=0
+let lastPress={id:'',finish:false,at:0}
 export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,onFinish,finishLabel,disabled}:{
   id:string;stage:WorkStage;designStatus?:DesignStatus;runs:WorkRun[];onChooseMachine?:()=>void;/** Absent when this account may not move the order on. */onFinish?:()=>Promise<void>;finishLabel?:string;disabled:boolean
 }) {
@@ -65,15 +65,16 @@ export function WorkTimer({id,stage,designStatus,runs,onChooseMachine,onFinish,f
   const clock=useClock()
   const current=useMemo(()=>clock?workVisits(id,orderEvents,runs,clock,stage).filter(visit=>visit.stage===stage&&visit.exitedAt===null).at(-1):undefined,[id,orderEvents,runs,clock,stage])
   async function finish() {
-    if(busy||!onFinish||Date.now()-lastPress<1000)return
-    lastPress=Date.now()
+    // Starting one card does not hold up another; after a finish the next card may slide under the pointer.
+    if(busy||!onFinish||(lastPress.finish||lastPress.id===id)&&Date.now()-lastPress.at<1000)return
+    lastPress={id,finish:true,at:Date.now()}
     setBusy(true);setError('')
     // The board reports a move that failed.
     try { await onFinish() } finally { setBusy(false) }
   }
   async function start() {
     if(busy)return
-    lastPress=Date.now()
+    lastPress={id,finish:false,at:Date.now()}
     setError('')
     // Sublim cannot start without a machine: the button asks for it.
     if(onChooseMachine){onChooseMachine();return}
